@@ -15172,8 +15172,12 @@
     var group = '';
 
     if (field === 'bucket' && statusFilterApplies(state)) {
+      // A to Z here: this list is for finding files, so a name is found by
+      // its letter. The dashboard cards keep the order work travels in.
       group = filterGroup('bucket', bucketsForCurrentTab(state).map(function (b) {
         return { id: b.key, name: b.label, count: b.count, tone: b.tone };
+      }).sort(function (a, b) {
+        return String(a.name).localeCompare(String(b.name), undefined, { sensitivity: 'base' });
       }));
     } else if (field === 'assignee' && assigneeFilterApplies(state)) {
       group = assigneeFilterGroups(APP_TABLE.assignees);
@@ -16290,7 +16294,6 @@
     var lockedValues = statusValues(source && source.lockedStatuses);
     // The lane's date-driven steps: shown so the lifecycle reads whole, not
     // pickable, because each records a day as it moves.
-    var stageValues = statusValues(source && source.stageStatuses);
 
     var next = all.filter(function (status) {
       return nextValues.indexOf(status.value) !== -1;
@@ -16311,9 +16314,6 @@
      * does; the day and the status still travel together.
      */
     var stageNow = cipStageOnOffer(source);
-    var stages = all.filter(function (status) {
-      return stageValues.indexOf(status.value) !== -1 && status.value !== stageNow;
-    });
     var stageRows = all.filter(function (status) {
       return stageNow && status.value === stageNow && status.value !== (source && source.status);
     });
@@ -16372,14 +16372,11 @@
       locked: locked,
       own: mapped.concat(ownOverrides),
       other: otherOverrides,
-      ownLocked: all.filter(function (status) {
-        if (!inLane(status)) return false;
-
-        return locked.indexOf(status) !== -1 || stages.indexOf(status) !== -1;
-      }),
-      otherLocked: locked.filter(function (status) {
-        return status.lane && status.lane !== lane;
-      }),
+      // Only statuses this reader can pick are listed: the greyed-out rest
+      // of the lifecycle was noise to everyone who cannot use it. Steps
+      // with their own dialog are still reached from the action bar.
+      ownLocked: [],
+      otherLocked: [],
       order: order,
       lane: lane,
       // Whoever the server gave an override list — administrators and
