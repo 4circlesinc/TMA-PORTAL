@@ -7846,9 +7846,10 @@
         (editingApp || hideSave || (draftApp && (applicationRecord(state) || {}).canDelete === false)
           ? ''
           : '<button type="button" class="tma-dash__clients-edit-btn tma-portal-btn--danger" data-cip-discard>' +
-            'Delete</button>') +
+            '<img src="' + ICONS.Trash + '" alt=""><span>Delete</span></button>') +
         (editingApp ? filedApplicationDeleteButton(applicationRecord(state)) : '') +
-        '<button type="button" class="tma-dash__clients-edit-btn" data-cip-cancel>Cancel</button>' +
+        '<button type="button" class="tma-dash__clients-edit-btn" data-cip-cancel>' +
+          '<img src="' + ICON + 'X.svg" alt=""><span>Cancel</span></button>' +
         /*
          * Save as draft, beside the button that files it.
          *
@@ -7864,11 +7865,12 @@
         (editingApp || hideSave
           ? ''
           : '<button type="button" class="tma-dash__clients-edit-btn" data-cip-draft-save>' +
-            'Save as draft</button>') +
+            '<img src="' + ICON + 'FloppyDisk.svg" alt=""><span>Save as draft</span></button>') +
         (hideSave
           ? ''
           : '<button type="button" class="tma-dash__clients-message-btn" ' + saveAttr + '>' +
-            (editingApp ? 'Save' : 'Add') + '</button>') +
+            '<img src="' + (editingApp ? ICON + 'Check.svg' : ICONS.Plus) + '" alt="">' +
+            '<span>' + (editingApp ? 'Save' : 'Add') + '</span></button>') +
         '</div></div>';
     } else if (state.screen === 'add' || state.screen === 'edit') {
       toolbar = renderContactFormToolbar(state);
@@ -20548,7 +20550,8 @@
           if (!btn) return;
           var filingNew = !editing || ((applicationRecord(state) || {}).status === 'draft');
           btn.disabled = !!saving;
-          btn.textContent = saving
+          // The label only, so the button's icon stays.
+          (btn.querySelector('span') || btn).textContent = saving
             ? (filingNew ? 'Adding…' : 'Saving…')
             : (filingNew ? 'Add' : 'Save');
         },

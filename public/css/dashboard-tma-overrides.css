@@ -3431,3 +3431,23 @@ body::-webkit-scrollbar,
   font-size: 13px;
   color: var(--color-text-secondary, #8a8a8a);
 }
+
+/* Delete on a form: white icon on the red fill. */
+.tma-dash__clients-edit-btn.tma-portal-btn--danger img {
+  filter: brightness(0) invert(1);
+  opacity: 1;
+}
+
+/* Phones: the floating bar is too narrow for four labelled buttons, so
+   Delete and Cancel go icon-only there. The label stays for screen readers. */
+@media (max-width: 480px) {
+  .tma-dash__clients-profile-actions--form.is-floating [data-cip-discard] span,
+  .tma-dash__clients-profile-actions--form.is-floating [data-cip-cancel] span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}

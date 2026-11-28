@@ -4009,11 +4009,13 @@
   function setDraftButtonBusy(button, busy) {
     if (!button) return;
     button.disabled = !!busy;
+    // The label only, so the button's icon stays.
+    var label = button.querySelector('span') || button;
     if (busy) {
-      button.dataset.cipDraftLabel = button.textContent;
-      button.textContent = 'Saving…';
+      button.dataset.cipDraftLabel = label.textContent;
+      label.textContent = 'Saving…';
     } else {
-      button.textContent = button.dataset.cipDraftLabel || 'Save as draft';
+      label.textContent = button.dataset.cipDraftLabel || 'Save as draft';
     }
   }
 
