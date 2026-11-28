@@ -3365,3 +3365,69 @@ body::-webkit-scrollbar,
 .tma-form-actions-floating .tma-dash__view[data-view="clients"] {
   padding-bottom: 96px;
 }
+
+/* Right sidebar: Online now — faces with a presence dot, click to message. */
+.tma-dash__rb-online {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.tma-dash__rb-online-face {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+
+.tma-dash__rb-online-face img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+.tma-dash__rb-online-face::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--presence-dot, #22c55e);
+  box-shadow: 0 0 0 2px var(--color-bg-page, #fff);
+}
+
+.tma-dash__rb-online-face:hover { transform: translateY(-1px); }
+
+.tma-dash__rb-online-face:focus-visible {
+  outline: 2px solid var(--color-primary, #0a84ff);
+  outline-offset: 2px;
+}
+
+.tma-dash__rb-online-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border-radius: 16px;
+  background: var(--color-bg-tag, rgba(0, 0, 0, 0.06));
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.tma-dash__rb-online-empty {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--color-text-secondary, #8a8a8a);
+}

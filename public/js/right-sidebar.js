@@ -60,6 +60,11 @@
       rightbar.appendChild(host);
     }
 
+    // Online now sits first: who is here is what the rail is glanced at for.
+    if (!host.querySelector('[data-rb-section="online"]')) {
+      host.insertAdjacentHTML('afterbegin', section('online', 'Online now'));
+    }
+
     var apps = { items: [], loaded: false, loading: false, error: false, forbidden: false };
     // Kept for load-more while a section is temporarily expanded; "See all"
     // navigates to the full Overview tabs instead of expanding in place.
@@ -273,6 +278,89 @@
     }
     var APPS_KEPT = 'rail:applications';
 
+    /* ── online now ────────────────────────────────────────────── */
+    /*
+     * Everyone signed in right now, from the same presence board the home
+     * page's People panel reads (/portal/dashboard/staff), kept current by
+     * the live presence events and a slow poll as the safety net. Accounts
+     * without presence.view get { staff: false } and the section stays
+     * hidden.
+     */
+    var ONLINE_CAP = 12;
+    var ONLINE_POLL_MS = 60000;
+    var people = { list: [], loaded: false, hidden: false };
+
+    function onlineSection() { return host.querySelector('[data-rb-section="online"]'); }
+
+    function renderOnline() {
+      var sec = onlineSection();
+      var el = bodyEl('online');
+      if (!sec || !el) return;
+      sec.hidden = people.hidden;
+      if (people.hidden) return;
+      if (!people.loaded) { patch(el, R().skeleton(1)); return; }
+
+      var online = people.list.filter(function (p) { return p.online && !p.self; });
+      var title = sec.querySelector('.tma-dash__rb-title');
+      if (title) title.textContent = 'Online now' + (online.length ? ' (' + online.length + ')' : '');
+      if (!online.length) { patch(el, '<p class="tma-dash__rb-online-empty">Nobody else is online.</p>'); return; }
+
+      var shown = online.slice(0, ONLINE_CAP);
+      var extra = online.length - shown.length;
+      patch(el, '<div class="tma-dash__rb-online">' + shown.map(onlineFace).join('') +
+        (extra > 0 ? '<span class="tma-dash__rb-online-more" title="' + extra + ' more online">+' + extra + '</span>' : '') +
+        '</div>');
+    }
+
+    function onlineFace(p) {
+      var name = p.name || 'Someone';
+      var initials = R().initialsUri(name);
+      var src = window.TMACurrentUser && window.TMACurrentUser.avatarSrc
+        ? window.TMACurrentUser.avatarSrc(p.avatar, name) : (p.avatar || initials);
+      var dot = window.TMAPresence && window.TMAPresence.dotColor ? window.TMAPresence.dotColor(p) : '#22c55e';
+      var label = name + (p.statusLabel ? ' · ' + p.statusLabel : ' · Online') + '. Send a message';
+      return '<button type="button" class="tma-dash__rb-online-face" data-key="online-' + R().esc(p.id) + '"' +
+        ' data-rb-online-user="' + R().esc(p.id) + '" title="' + R().esc(label) + '" aria-label="' + R().esc(label) + '"' +
+        ' style="--presence-dot:' + R().esc(dot) + '">' +
+        '<img src="' + R().esc(src) + '" alt="" width="32" height="32" loading="lazy" ' +
+        "onerror=\"this.onerror=null;this.src='" + initials + "'\">" +
+        '</button>';
+    }
+
+    function loadOnline() {
+      fetch(ROOT + '/portal/dashboard/staff', {
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+      }).then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; })
+        .then(function (json) {
+          if (!json) { if (!people.loaded) people.hidden = true; renderOnline(); return; }
+          people.hidden = json.staff === false;
+          people.list = json.employees || [];
+          people.loaded = true;
+          renderOnline();
+        });
+    }
+
+    document.addEventListener('tma:presence-status', function (ev) {
+      var p = ev.detail;
+      if (!p || !people.loaded) return;
+      people.list = people.list.map(function (person) {
+        if (person.id !== p.userId) return person;
+        if (window.TMAPresence && window.TMAPresence.applyRemoteToPerson) {
+          return window.TMAPresence.applyRemoteToPerson(Object.assign({}, person), p);
+        }
+        return Object.assign({}, person, {
+          online: typeof p.online === 'boolean' ? p.online : p.status !== 'offline',
+          statusLabel: p.label,
+        });
+      });
+      renderOnline();
+    });
+
+    setInterval(function () { if (!document.hidden && !people.hidden) loadOnline(); }, ONLINE_POLL_MS);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && !people.hidden) loadOnline(); });
+
     /* ── data wiring ───────────────────────────────────────────── */
     window.TMANotifications.subscribe(renderNotifications);
     window.TMAActivities.subscribe(renderActivities);
@@ -281,6 +369,7 @@
       window.TMANotifications.ensureLoaded({ limit: 20 });
       window.TMAActivities.ensureLoaded({ limit: 20 });
       loadApplications();
+      loadOnline();
     }
 
     // Paint whatever is already known, then ensure fresh data. A section with
@@ -288,6 +377,7 @@
     renderNotifications();
     renderActivities();
     renderApplications();
+    renderOnline();
     loadAll();
 
     var resizeTimer = null;
@@ -345,6 +435,19 @@
        * which is what /citizenship-applications/{uid} resolves. The row also
        * carries the application uuid, but that path does not take one.
        */
+      var face = e.target.closest('[data-rb-online-user]');
+      if (face) {
+        e.preventDefault();
+        if (window.innerWidth <= 1024) root.classList.remove('is-rb-open');
+        if (window.TMADashboard && window.TMADashboard.navigate) {
+          window.TMADashboard.navigate({
+            navId: 'so-messages', view: 'messages', title: 'Messages', crumb: 'Messages',
+            openDirectUserId: Number(face.getAttribute('data-rb-online-user')),
+          });
+        }
+        return;
+      }
+
       var app = e.target.closest('[data-cip-app-uid]');
       if (app) {
         var uid = app.getAttribute('data-cip-app-uid');
