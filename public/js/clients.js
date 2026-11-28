@@ -10410,15 +10410,38 @@
    * files only, the firm only (the server sends both flags). Outlined, like
    * a query: a detour beside the workflow, not the step forward.
    */
+  function openCorrectionRows(app) {
+    return ((app && app.corrections) || []).filter(function (c) { return !c.receivedAt; });
+  }
+
   function renderCorrectionActions(app) {
     var html = '';
+    var open = openCorrectionRows(app);
     if (app.canRequestCorrection) {
       html += '<button type="button" class="tma-dash__clients-appbar-action" data-cip-correction="request">' +
         'Correction Required</button>';
     }
     if (app.canReceiveCorrection) {
+      var filed = open.filter(function (c) { return c.fileName; });
+      if (filed.length) {
+        html += '<p class="tma-dash__clients-appbar-note">' +
+          filed.map(function (c) {
+            return esc(c.documentLabel) + ' uploaded: ' + esc(c.fileName);
+          }).join(' · ') + '</p>';
+      }
       html += '<button type="button" class="tma-dash__clients-appbar-action" data-cip-correction="receive">' +
         'Correction Received</button>';
+    }
+    if (app.canUploadCorrection) {
+      if (open.length) {
+        html += '<p class="tma-dash__clients-appbar-note">' +
+          open.map(function (c) {
+            return esc(c.documentLabel) + ': ' + esc(c.reason || '') +
+              (c.fileName ? ' — uploaded ' + esc(c.fileName) : '');
+          }).join(' · ') + '</p>';
+      }
+      html += '<button type="button" class="tma-dash__clients-appbar-action" data-cip-correction="upload">' +
+        'Upload corrected document</button>';
     }
 
     return html;
@@ -10434,6 +10457,10 @@
   function openCorrectionDialog(app, mode) {
     var ui = window.TMAPortalUI;
     if (!ui || !ui.openModal || !app) return;
+    if (mode === 'upload') {
+      openCorrectionUpload(app);
+      return;
+    }
 
     var receiving = mode === 'receive';
     var open = app.openCorrectionDocuments || [];
@@ -10510,6 +10537,79 @@
               save.textContent = receiving ? 'Record received' : 'Request correction';
               clientsToast((err && err.message) || 'Could not save this correction.', 'negative');
             });
+        });
+      },
+    });
+  }
+
+
+  /*
+   * The service provider files the corrected document. Receipt stays with
+   * the firm, so this does not close the correction.
+   */
+  function openCorrectionUpload(app) {
+    var ui = window.TMAPortalUI;
+    var open = openCorrectionRows(app);
+    var docs = [];
+    open.forEach(function (c) {
+      if (!docs.some(function (d) { return d.value === c.document; })) {
+        docs.push({ value: c.document, label: c.documentLabel });
+      }
+    });
+    if (!docs.length) return;
+
+    ui.openModal({
+      title: 'Upload corrected document',
+      body:
+        open.map(function (c) {
+          return '<p class="tma-portal-modal__text"><strong>' + esc(c.documentLabel) +
+            '</strong> — ' + esc(c.reason || '') +
+            (c.fileName ? ' Already uploaded: ' + esc(c.fileName) + '.' : '') + '</p>';
+        }).join('') +
+        '<div class="tma-dash__clients-field">' +
+        '<label class="tma-dash__clients-field-label" for="cip-correction-upload-document">Document</label>' +
+        '<select id="cip-correction-upload-document" class="tma-dash__clients-field-input" data-cip-correction-document>' +
+        (docs.length === 1 ? '' : '<option value="">Choose a document</option>') +
+        docs.map(function (d) {
+          return '<option value="' + esc(d.value) + '">' + esc(d.label) + '</option>';
+        }).join('') +
+        '</select></div>' +
+        '<div class="tma-dash__clients-field">' +
+        '<label class="tma-dash__clients-field-label" for="cip-correction-upload-file">Corrected document</label>' +
+        '<input type="file" id="cip-correction-upload-file" class="tma-dash__clients-field-input" data-cip-correction-file accept="application/pdf,image/*">' +
+        '</div>' +
+        '<p class="tma-portal-modal__text">The file keeps its current status. The firm records the correction as received.</p>' +
+        '<div class="tma-portal-modal__foot">' +
+        '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-cip-correction-cancel>Cancel</button>' +
+        '<button type="button" class="tma-no-data__btn" data-cip-correction-save>Upload</button>' +
+        '</div>',
+      onMount: function (el) {
+        var cancel = el.querySelector('[data-cip-correction-cancel]');
+        if (cancel) cancel.addEventListener('click', function () { ui.closeModal(); });
+        var save = el.querySelector('[data-cip-correction-save]');
+        if (!save) return;
+        save.addEventListener('click', function () {
+          var document_ = el.querySelector('[data-cip-correction-document]').value;
+          var input = el.querySelector('[data-cip-correction-file]');
+          var file = input && input.files && input.files[0];
+          if (!document_) { clientsToast('Choose the document.', 'negative'); return; }
+          if (!file) { clientsToast('Choose the corrected document.', 'negative'); return; }
+          var form = new FormData();
+          form.append('document', document_);
+          form.append('file', file);
+          save.disabled = true;
+          save.textContent = 'Uploading…';
+          clientsFetch('/portal/cip/applications/' + encodeURIComponent(app.id) + '/corrections/file', {
+            method: 'POST', body: form,
+          }).then(function () {
+            ui.closeModal();
+            clientsToast('Corrected document uploaded.', 'positive');
+            refreshAfterCipMove(app.clientUid);
+          }).catch(function (err) {
+            save.disabled = false;
+            save.textContent = 'Upload';
+            clientsToast((err && err.message) || 'Could not upload this document.', 'negative');
+          });
         });
       },
     });

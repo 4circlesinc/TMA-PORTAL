@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Support\Cip\ApplicationScope;
 use App\Support\Cip\Contacts;
 use App\Support\Cip\Corrections;
+use App\Support\Cip\Intake;
 use App\Support\Realtime\Live;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -70,6 +71,30 @@ class CipCorrectionController extends Controller
                 $application, $user, $data['document'], Carbon::parse($data['receivedAt']),
                 trim($data['details']), $this->blankToNull($data['notes'] ?? null),
             );
+        } catch (\InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['document' => $e->getMessage()]);
+        }
+
+        return $this->answer($application->refresh(), $user);
+    }
+
+    public function upload(Request $request, string $uuid): JsonResponse
+    {
+        $user = $request->user();
+        $application = ApplicationScope::findOrFail($user, $uuid);
+
+        $data = $request->validate([
+            'document' => ['required', Rule::in(array_keys(Corrections::DOCUMENTS))],
+            'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp,heic', 'max:'.Intake::MAX_DOCUMENT_KB],
+        ], [
+            'document.required' => 'Choose the document you are uploading.',
+            'file.required' => 'Choose the corrected document.',
+            'file.mimes' => 'Upload a PDF or an image.',
+            'file.max' => 'That file is too large. Keep it under 10MB.',
+        ]);
+
+        try {
+            Corrections::upload($application, $user, $data['document'], $request->file('file'));
         } catch (\InvalidArgumentException $e) {
             throw ValidationException::withMessages(['document' => $e->getMessage()]);
         }

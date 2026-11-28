@@ -42,4 +42,9 @@ class CipCorrection extends Model
     {
         return $this->belongsTo(User::class, 'received_by');
     }
+
+    public function file(): BelongsTo
+    {
+        return $this->belongsTo(FileItem::class, 'file_id');
+    }
 }

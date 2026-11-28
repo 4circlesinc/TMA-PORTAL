@@ -133,6 +133,9 @@ class CipEvent extends Model
     /** The corrected document came back. */
     public const ACTION_CORRECTION_RECEIVED = 'correction_received';
 
+    /** The service provider uploaded the corrected document. Receipt is separate. */
+    public const ACTION_CORRECTION_FILED = 'correction_filed';
+
     /**
      * The Unit accepted the file for processing (section 19).
      *

@@ -5,8 +5,11 @@ namespace App\Support\Cip;
 use App\Models\CipApplication;
 use App\Models\CipCorrection;
 use App\Models\CipEvent;
+use App\Models\CipPerson;
 use App\Models\User;
+use App\Support\Access\Role;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -141,6 +144,67 @@ class Corrections
     }
 
     /**
+     * The service provider files the corrected document against the oldest
+     * open request for that document. The file keeps its status; the firm
+     * still records receipt.
+     *
+     * @throws AuthorizationException
+     * @throws \InvalidArgumentException
+     */
+    public static function upload(
+        CipApplication $application,
+        User $actor,
+        string $document,
+        UploadedFile $upload,
+    ): CipCorrection {
+        if (! array_key_exists($document, self::DOCUMENTS)) {
+            throw new \InvalidArgumentException('Choose which document you are uploading.');
+        }
+
+        if (Role::isStaff($actor) || ! CipAccess::isProviderContact($actor)) {
+            throw new AuthorizationException('The service provider uploads the corrected document. The firm records receipt.');
+        }
+
+        if (! self::applies($application)) {
+            throw new \InvalidArgumentException('Corrections can be recorded once the application is approved.');
+        }
+
+        return DB::transaction(function () use ($application, $actor, $document, $upload) {
+            $correction = CipCorrection::where('application_id', $application->id)
+                ->where('document', $document)
+                ->whereNull('received_at')
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->first();
+
+            if ($correction === null) {
+                throw new \InvalidArgumentException(
+                    'There is no open correction for the '.self::documentLabel($document).' on this file.',
+                );
+            }
+
+            $application->loadMissing('people');
+            $person = $application->people->firstWhere('role', CipPerson::ROLE_MAIN_APPLICANT);
+            if ($person === null) {
+                throw new \InvalidArgumentException('This application has no main applicant to file the document under.');
+            }
+
+            $file = StatusAttachment::store($application, $person, $upload, $actor);
+            $correction->forceFill(['file_id' => $file->id])->save();
+
+            Engine::record($application, CipEvent::ACTION_CORRECTION_FILED, $actor, [
+                'correctionId' => $correction->id,
+                'document' => $document,
+                'file_id' => $file->uuid,
+                'file_name' => $file->name,
+            ]);
+            $application->touch();
+
+            return $correction;
+        });
+    }
+
+    /**
      * What every application payload carries: the flag beside the status,
      * the full history, and whether this reader may record either step.
      *
@@ -153,7 +217,7 @@ class Corrections
     {
         $rows = $application->relationLoaded('corrections')
             ? $application->corrections
-            : $application->corrections()->with(['requester:id,name', 'receiver:id,name'])->get();
+            : $application->corrections()->with(['requester:id,name', 'receiver:id,name', 'file:id,uuid,name'])->get();
 
         $open = $rows->filter(fn (CipCorrection $c) => $c->isOpen())->values();
         $latest = $rows->sortByDesc('id')->first();
@@ -189,9 +253,16 @@ class Corrections
                 'receivedDetails' => $c->received_details,
                 'receivedNotes' => $c->received_notes,
                 'receivedBy' => $c->receiver?->name,
+                'fileId' => $c->file?->uuid,
+                'fileName' => $c->file?->name,
             ])->all(),
             'canRequestCorrection' => $mayRecord,
             'canReceiveCorrection' => $mayRecord && $open->isNotEmpty(),
+            'canUploadCorrection' => $open->isNotEmpty()
+                && $viewer !== null
+                && ! Role::isStaff($viewer)
+                && CipAccess::isProviderContact($viewer)
+                && self::applies($application),
             'openCorrectionDocuments' => $open->pluck('document')->unique()->values()->all(),
         ];
     }

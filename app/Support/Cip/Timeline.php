@@ -177,6 +177,9 @@ class Timeline
             CipEvent::ACTION_CORRECTION_RECEIVED => "{$who} recorded the corrected "
                 .Corrections::documentLabel((string) ($meta['document'] ?? ''))
                 .' received'.(isset($meta['receivedAt']) ? " on {$meta['receivedAt']}" : ''),
+            CipEvent::ACTION_CORRECTION_FILED => "{$who} uploaded a corrected "
+                .Corrections::documentLabel((string) ($meta['document'] ?? ''))
+                .(filled($meta['file_name'] ?? null) ? " ({$meta['file_name']})" : ''),
             CipEvent::ACTION_ACCEPTED_FOR_PROCESSING => self::acceptedSentence($meta, $who),
             CipEvent::ACTION_MILESTONE_CORRECTED => self::milestoneSentence($meta, $who),
             CipEvent::ACTION_DELAYED => self::delayedSentence($meta, $who),

@@ -631,6 +631,7 @@ class CipApplicationController extends Controller
                 'pendingPersonChanges.person:id,uuid,first_name,last_name',
                 'corrections.requester:id,name',
                 'corrections.receiver:id,name',
+                'corrections.file:id,uuid,name',
             ], self::assigneeRelations()));
 
         if ($since !== null) {
@@ -959,6 +960,7 @@ class CipApplicationController extends Controller
                 'client.user:id,avatar_url,provider_avatar_url',
                 'corrections.requester:id,name',
                 'corrections.receiver:id,name',
+                'corrections.file:id,uuid,name',
                 // Live only, with their people: the column names who holds the
                 // file now, and an ended assignment is somebody who has
                 // stopped. Eager, because this is fifty rows.

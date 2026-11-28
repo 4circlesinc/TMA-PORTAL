@@ -677,6 +677,8 @@ Route::middleware(['auth', 'verified', 'profile.complete', 'account.approved', '
             ->name('applications.corrections.store');
         Route::post('/applications/{uuid}/corrections/received', [CipCorrectionController::class, 'receive'])
             ->name('applications.corrections.receive');
+        Route::post('/applications/{uuid}/corrections/file', [CipCorrectionController::class, 'upload'])
+            ->name('applications.corrections.upload');
         /*
          * Section 19: the Unit accepted the file. Its own verb because it writes
          * `accepted_at` and then moves the file to Background check — a

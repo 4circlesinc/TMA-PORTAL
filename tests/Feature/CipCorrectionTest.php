@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CipApplication;
+use App\Models\CipCorrection;
 use App\Models\CipEvent;
 use App\Models\CipPerson;
 use App\Models\CipProvider;
@@ -14,6 +15,7 @@ use App\Support\Cip\Applications;
 use App\Support\Cip\Phase;
 use App\Support\Cip\Status;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 /**
@@ -199,5 +201,45 @@ class CipCorrectionTest extends TestCase
         $this->assertFalse($payload['canRequestCorrection']);
 
         $this->request($contact, $application, ['document' => 'nic'])->assertForbidden();
+    }
+
+    public function test_the_provider_uploads_the_corrected_document_without_closing_the_correction(): void
+    {
+        $staff = $this->user(Role::ADMINISTRATOR);
+        $application = $this->application($staff, Status::GRANTED);
+        $this->request($staff, $application)->assertOk();
+
+        $contact = $this->user(Role::CLIENT, 'gil@galaxy.example', 'Gil Contact');
+        CompanyMember::create([
+            'company_id' => $this->company->id, 'user_id' => $contact->id,
+            'name' => 'Gil Contact', 'email' => 'gil@galaxy.example',
+            'role' => 'member', 'status' => CompanyMember::STATUS_ACTIVE,
+            'invited_by' => $staff->id,
+        ]);
+
+        $url = '/portal/cip/applications/'.$application->uuid.'/corrections/file';
+        $headers = ['Accept' => 'application/json'];
+        $pdf = fn (string $name) => UploadedFile::fake()->createWithContent($name, '%PDF-1.4 corrected');
+
+        $this->actingAs($staff)->post($url, ['document' => 'cor', 'file' => $pdf('cor-corrected.pdf')], $headers)->assertForbidden();
+        $this->actingAs($contact)->post($url, [
+            'document' => 'nic',
+            'file' => $pdf('nic.pdf'),
+        ], $headers)->assertStatus(422);
+
+        $this->actingAs($contact)->post($url, ['document' => 'cor', 'file' => $pdf('cor-corrected.pdf')], $headers)
+            ->assertOk()
+            ->assertJsonPath('application.correction.state', 'pending')
+            ->assertJsonPath('application.canUploadCorrection', true)
+            ->assertJsonPath('application.corrections.0.fileName', 'cor-corrected.pdf');
+
+        $this->assertSame(Status::GRANTED, $application->refresh()->status);
+        $this->assertNotNull(CipCorrection::first()->file_id);
+        $this->assertDatabaseHas('cip_corrections', [
+            'application_id' => $application->id, 'document' => 'cor', 'received_at' => null,
+        ]);
+        $this->assertDatabaseHas('cip_events', [
+            'application_id' => $application->id, 'action' => CipEvent::ACTION_CORRECTION_FILED,
+        ]);
     }
 }
