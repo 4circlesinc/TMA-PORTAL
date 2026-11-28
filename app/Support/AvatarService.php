@@ -19,30 +19,35 @@ class AvatarService
      * Process an uploaded image and return its public URL (/storage/avatars/…).
      * Deletes the previous uploaded photo when replacing one.
      */
-    public static function storeUploaded(UploadedFile $file, ?string $previousUrl = null): string
+    public static function storeUploaded(UploadedFile $file, ?string $previousUrl = null, bool $contain = false): string
     {
         $data = @file_get_contents($file->getRealPath());
         if ($data === false) {
             abort(422, 'That image could not be read. Try a JPG, PNG, or WebP.');
         }
 
-        return self::store($data, $previousUrl);
+        return self::store($data, $previousUrl, $contain);
     }
 
     /**
      * Store raw image bytes (e.g. a provider photo fetched from Graph). Returns
      * null when the bytes aren't a readable image, so callers can skip quietly.
      */
-    public static function storeBinary(string $binary, ?string $previousUrl = null): ?string
+    public static function storeBinary(string $binary, ?string $previousUrl = null, bool $contain = false): ?string
     {
         if ($binary === '' || ! @imagecreatefromstring($binary)) {
             return null;
         }
 
-        return self::store($binary, $previousUrl);
+        return self::store($binary, $previousUrl, $contain);
     }
 
-    private static function store(string $binary, ?string $previousUrl): string
+    /**
+     * $contain: a logo. Fitted whole inside the square on white, never
+     * cropped (a wide wordmark would lose its ends), and transparency lands
+     * on white rather than JPEG black.
+     */
+    private static function store(string $binary, ?string $previousUrl, bool $contain = false): string
     {
         $src = @imagecreatefromstring($binary);
         if (! $src) {
@@ -51,12 +56,21 @@ class AvatarService
 
         $w = imagesx($src);
         $h = imagesy($src);
-        $side = min($w, $h);
-        $srcX = (int) (($w - $side) / 2);
-        $srcY = (int) (($h - $side) / 2);
-
         $dst = imagecreatetruecolor(self::SIZE, self::SIZE);
-        imagecopyresampled($dst, $src, 0, 0, $srcX, $srcY, self::SIZE, self::SIZE, $side, $side);
+
+        if ($contain) {
+            imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+            $box = (int) round(self::SIZE * 0.84); // a little breathing room
+            $scale = min($box / $w, $box / $h);
+            $dw = max(1, (int) round($w * $scale));
+            $dh = max(1, (int) round($h * $scale));
+            imagecopyresampled($dst, $src, (int) ((self::SIZE - $dw) / 2), (int) ((self::SIZE - $dh) / 2), 0, 0, $dw, $dh, $w, $h);
+        } else {
+            $side = min($w, $h);
+            $srcX = (int) (($w - $side) / 2);
+            $srcY = (int) (($h - $side) / 2);
+            imagecopyresampled($dst, $src, 0, 0, $srcX, $srcY, self::SIZE, self::SIZE, $side, $side);
+        }
 
         $name = 'avatars/'.Str::uuid()->toString().'.jpg';
         ob_start();

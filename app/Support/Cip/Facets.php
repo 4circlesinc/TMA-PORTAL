@@ -4,6 +4,7 @@ namespace App\Support\Cip;
 
 use App\Models\CipApplicationAssignment;
 use App\Models\CipProvider;
+use App\Models\Company;
 use App\Models\ClientAssignment;
 use App\Models\CompanyMember;
 use App\Models\User;
@@ -251,10 +252,17 @@ class Facets
         // A to Z, for the same reason as the officers.
         $rows = $firms->sort(fn ($a, $b) => self::byName((string) $a->name, (string) $b->name))->values();
 
+        // Each firm's logo, in one query, for the filter menu's faces.
+        $logos = Company::query()
+            ->whereIn('id', $rows->pluck('company_id')->filter()->unique()->values())
+            ->whereNotNull('logo_url')
+            ->pluck('logo_url', 'id');
+
         return $rows->map(fn ($row) => [
             'id' => (string) $row->uuid,
             'name' => (string) $row->name,
             'code' => $row->code,
+            'logoUrl' => $row->company_id ? ($logos[$row->company_id] ?? null) : null,
             /*
              * The client hub's company behind this firm, where there is one.
              *

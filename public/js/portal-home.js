@@ -3386,6 +3386,39 @@
     return '<span class="tma-portal-tilerow__preview" aria-hidden="true">' + inner + '</span>';
   }
 
+  /*
+   * A Service Provider admin whose firm has no logo yet is asked for one,
+   * once a week at most, until it is there. The portal can also find it on
+   * the firm's website from the dialog this opens.
+   */
+  var LOGO_PROMPT_KEY = 'tma.logoPromptSnoozed.';
+  var LOGO_PROMPT_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+
+  function providerFirm() {
+    var firm = window.TMABootProviderCompany;
+    return window.TMABootServiceProviderAdmin === true && firm && firm.id ? firm : null;
+  }
+
+  function renderLogoPrompt() {
+    var firm = providerFirm();
+    if (!firm || firm.logo) return '';
+    try {
+      var snoozed = parseInt(localStorage.getItem(LOGO_PROMPT_KEY + firm.id) || '0', 10);
+      if (snoozed && Date.now() - snoozed < LOGO_PROMPT_SNOOZE_MS) return '';
+    } catch (e) { /* no storage: ask anyway */ }
+
+    return '<div class="tma-portal-logo-prompt" data-key="logo-prompt" role="region" aria-label="Add your company logo">' +
+      '<span class="tma-portal-logo-prompt__icon" aria-hidden="true"><img src="images/icons/phosphor/Buildings.svg" alt="" width="22" height="22"></span>' +
+      '<span class="tma-portal-logo-prompt__copy">' +
+      '<span class="tma-portal-logo-prompt__title">Add ' + ui().esc(firm.name) + '’s logo</span>' +
+      '<span class="tma-portal-logo-prompt__text">It shows beside your firm in menus, tables and your company profile. Upload one, or let the portal find it on your website.</span>' +
+      '</span>' +
+      '<span class="tma-portal-logo-prompt__actions">' +
+      ui().btn({ label: 'Not now', variant: 'ghost', small: true, attrs: 'data-home-logo-later' }) +
+      ui().btn({ label: 'Add logo', small: true, attrs: 'data-home-logo-add' }) +
+      '</span></div>';
+  }
+
   function editDashboardModal(rerender) {
     var current = tiles();
     var available = availableTiles();
@@ -4092,6 +4125,7 @@
           })
         : '') +
       '</div></div>' +
+      renderLogoPrompt() +
       renderKpis() +
       renderWfStrip() +
       '<div class="tma-portal-home-grid">' +
@@ -4364,6 +4398,18 @@
      * The picture picker itself is owned by current-user.js (delegated click). */
 
     bind(el.querySelector('[data-home-edit]'), 'click', function () { editDashboardModal(rerender); });
+    bind(el.querySelector('[data-home-logo-later]'), 'click', function () {
+      var firm = providerFirm();
+      try { if (firm) localStorage.setItem(LOGO_PROMPT_KEY + firm.id, String(Date.now())); } catch (e) { /* session only */ }
+      rerender();
+    });
+    bind(el.querySelector('[data-home-logo-add]'), 'click', function () {
+      var firm = providerFirm();
+      if (!firm) return;
+      // The profile opens the logo dialog for this firm as it paints.
+      window.__tmaOpenLogoFor = firm.id;
+      navigate({ navId: 'cip-providers', view: 'clients', title: 'Company Profile', crumb: 'CIP Applications / Company Profile' });
+    });
     bind(el.querySelector('[data-home-wf-strip]'), 'click', function () {
       var s = data().state();
       s.dashboardWorkflowStrip = !workflowStripVisible();

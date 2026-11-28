@@ -620,6 +620,7 @@ class CipApplicationController extends Controller
         $query = ApplicationScope::query($user, CipApplication::withTrashed())
             ->with(array_merge([
                 'provider',
+                'provider.company:id,logo_url',
                 'client',
                 'assignedOfficer:id,name,email,avatar_url,provider_avatar_url',
                 'people.documents.file',
@@ -952,7 +953,8 @@ class CipApplicationController extends Controller
 
         $query = ApplicationScope::query($user)
             ->with([
-                'provider:id,uuid,name,code',
+                'provider:id,uuid,name,code,company_id',
+                'provider.company:id,logo_url',
                 'client:id,uid,name,email,phone,photo_url,initial,initial_color,user_id',
                 'client.user:id,avatar_url,provider_avatar_url',
                 'corrections.requester:id,name',
@@ -1567,6 +1569,7 @@ class CipApplicationController extends Controller
                     : (string) ($client?->name ?? '')
             ) ?: '-',
             'provider' => $application->provider?->name,
+            'providerLogo' => $application->provider?->company?->logo_url,
             /*
              * Who to contact about this application.
              *

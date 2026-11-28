@@ -116,7 +116,7 @@ final class PortalShell
         $spAdmin = Role::isServiceProviderAdmin($user) ? 'true' : 'false';
         $firm = Role::isServiceProviderAdmin($user) ? CompanyAccess::homeCompany($user) : null;
         $firmJson = json_encode(
-            $firm ? ['id' => $firm->uid, 'name' => $firm->name] : null,
+            $firm ? ['id' => $firm->uid, 'name' => $firm->name, 'logo' => $firm->logo_url] : null,
             $flags,
         );
         // Whether this reader is an administrator, before /me has answered.

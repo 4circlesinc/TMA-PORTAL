@@ -43,6 +43,7 @@ use App\Http\Controllers\ClientInviteController;
 use App\Http\Controllers\ClientOnboardingController;
 use App\Http\Controllers\ClientsController;
 use App\Http\Controllers\CompaniesController;
+use App\Http\Controllers\CompanyLogoController;
 use App\Http\Controllers\CompanyLocationController;
 use App\Http\Controllers\CompanyMemberController;
 use App\Http\Controllers\CompanyStaffController;
@@ -1123,6 +1124,11 @@ Route::middleware(['auth', 'verified', 'profile.complete', 'account.approved', '
         Route::get('/suggest-code', [CompaniesController::class, 'suggestCode'])->name('suggest-code');
         Route::get('/{uid}', [CompaniesController::class, 'show'])->name('show');
         Route::patch('/{uid}', [CompaniesController::class, 'update'])->name('update');
+        // The firm's logo: upload, find on its website, remove.
+        Route::post('/{uid}/logo', [CompanyLogoController::class, 'store'])->name('logo.store');
+        Route::post('/{uid}/logo/find', [CompanyLogoController::class, 'find'])
+            ->middleware('throttle:20,1')->name('logo.find');
+        Route::delete('/{uid}/logo', [CompanyLogoController::class, 'destroy'])->name('logo.destroy');
         Route::delete('/{uid}', [CompaniesController::class, 'destroy'])->name('destroy');
 
         // Main office and branches. Users with portal access sit on one of these.

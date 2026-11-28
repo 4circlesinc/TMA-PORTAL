@@ -3224,6 +3224,16 @@
       esc((name.charAt(0) || '?').toUpperCase()) + '</span>';
   }
 
+  /* A service provider's logo at a small size, or the building glyph. */
+  function providerLogoFace(logoUrl, size) {
+    size = size || 22;
+    if (logoUrl) {
+      return '<img class="tma-provider-logo" src="' + esc(logoUrl) + '" alt="" width="' + size + '" height="' + size + '" loading="lazy">';
+    }
+    return '<span class="tma-provider-logo tma-provider-logo--none" style="width:' + size + 'px;height:' + size + 'px" aria-hidden="true">' +
+      '<img src="' + ICONS.Buildings + '" alt="" width="' + Math.round(size * 0.55) + '" height="' + Math.round(size * 0.55) + '"></span>';
+  }
+
   function companyFace(company) {
     if (company.logoUrl) {
       return '<img class="tma-cip-table__applicant-face" src="' + esc(company.logoUrl) + '" alt="" width="26" height="26">';
@@ -5398,7 +5408,10 @@
       '<td>' + applicantCell(a) +
       '<span class="tma-cip-table__inline-status">' + progressCell + '</span></td>' +
       applicationDateCell(a) +
-      '<td class="tma-portal-table__muted">' + esc(a.provider || '-') + '</td>' +
+      '<td class="tma-portal-table__muted">' + (a.provider
+        ? '<span class="tma-cip-provider-cell">' + providerLogoFace(a.providerLogo, 22) +
+          '<span class="tma-dash__cc-truncate">' + esc(a.provider) + '</span></span>'
+        : '-') + '</td>' +
       '<td class="tma-portal-table__muted">' + esc(a.investmentType || '-') + '</td>' +
       '<td><span class="tma-cip-table__family-wrap">' +
       familyExpandButton(a, expanded, postApproval) +
@@ -7768,8 +7781,10 @@
       '<div class="tma-dash__clients-profile-toolbar">' +
       '<div class="tma-dash__clients-profile-head">' +
       renderClientsBackArrow(null) +
-      '<span class="tma-dash__clients-avatar tma-dash__clients-avatar--initial tma-dash__clients-avatar--blue" style="width:40px;height:40px">' +
-      '<img src="' + ICONS.Buildings + '" alt="" width="20" height="20"></span>' +
+      (company.logoUrl
+        ? providerLogoFace(company.logoUrl, 40)
+        : '<span class="tma-dash__clients-avatar tma-dash__clients-avatar--initial tma-dash__clients-avatar--blue" style="width:40px;height:40px">' +
+          '<img src="' + ICONS.Buildings + '" alt="" width="20" height="20"></span>') +
       '<div class="tma-dash__clients-profile-ident">' +
       '<span class="tma-dash__clients-profile-name">' + esc(company.name) + '</span>' +
       '<span class="tma-dash__clients-profile-subtitle">' +
@@ -8766,14 +8781,33 @@
         Number(st[1]).toLocaleString() + '</span><span class="tma-dash__company-hero-stat-label">' + esc(st[0]) + '</span></div>';
     }).join('');
 
+    var editable = canManageCompanyAccess();
+    // Arrived from the dashboard's "Add logo": open the dialog once.
+    if (editable && window.__tmaOpenLogoFor && window.__tmaOpenLogoFor === company.id) {
+      window.__tmaOpenLogoFor = null;
+      setTimeout(function () { openCompanyLogoDialog(company.id); }, 150);
+    }
+    var markHtml = editable
+      ? '<button type="button" class="tma-dash__company-hero-mark tma-dash__company-hero-mark--edit" data-company-logo="' + esc(company.id) + '"' +
+        ' aria-label="' + (company.logoUrl ? 'Change logo' : 'Add logo') + '">' + mark +
+        '<span class="tma-dash__company-hero-mark-cue" aria-hidden="true"><img src="' + ICONS.PencilSimple + '" alt="" width="14" height="14"></span>' +
+        '</button>'
+      : '<span class="tma-dash__company-hero-mark">' + mark + '</span>';
+    // The prompt existing firms see until they have a logo.
+    var prompt = editable && !company.logoUrl
+      ? '<button type="button" class="tma-dash__company-hero-prompt" data-company-logo="' + esc(company.id) + '">' +
+        '<img src="' + ICONS.Image + '" alt="" width="14" height="14">Add your logo — it shows beside your firm across the portal</button>'
+      : '';
+
     return '<section class="tma-dash__clients-card tma-dash__company-hero">' +
       '<div class="tma-dash__company-hero-cover" aria-hidden="true"></div>' +
       '<div class="tma-dash__company-hero-body">' +
-        '<span class="tma-dash__company-hero-mark">' + mark + '</span>' +
+        markHtml +
         '<div class="tma-dash__company-hero-ident">' +
           '<h2 class="tma-dash__company-hero-name">' + esc(company.name) + '</h2>' +
           '<div class="tma-dash__company-hero-tags">' + tags + '</div>' +
           (reach ? '<div class="tma-dash__company-hero-reaches">' + reach + '</div>' : '') +
+          prompt +
         '</div>' +
       '</div>' +
       '<div class="tma-dash__company-hero-stats">' + stats + '</div>' +
@@ -8785,6 +8819,84 @@
    * reach the firm and the counts are all up there; this holds the rest,
    * and the notes the firm keeps. Nothing left to say, no card.
    */
+  /*
+   * Upload a logo, have the portal find it on the firm's website, or remove
+   * it. Whatever happens lands on the company record on screen at once.
+   */
+  function openCompanyLogoDialog(companyId) {
+    var ui = window.TMAPortalUI;
+    var company = companyFor(companyId);
+    if (!ui || !ui.openModal || !company) return;
+    var base = '/portal/companies/' + encodeURIComponent(companyId) + '/logo';
+
+    function applied(res, message) {
+      var record = companyFor(companyId);
+      if (record) record.logoUrl = res && res.logoUrl ? res.logoUrl : null;
+      var boot = window.TMABootProviderCompany;
+      if (boot && boot.id === companyId) boot.logo = res && res.logoUrl ? res.logoUrl : null;
+      ui.closeModal();
+      clientsToast(message, 'positive');
+      repaintClients();
+    }
+
+    function failed(btn, label, err) {
+      btn.disabled = false;
+      btn.textContent = label;
+      clientsToast((err && err.message) || 'That did not work. Try again.', 'negative');
+    }
+
+    ui.openModal({
+      title: company.logoUrl ? 'Company logo' : 'Add your company logo',
+      body:
+        '<div class="tma-company-logo-dialog">' +
+        '<span class="tma-company-logo-dialog__preview">' + providerLogoFace(company.logoUrl, 96) + '</span>' +
+        '<p class="tma-portal-modal__text">Your logo appears beside ' + esc(company.name) +
+        ' in the menus, tables and your company profile. A square or wide image works; it is fitted whole on white.</p>' +
+        '</div>' +
+        '<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-company-logo-file hidden>' +
+        '<div class="tma-portal-modal__foot tma-company-logo-dialog__actions">' +
+        (company.logoUrl ? '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-company-logo-remove>Remove</button>' : '') +
+        '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-company-logo-find>Find on website</button>' +
+        '<button type="button" class="tma-no-data__btn" data-company-logo-upload>Upload image</button>' +
+        '</div>',
+      onMount: function (el) {
+        var file = el.querySelector('[data-company-logo-file]');
+        var upload = el.querySelector('[data-company-logo-upload]');
+        var find = el.querySelector('[data-company-logo-find]');
+        var remove = el.querySelector('[data-company-logo-remove]');
+
+        upload.addEventListener('click', function () { file.click(); });
+        file.addEventListener('change', function () {
+          if (!file.files || !file.files[0]) return;
+          var form = new FormData();
+          form.append('logo', file.files[0]);
+          upload.disabled = true;
+          upload.textContent = 'Uploading…';
+          clientsFetch(base, { method: 'POST', body: form })
+            .then(function (res) { applied(res, 'Logo saved.'); })
+            .catch(function (err) { failed(upload, 'Upload image', err); });
+        });
+
+        find.addEventListener('click', function () {
+          find.disabled = true;
+          find.textContent = 'Looking…';
+          clientsFetch(base + '/find', { method: 'POST', json: {} })
+            .then(function (res) { applied(res, 'Found the logo on the company website.'); })
+            .catch(function (err) { failed(find, 'Find on website', err); });
+        });
+
+        if (remove) {
+          remove.addEventListener('click', function () {
+            remove.disabled = true;
+            clientsFetch(base, { method: 'DELETE' })
+              .then(function (res) { applied(res, 'Logo removed.'); })
+              .catch(function (err) { failed(remove, 'Remove', err); });
+          });
+        }
+      },
+    });
+  }
+
   function renderCompanyDetails(company) {
     var rows = [
       { icon: ICONS.Briefcase, label: 'Industry', value: company.industry },
@@ -14906,6 +15018,8 @@
       return '<i class="tma-filter-popover__dot tma-filter-popover__dot--' + esc(item.tone) + '"></i>';
     }
 
+    if (field === 'provider') return providerLogoFace(item.logoUrl, 22);
+
     if (field !== 'assignee') return '';
 
     if (String(item.id) === 'none') {
@@ -20313,6 +20427,14 @@
     if (access && access.ready) {
       access.ready().then(function () { refreshClientsHeadActions(); });
     }
+
+    // A firm's logo: the profile banner's mark and its "Add your logo" prompt.
+    document.addEventListener('click', function (event) {
+      var logo = event.target.closest('[data-company-logo]');
+      if (!logo) return;
+      event.preventDefault();
+      openCompanyLogoDialog(logo.getAttribute('data-company-logo'));
+    });
 
     // Service Providers page: its one primary action.
     document.addEventListener('click', function (event) {
