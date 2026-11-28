@@ -3487,3 +3487,19 @@ body::-webkit-scrollbar,
 .tma-dash__rb-person .tma-dash__rb-online-face { flex: 0 0 32px; cursor: inherit; }
 .tma-dash__rb-person .tma-dash__rb-online-face:hover { transform: none; }
 .tma-dash__rb-person-online { color: #15803d; }
+
+/*
+ * Sub-menu labels line up with the parent's label, not its icon: the
+ * existing indent plus the parent's icon and the gap after it (20px + 12px
+ * on the rail, 24px + 5px past the drawer's own indent). Checked by
+ * measuring both labels in the browser.
+ */
+.tma-dash__sidebar-nav .tma-dash__nav-item--nested {
+  padding-left: calc(var(--space-10, 10px) - var(--space-6) + 1em - 7px + 32px);
+}
+
+@media (max-width: 1024px) {
+  .tma-dash__sidebar .tma-dash__nav-item--nested {
+    padding-left: calc(var(--sidebar-mobile-nav-pad-x) + 1em + var(--space-12) + var(--space-12) + 29px);
+  }
+}
