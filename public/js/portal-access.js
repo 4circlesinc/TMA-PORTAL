@@ -217,6 +217,14 @@
         return;
       }
 
+      // The Service Providers page is the firm's registry: staff only.
+      // CIP reach alone (provider contacts, private clients) is not enough,
+      // and a Service Provider admin reaches their firm from CIP Applications.
+      if (nav === 'cip-providers') {
+        if (!holds('clients.view')) remove(el);
+        return;
+      }
+
       var need = NAV_CAPABILITIES[nav];
       if (!need) return;
       // All Files is also for CIP-reach accounts. Shared Folders stays
@@ -228,6 +236,28 @@
 
   /* A group whose children have all gone should not leave an empty
      disclosure behind, drop the toggle and its panel together. */
+  /*
+   * CIP Applications is a group only while it has its Service Providers row.
+   * Without it the group folds back into the one top-level link the account
+   * always had, icon and all, rather than a disclosure holding one child.
+   */
+  function flattenCipGroup(scope) {
+    var toggle = scope.querySelector('.tma-dash__sidebar [data-expand="cip"]');
+    var panel = scope.querySelector('.tma-dash__sidebar [data-subnav="cip"]');
+    if (!toggle || !panel || panel.querySelector('[data-nav="cip-providers"]')) return;
+    var leaf = panel.querySelector('[data-nav="clients"]');
+    if (leaf) {
+      leaf.classList.remove('tma-dash__nav-item--nested');
+      leaf.innerHTML = '<span class="tma-dash__nav-caret tma-dash__nav-caret--hidden"></span>' +
+        '<span class="tma-dash__nav-icon tma-dash__nav-icon--primary tma-dash__nav-icon--usersthree" aria-hidden="true"></span>' +
+        '<span></span>';
+      leaf.lastChild.textContent = leaf.getAttribute('data-title') || 'CIP Applications';
+      toggle.parentNode.insertBefore(leaf, toggle);
+    }
+    remove(toggle);
+    remove(panel);
+  }
+
   function pruneEmptyGroups(scope) {
     scope.querySelectorAll('[data-subnav]').forEach(function (panel) {
       if (panel.querySelector('[data-nav]')) return;
@@ -311,6 +341,7 @@
     var scope = document;
     var sections = navSections(scope);
     pruneNavItems(scope);
+    flattenCipGroup(scope);
     relabelNavItems(scope);
     rewriteProviderAdminNav(scope);
     pruneEmptyGroups(scope);

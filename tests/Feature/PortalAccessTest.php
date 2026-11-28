@@ -412,6 +412,17 @@ class PortalAccessTest extends TestCase
         $this->actingAs($this->user(Role::CLIENT))->get('/overview')->assertNotFound();
     }
 
+    public function test_the_service_providers_page_follows_the_cip_page_rule(): void
+    {
+        // Staff open it like the applications page it was cut from.
+        $this->actingAs($this->user(Role::REVIEWING_OFFICER))->get('/service-providers')->assertOk();
+
+        // An account with no CIP reach and no clients.view never sees it exists.
+        config(['services.cip.enabled' => false]);
+        $this->actingAs($this->user(Role::CLIENT))
+            ->get('/service-providers')->assertNotFound();
+    }
+
     public function test_staff_still_reach_the_staff_pages(): void
     {
         $employee = $this->user(Role::REVIEWING_OFFICER);

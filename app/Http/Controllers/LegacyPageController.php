@@ -43,6 +43,8 @@ class LegacyPageController extends Controller
         'call-recordings',
         'citizenship-applications',
         'clients',
+        // CIP Applications > Service Providers: the same workspace view.
+        'service-providers',
         'email',
         'email/templates',
         // Compose popped into its own window (desktop app or a portal popup).
@@ -143,7 +145,7 @@ class LegacyPageController extends Controller
             // A page the account may not use does not exist as far as it is
             // concerned. 404, not 403, so the portal never advertises the
             // staff tooling a client can't reach.
-            if ($page === 'clients' || $page === 'citizenship-applications') {
+            if ($page === 'clients' || $page === 'citizenship-applications' || $page === 'service-providers') {
                 abort_unless($this->canViewClientsPage($request), 404);
                 if ($page === 'clients' && ($redirect = $this->redirectLegacyClientsPath($request))) {
                     return $redirect;

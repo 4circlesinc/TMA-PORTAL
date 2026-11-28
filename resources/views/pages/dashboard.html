@@ -125,11 +125,15 @@
           <span class="tma-dash__nav-icon tma-dash__nav-icon--primary tma-dash__nav-icon--chartpieslice" aria-hidden="true"></span>
           <span>Overview</span>
         </a>
-        <a class="tma-dash__nav-item" href="/citizenship-applications" data-nav="clients" data-title="CIP Applications" data-crumb="CIP Applications" data-view="clients">
-          <span class="tma-dash__nav-caret tma-dash__nav-caret--hidden"></span>
+        <button type="button" class="tma-dash__nav-item tma-dash__nav-item--expand" data-expand="cip" aria-expanded="false">
+          <span class="tma-dash__nav-caret"><svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
           <span class="tma-dash__nav-icon tma-dash__nav-icon--primary tma-dash__nav-icon--usersthree" aria-hidden="true"></span>
           <span>CIP Applications</span>
-        </a>
+        </button>
+        <div class="tma-dash__subnav" data-subnav="cip" hidden>
+          <a class="tma-dash__nav-item tma-dash__nav-item--nested" href="/citizenship-applications" data-nav="clients" data-title="CIP Applications" data-crumb="CIP Applications" data-view="clients"><span>Applications</span></a>
+          <a class="tma-dash__nav-item tma-dash__nav-item--nested" href="/service-providers" data-nav="cip-providers" data-title="Service Providers" data-crumb="CIP Applications / Service Providers" data-view="clients"><span>Service Providers</span></a>
+        </div>
         <a class="tma-dash__nav-item" href="/email" data-nav="email" data-title="Email" data-crumb="Email" data-view="email">
           <span class="tma-dash__nav-caret tma-dash__nav-caret--hidden"></span>
           <span class="tma-dash__nav-icon tma-dash__nav-icon--primary tma-dash__nav-icon--envelopesimple" aria-hidden="true"></span>
@@ -566,6 +570,9 @@
         </button>
         <button type="button" class="tma-dash__mrow" data-mrow data-nav="clients" data-title="CIP Applications" data-crumb="CIP Applications" data-view="clients">
           <img loading="lazy" class="tma-dash__mrow-icon" src="images/icons/phosphor/UsersThree.svg" alt=""><span>CIP Applications</span>
+        </button>
+        <button type="button" class="tma-dash__mrow" data-mrow data-nav="cip-providers" data-title="Service Providers" data-crumb="CIP Applications / Service Providers" data-view="clients">
+          <img loading="lazy" class="tma-dash__mrow-icon" src="images/icons/phosphor/Buildings.svg" alt=""><span>Service Providers</span>
         </button>
         <button type="button" class="tma-dash__mrow" data-mrow data-nav="email" data-title="Email" data-crumb="Email" data-view="email">
           <img loading="lazy" class="tma-dash__mrow-icon" src="images/icons/phosphor/EnvelopeSimple.svg" alt=""><span>Email</span>

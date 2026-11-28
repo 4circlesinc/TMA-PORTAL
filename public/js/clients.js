@@ -31,6 +31,15 @@
    * path says so. /clients still opens the same screens.
    */
   var CIP_APPLICATIONS_PATH = '/citizenship-applications';
+  /*
+   * Service Providers is its own page under CIP Applications in the menu:
+   * the same providers / provider contacts tables, cut from the
+   * applications tab strip. One view, two pages, told apart by this flag,
+   * which syncRoute sets from the route the shell hands over.
+   */
+  var SERVICE_PROVIDERS_PATH = '/service-providers';
+  var PROVIDER_TAB_IDS = ['providers', 'people'];
+  var PROVIDERS_PAGE = false;
 
   function cipPathPrefix(pathname) {
     var p = String(pathname || '').replace(/\/+$/, '') || '/';
@@ -190,8 +199,9 @@
         if (allowed[i].id === tab) return tab;
       }
       // The old single Applications tab — treat as All Applications.
-      if (tab === 'applications') return 'all_applications';
-      return 'all_applications';
+      if (tab === 'applications' && !PROVIDERS_PAGE) return 'all_applications';
+      // Anything else: this page's first tab.
+      return allowed[0].id;
     }
 
     return 'all_applications';
@@ -225,7 +235,9 @@
 
     if (isExternalCipUser()) return [];
 
-    return LIST_TABS;
+    return LIST_TABS.filter(function (tab) {
+      return (PROVIDER_TAB_IDS.indexOf(tab.id) !== -1) === PROVIDERS_PAGE;
+    });
   }
 
   /*
@@ -1668,6 +1680,7 @@
 
   function parseClientsPath(pathname) {
     var p = String(pathname || '').replace(/\/+$/, '') || '/';
+    if (p === SERVICE_PROVIDERS_PATH) return { screen: 'list', providersPage: true };
     var rest = cipApplicationsRest(p);
     if (rest !== null) {
       var legacy = isLegacyCipPath(p);
@@ -1787,7 +1800,8 @@
     if (APP_TABLE.unreadFirst) listParams.push('unread=1');
     if (APP_TABLE.onlyMine) listParams.push('mine=1');
 
-    return CIP_APPLICATIONS_PATH + (listParams.length ? '?' + listParams.join('&') : '');
+    return (PROVIDERS_PAGE ? SERVICE_PROVIDERS_PATH : CIP_APPLICATIONS_PATH) +
+      (listParams.length ? '?' + listParams.join('&') : '');
   }
 
   /*
@@ -2372,10 +2386,9 @@
     return !access || !access.canSettingsPage || access.canSettingsPage('clienthub-access');
   }
 
-  function renderClientsHeadActions() {
-    return (
-      (canManageClientHub()
-        ? '<div class="tma-dash__head-dropdown-wrap" data-head-dropdown-wrap>' +
+  /* The Manage menu: hub-wide settings, the same on both CIP pages. */
+  function renderClientsManageMenu() {
+    return '<div class="tma-dash__head-dropdown-wrap" data-head-dropdown-wrap>' +
           '<button type="button" class="tma-dash__head-dropdown-btn tma-dash__head-dropdown-btn--secondary" data-head-dropdown-toggle aria-haspopup="menu" aria-expanded="false">' +
           'Manage' +
           '<img class="tma-dash__head-dropdown-caret" src="' + ICONS.ArrowLineDown + '" alt="" aria-hidden="true">' +
@@ -2388,8 +2401,20 @@
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="admin:cip-letters">Manage decision letters</button>' +
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="admin:cip-distribution">Manage distribution group</button>' +
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="admin:cip-investment-copies">Manage investment copies</button>' +
-          '</div></div>'
-        : '') +
+          '</div></div>';
+  }
+
+  function renderClientsHeadActions() {
+    if (PROVIDERS_PAGE) {
+      return (canManageClientHub() ? renderClientsManageMenu() : '') +
+        (canCreateBeyondApplications()
+          ? '<button type="button" class="tma-dash__head-dropdown-btn tma-dash__head-dropdown-btn--primary" data-clients-new-provider>' +
+            '<img src="' + ICONS.Plus + '" alt="" width="14" height="14" style="filter:brightness(0) invert(1)"> New service provider</button>'
+          : '');
+    }
+
+    return (
+      (canManageClientHub() ? renderClientsManageMenu() : '') +
       /*
        * Everyone who may file chooses which lane they are filing into. The
        * service provider side files post-approval work too — a file approved
@@ -2537,9 +2562,10 @@
   function refreshClientsHeadActions(slot) {
     slot = slot || document.querySelector('[data-clients-page-actions]');
     if (!slot || slot.hidden) return;
-    var hub = canManageClientHub() ? '1' : '0';
+    // Which page is part of the answer: the two CIP pages draw different actions.
+    var hub = (canManageClientHub() ? '1' : '0') + (PROVIDERS_PAGE ? 'p' : 'a');
     if (slot.getAttribute('data-clients-hub-actions') === hub
-      && slot.querySelector('[data-head-dropdown-toggle]')) return;
+      && slot.querySelector('[data-head-dropdown-toggle], [data-clients-new-provider]')) return;
     slot.innerHTML = renderClientsHeadActions();
     slot.setAttribute('data-clients-hub-actions', hub);
   }
@@ -20240,6 +20266,12 @@
       access.ready().then(function () { refreshClientsHeadActions(); });
     }
 
+    // Service Providers page: its one primary action.
+    document.addEventListener('click', function (event) {
+      if (!event.target.closest('[data-clients-page-actions] [data-clients-new-provider]')) return;
+      if (clientsHeadActionsNavigate) clientsHeadActionsNavigate('add-company');
+    });
+
     document.addEventListener('head-dropdown:select', function (event) {
       var wrap = event.detail && event.detail.wrap;
       if (!wrap || !wrap.closest('[data-clients-page-actions]')) return;
@@ -22997,6 +23029,8 @@
         return { title: contact.name, crumb: 'CIP Applications / ' + contact.name };
       }
 
+      if (PROVIDERS_PAGE) return { title: 'Service Providers', crumb: 'CIP Applications / Service Providers' };
+
       return { title: 'CIP Applications', crumb: 'CIP Applications' };
     }
 
@@ -23303,6 +23337,19 @@
       // (live signal, directory hydrate) must not put the applicant head
       // back over the chat or rewrite the address to this file.
       if (!clientsViewShowing()) return;
+
+      // Arriving on a list says which of the two pages it is. Other screens
+      // (a provider opened from the page) keep it, so Back returns there.
+      if ((route.screen || 'list') === 'list') {
+        var wantProviders = !!route.providersPage;
+        if (wantProviders !== PROVIDERS_PAGE) {
+          PROVIDERS_PAGE = wantProviders;
+          state.listTab = wantProviders ? 'providers' : loadListTab();
+          state.page = 1;
+          state.selected = {};
+        }
+        refreshClientsHeadActions();
+      }
 
       var previousScreen = state.screen;
       var main = document.querySelector('.tma-dash__main');

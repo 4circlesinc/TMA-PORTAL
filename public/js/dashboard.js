@@ -47,6 +47,9 @@
   var APPROVED_PRIMARY_NAV = [
     'dash-dashboard',
     'dash-project-overview',
+    // CIP Applications is a group (Applications, Service Providers) for
+    // staff; accounts without the second row get the plain 'clients' link.
+    'cip',
     'clients',
     'email',
     'so-messages',
@@ -66,9 +69,12 @@
     'people',
     'account-settings',
   ];
-  var APPROVED_MOBILE_PRIMARY = APPROVED_PRIMARY_NAV.map(function (id) {
-    return id === 'folders' ? 'folders-personal' : id;
-  });
+  var APPROVED_MOBILE_PRIMARY = APPROVED_PRIMARY_NAV.reduce(function (out, id) {
+    if (id === 'cip') return out; // no group on the phone menu
+    out.push(id === 'folders' ? 'folders-personal' : id);
+    if (id === 'clients') out.push('cip-providers');
+    return out;
+  }, []);
   var APPROVED_MOBILE_PAGES = [
     'bespoke',
     'users',
@@ -106,6 +112,8 @@
   function takeNavBlock(map, id) {
     var el = map[id];
     if (!el) return null;
+    // A row inside a group moves with its group, never on its own.
+    if (el.closest && el.closest('[data-subnav]')) return null;
     var nodes = [el];
     // Expandable groups keep their subnav sibling immediately after.
     if (el.getAttribute('data-expand') && el.nextElementSibling &&
@@ -579,6 +587,7 @@
 
     function pathForRoute(navId, view, extra) {
       extra = extra || {};
+      if (navId === 'cip-providers' && (extra.clientsScreen || 'list') === 'list') return '/service-providers';
       if (view === 'clients' || navId === 'clients') {
         return clientsPathFor(extra.clientsScreen || 'list', extra.contactId);
       }
@@ -1538,6 +1547,7 @@
           companyId: opts.companyId || null,
           applicationId: opts.applicationId || null,
           applicationPhase: opts.applicationPhase || null,
+          providersPage: navId === 'cip-providers',
         });
       }
       syncUrl({
