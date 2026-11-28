@@ -65,6 +65,7 @@ class CipApplication extends Model
             'passport_delivered_at' => 'date',
             'post_approval_at' => 'datetime',
             'sponsored' => 'boolean',
+            'is_client_profile' => 'boolean',
         ];
     }
 
@@ -96,6 +97,25 @@ class CipApplication extends Model
     public function isClosed(): bool
     {
         return in_array($this->status, [Status::CLOSED, Status::PASSPORT_DELIVERED], true);
+    }
+
+    /**
+     * A client profile: brought in for communication and documents, not as
+     * an application. No checklist, no requirement gates, any status by hand.
+     */
+    public function isClientProfile(): bool
+    {
+        return (bool) $this->is_client_profile;
+    }
+
+    /** Which number series this file is numbered in. */
+    public function numberingLane(): string
+    {
+        if ($this->isClientProfile()) {
+            return \App\Support\Cip\Numbering::LANE_CLIENT;
+        }
+
+        return $this->isAddOn() ? \App\Support\Cip\Numbering::LANE_ADD_ON : \App\Support\Cip\Numbering::LANE_APPLICATION;
     }
 
     public function isPostApproval(): bool

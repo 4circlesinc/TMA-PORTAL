@@ -45,7 +45,8 @@ class Applications
     ): CipApplication {
         return DB::transaction(function () use ($provider, $creator, $attributes, $status) {
             $phase = $attributes['phase'] ?? null;
-            unset($attributes['phase']);
+            $clientProfile = (bool) ($attributes['client_profile'] ?? false);
+            unset($attributes['phase'], $attributes['client_profile']);
 
             $application = new CipApplication($attributes);
             $application->status = $status;
@@ -57,9 +58,13 @@ class Applications
                 $application->phase = Phase::ADD_ON;
             }
 
+            if ($clientProfile) {
+                $application->is_client_profile = true;
+            }
+
             $application->internal_number = self::mint(
                 $provider,
-                $addOn ? Numbering::LANE_ADD_ON : Numbering::LANE_APPLICATION,
+                $application->numberingLane(),
             );
             $application->save();
 
@@ -102,7 +107,7 @@ class Applications
 
         return self::mint(
             $to,
-            $application->isAddOn() ? Numbering::LANE_ADD_ON : Numbering::LANE_APPLICATION,
+            $application->numberingLane(),
             $application->created_at,
             $application->id,
         );
@@ -136,7 +141,9 @@ class Applications
             $addOn = $application->isAddOn();
         }
 
-        $lane = $addOn ? Numbering::LANE_ADD_ON : Numbering::LANE_APPLICATION;
+        $lane = $application?->isClientProfile()
+            ? Numbering::LANE_CLIENT
+            : ($addOn ? Numbering::LANE_ADD_ON : Numbering::LANE_APPLICATION);
         $ahead = 0;
 
         do {

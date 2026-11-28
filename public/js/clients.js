@@ -2437,6 +2437,8 @@
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="create-pre-approval">Create New Pre-Approval Application</button>' +
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="create-post-approval">Create New Post-Approval Application</button>' +
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="create-add-on">Create New Add-On Application</button>' +
+          // A client brought in for communication and documents, not an application.
+          '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="create-client">New Client</button>' +
           (canCreateBeyondApplications()
             ? '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="create-company">New service provider</button>' +
               '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="create-import">Import</button>'
@@ -7087,13 +7089,19 @@
   function cipStatusChip(app) {
     if (!app || !app.statusLabel) return '';
 
-    return cipStatusChipOnly(app) + cipCorrectionBadge(app);
+    return cipStatusChipOnly(app) + cipClientTag(app) + cipCorrectionBadge(app);
   }
 
   /*
    * The correction flag rides beside the status, never instead of it: the
    * file keeps its stage while an official document is out for correction.
    */
+  /* A client profile says so beside its status. */
+  function cipClientTag(app) {
+    if (!app || !app.isClientProfile) return '';
+    return ' <span class="tma-portal-status tma-portal-status--neutral tma-portal-status--inline" data-cip-client-tag title="A client profile, not an application">Client</span>';
+  }
+
   function cipCorrectionBadge(app) {
     var c = app && app.correction;
     if (!c || !c.label) return '';
@@ -11244,7 +11252,120 @@
     return '<span class="tma-tab__count">' + esc(filed + ' / ' + docs.length) + '</span>';
   }
 
+  /*
+   * New Client: a profile for someone the firm works with, without the
+   * application process. Name, how to reach them and their service provider;
+   * the profile opens as soon as it is made.
+   */
+  function openNewClientDialog(existing) {
+    var ui = window.TMAPortalUI;
+    if (!ui || !ui.openModal) return;
+
+    // Editing a client profile: the same form, prefilled, without the provider
+    // (that moves through the transfer, which renumbers and refiles).
+    var editing = !!(existing && existing.id);
+    var who = (existing && existing.applicant) || {};
+    var nameParts = String((existing && existing.applicantName) || '').split(' ');
+    var contact = editing && existing.clientUid && typeof contactFor === 'function' ? (contactFor(existing.clientUid) || {}) : {};
+    var pre = {
+      first: who.firstName || (editing ? nameParts[0] : '') || '',
+      last: who.lastName || (editing ? nameParts.slice(1).join(' ') : '') || '',
+      email: who.email || contact.email || '',
+      phone: contact.phone || '',
+    };
+
+    ui.openModal({
+      title: editing ? 'Edit client' : 'New Client',
+      body:
+        (editing ? '' : '<p class="tma-portal-modal__text">Adds the client to the portal for messages, documents and status, without starting an application or its document checklist.</p>') +
+        '<div class="tma-dash__clients-form-grid tma-new-client-grid">' +
+        '<label class="tma-dash__clients-form-field"><span class="tma-dash__clients-form-label">First name</span>' +
+        '<input class="tma-dash__clients-field-input" data-nc-first autocomplete="off" maxlength="120" value="' + esc(pre.first) + '"></label>' +
+        '<label class="tma-dash__clients-form-field"><span class="tma-dash__clients-form-label">Last name</span>' +
+        '<input class="tma-dash__clients-field-input" data-nc-last autocomplete="off" maxlength="120" value="' + esc(pre.last) + '"></label>' +
+        '<label class="tma-dash__clients-form-field"><span class="tma-dash__clients-form-label">Email (optional)</span>' +
+        '<input type="email" class="tma-dash__clients-field-input" data-nc-email autocomplete="off" maxlength="255" value="' + esc(pre.email) + '"></label>' +
+        '<label class="tma-dash__clients-form-field"><span class="tma-dash__clients-form-label">Phone (optional)</span>' +
+        '<input type="tel" class="tma-dash__clients-field-input" data-nc-phone autocomplete="off" maxlength="40" value="' + esc(pre.phone) + '"></label>' +
+        (editing ? '' :
+          '<label class="tma-dash__clients-form-field tma-dash__clients-form-field--full"><span class="tma-dash__clients-form-label">Service provider</span>' +
+          '<select class="tma-dash__clients-field-input" data-nc-provider><option value="">Loading…</option></select></label>') +
+        '</div>' +
+        '<div class="tma-portal-modal__foot">' +
+        '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-nc-cancel>Cancel</button>' +
+        '<button type="button" class="tma-no-data__btn" data-nc-save>' + (editing ? 'Save' : 'Add client') + '</button>' +
+        '</div>',
+      onMount: function (el) {
+        var select = el.querySelector('[data-nc-provider]');
+        var save = el.querySelector('[data-nc-save]');
+        el.querySelector('[data-nc-cancel]').addEventListener('click', function () { ui.closeModal(); });
+        // Into First name, unless the reader is already typing somewhere in the form.
+        setTimeout(function () {
+          var f = el.querySelector('[data-nc-first]');
+          if (f && !el.contains(document.activeElement)) f.focus();
+        }, 50);
+
+        // The firms this reader may file under: the same list the intake form offers.
+        if (select) clientsFetch('/portal/cip/applications/form?phase=pre_approval')
+          .then(function (form) {
+            var providers = (form && form.providers) || [];
+            select.innerHTML = (providers.length === 1 ? '' : '<option value="">Choose a service provider</option>') +
+              providers.map(function (p) {
+                return '<option value="' + esc(p.id) + '">' + esc(p.name) + (p.code ? ' (' + esc(p.code) + ')' : '') + '</option>';
+              }).join('');
+          })
+          .catch(function () {
+            select.innerHTML = '<option value="">Could not load service providers</option>';
+          });
+
+        save.addEventListener('click', function () {
+          var body = {
+            firstName: el.querySelector('[data-nc-first]').value.trim(),
+            lastName: el.querySelector('[data-nc-last]').value.trim(),
+            email: el.querySelector('[data-nc-email]').value.trim() || null,
+            phone: el.querySelector('[data-nc-phone]').value.trim() || null,
+          };
+          if (!editing) body.providerId = select.value;
+          if (!body.firstName || !body.lastName) { clientsToast('Enter the client’s first and last name.', 'negative'); return; }
+          if (!editing && !body.providerId) { clientsToast('Choose the client’s service provider.', 'negative'); return; }
+
+          save.disabled = true;
+          save.textContent = editing ? 'Saving…' : 'Adding…';
+          var url = '/portal/cip/client-profiles' + (editing ? '/' + encodeURIComponent(existing.id) : '');
+          clientsFetch(url, { method: editing ? 'PATCH' : 'POST', json: body })
+            .then(function (res) {
+              var made = (res && res.application) || {};
+              ui.closeModal();
+              if (editing) {
+                clientsToast('Client details saved.', 'positive');
+                refreshAfterCipMove(existing.clientUid);
+                return;
+              }
+              clientsToast('Client ' + (made.number || '') + ' added.', 'positive');
+              forgetApplicationTable();
+              forgetBuckets();
+              var controller = clientsMountRoot && clientsMountRoot._clientsController;
+              if (made.clientUid && controller && controller.navigate) {
+                rememberCipApplicant(made.clientUid);
+                if (clientsMountState) clientsMountState.profileTab = 'overview';
+                controller.navigate('detail', made.clientUid);
+              } else {
+                repaintClients();
+              }
+            })
+            .catch(function (err) {
+              save.disabled = false;
+              save.textContent = editing ? 'Save' : 'Add client';
+              clientsToast((err && err.message) || (editing ? 'Could not save this client.' : 'Could not add this client.'), 'negative');
+            });
+        });
+      },
+    });
+  }
+
   function renderCipChecklist(person, app) {
+    // A client profile has no application checklist.
+    if (app && app.isClientProfile) return '';
     var all = (person && person.documents) || [];
     var extras = [];
     var pack = all.filter(function (d) {
@@ -17529,7 +17650,8 @@
       body:
         '<p class="tma-portal-modal__text">Move this file to ' + esc(label || 'the next status') + '.</p>' +
         cipStatusAttachmentHtml(cipAttachmentPlace(app)) +
-        cipStatusCcHtml() +
+        // A client profile sends no status notice, so it offers no copies.
+        (app && app.isClientProfile ? '' : cipStatusCcHtml()) +
         '<div class="tma-portal-modal__foot">' +
         '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-cip-cancel-status>Cancel</button>' +
         '<button type="button" class="tma-no-data__btn" data-cip-save-status>Change status</button>' +
@@ -17570,6 +17692,9 @@
 
     if (source && source.status === to) return;
 
+    // A client profile has no dated verbs: every status is a plain move.
+    var special = !(source && source.isClientProfile);
+
     /*
      * The statuses that carry a date ask for it, wherever the file is coming
      * from.
@@ -17602,7 +17727,7 @@
     };
     var earlyOverride = transitionValues.indexOf(to) === -1 ? asOverride(to) : false;
 
-    if (to === 'pending_review' && !(source && source.submittedAt)) {
+    if (special && to === 'pending_review' && !(source && source.submittedAt)) {
       if (!state) return;
       openSubmissionDialog(
         state,
@@ -17621,7 +17746,7 @@
      * rules; the dialog asks the same two questions either way, and the
      * server records the pair belonging to the file's own lane.
      */
-    if (to === 'granted' || to === 'denied' || to === 'post_approved' || to === 'post_denied') {
+    if (special && to === 'granted' || to === 'denied' || to === 'post_approved' || to === 'post_denied') {
       openDecisionDialog(
         applicationId,
         clientUid,
@@ -17639,44 +17764,44 @@
      */
     var pickedAsOverride = asOverride(to);
 
-    if (to === 'non_compliant') {
+    if (special && to === 'non_compliant') {
       openQueryDialog(applicationId, clientUid, pickedAsOverride);
 
       return;
     }
 
-    if (to === 'dd_query') {
+    if (special && to === 'dd_query') {
       openDdQueryDialog(applicationId, clientUid, pickedAsOverride);
 
       return;
     }
 
-    if (to === 'background_check' && !(source && source.status === 'dd_query')) {
+    if (special && to === 'background_check' && !(source && source.status === 'dd_query')) {
       openAcceptanceDialog(applicationId, clientUid, pickedAsOverride);
 
       return;
     }
 
-    if (to === 'new_appeal') {
+    if (special && to === 'new_appeal') {
       openAppealDialog(applicationId, clientUid, pickedAsOverride);
 
       return;
     }
 
-    if (to === 'appeal_ready') {
+    if (special && to === 'appeal_ready') {
       openAppealReadyDialog(applicationId, clientUid, pickedAsOverride);
 
       return;
     }
 
-    if (to === 'appeal_submitted') {
+    if (special && to === 'appeal_submitted') {
       openAppealSubmittedDialog(applicationId, clientUid, pickedAsOverride);
 
       return;
     }
 
     // Flagged by the daily check; an administrator may also set it by hand.
-    if (to === 'delayed' && !asOverride(to)) {
+    if (special && to === 'delayed' && !asOverride(to)) {
       clientsToast('Delayed files are flagged automatically after 180 days with no decision.', 'neutral');
 
       return;
@@ -17704,14 +17829,14 @@
      * whose date went on the file when the COR or the NIC first arrived.
      */
     var plainReturn = transitionValues.indexOf(to) !== -1;
-    if (stageByStatus[to] && !deniedClose && !plainReturn) {
+    if (special && stageByStatus[to] && !deniedClose && !plainReturn) {
       openStageDialog(applicationId, clientUid, stageByStatus[to]);
 
       return;
     }
 
     var leftoverDraft = to === 'new' && source && source.status === 'draft';
-    if (!leftoverDraft && !confirmed && asOverride(to) === true && !(note && String(note).trim())) {
+    if (special && !leftoverDraft && !confirmed && asOverride(to) === true && !(note && String(note).trim())) {
       openCipOverrideDialog(to, extra, clientUid, label);
 
       return;
@@ -18998,6 +19123,10 @@
     if (kind === 'application') {
       if (act === 'edit') {
         var row = (APP_TABLE.rows || []).filter(function (a) { return a.clientUid === id; })[0];
+        if (row && row.isClientProfile) {
+          openNewClientDialog(applicationFor(id) || row);
+          return;
+        }
         if (row) {
           state.selectedId = id;
 
@@ -19189,7 +19318,7 @@
   var ROW_FIELDS_ON_RECORD = [
     'number', 'internalNumber', 'cipNumber', 'provider', 'providerId', 'providerCode',
     'investmentType', 'familySize', 'familyLabel', 'status', 'statusLabel', 'statusTone',
-    'phase', 'phaseLabel', 'corNumber', 'submittedAt', 'submittedBy', 'correction',
+    'phase', 'phaseLabel', 'corNumber', 'submittedAt', 'submittedBy', 'correction', 'isClientProfile',
   ];
 
   function rowPatchFromRecord(record) {
@@ -20579,6 +20708,10 @@
         clientsHeadActionsNavigate('new-application', null, { applicationPhase: 'pre_approval' });
         return;
       }
+      if (action === 'create-client') {
+        openNewClientDialog();
+        return;
+      }
       if (action === 'create-company' && clientsHeadActionsNavigate) {
         clientsHeadActionsNavigate('add-company');
         return;
@@ -20989,6 +21122,7 @@
       editAppBtn.addEventListener('click', function () {
         var app = applicationFor(state.selectedId);
         if (!app) return;
+        if (app.isClientProfile) { openNewClientDialog(app); return; }
         // Dropped so the profile re-reads it after the save, rather than
         // showing the answers the reader has just changed. Post-approval
         // Edit is the upload surface and needs the checklist already in hand.

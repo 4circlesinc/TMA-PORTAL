@@ -201,6 +201,11 @@ class Engine
     /** Is this edge in the lifecycle at all, whoever is asking? */
     public static function canTransition(CipApplication $application, string $to): bool
     {
+        // A client profile may stand on any listed status; nothing gates it.
+        if ($application->isClientProfile()) {
+            return in_array($to, Status::listed(), true) && $to !== $application->status;
+        }
+
         return Status::isValid($to)
             && in_array($to, self::transitionsFrom($application), true)
             && self::phaseAllows($application, $to);
@@ -311,6 +316,10 @@ class Engine
             return true;
         }
 
+        if ($application->isClientProfile()) {
+            return CipAccess::canChangeApplicationStatus($actor);
+        }
+
         if (! CipAccess::enabled()) {
             return false;
         }
@@ -358,6 +367,12 @@ class Engine
      */
     public static function availableTransitions(CipApplication $application, ?User $actor, bool $forListing = false): array
     {
+        if ($application->isClientProfile()) {
+            return CipAccess::canChangeApplicationStatus($actor)
+                ? array_values(array_filter(Status::listed(), fn (string $to) => $to !== $application->status))
+                : [];
+        }
+
         return array_values(array_filter(
             Status::ALL,
             fn (string $to) => self::canTransition($application, $to)
@@ -406,7 +421,8 @@ class Engine
      */
     public static function availableOverrides(CipApplication $application, ?User $actor, bool $forListing = false): array
     {
-        if (! CipAccess::canOverrideStatus($actor)) {
+        // Every status is an ordinary move for a client profile.
+        if ($application->isClientProfile() || ! CipAccess::canOverrideStatus($actor)) {
             return [];
         }
 
@@ -667,6 +683,10 @@ class Engine
      */
     private static function checklistAllows(CipApplication $application, string $to, bool $forListing = false): bool
     {
+        if ($application->isClientProfile()) {
+            return true;
+        }
+
         if (! in_array($to, [
             Status::READY_TO_SUBMIT,
             Status::PENDING_REVIEW,
@@ -1167,7 +1187,12 @@ class Engine
          * checklist, so the label and the lane agree. An Add-On never enters
          * the lane, and set() refuses it those statuses before this.
          */
-        $enteringPost = ($application->phase ?? Phase::PRE_APPROVAL) !== Phase::POST_APPROVAL
+        // A client profile only wears the status: it never changes lane, locks,
+        // settles a checklist or mails a notice for a status change.
+        $client = $application->isClientProfile();
+
+        $enteringPost = ! $client
+            && ($application->phase ?? Phase::PRE_APPROVAL) !== Phase::POST_APPROVAL
             && Status::laneOf($to) === Phase::POST_APPROVAL;
 
         if ($enteringPost) {
@@ -1201,9 +1226,9 @@ class Engine
         }
 
         $from = $application->status;
-        $extra = self::lockFollowsStage($application, $to, $extra, $meta);
+        $extra = $client ? $extra : self::lockFollowsStage($application, $to, $extra, $meta);
         $lockMoved = array_key_exists('locked_at', $extra) || array_key_exists('cor_locked_at', $extra);
-        $application = DB::transaction(function () use ($application, $to, $actor, $meta, $from, $extra, $enteringPost, $lockMoved) {
+        $application = DB::transaction(function () use ($application, $to, $actor, $meta, $from, $extra, $enteringPost, $lockMoved, $client) {
             $application->forceFill(array_merge(['status' => $to], $extra))->save();
 
             self::record($application, CipEvent::ACTION_STATUS_CHANGED, $actor, $meta, $from, $to);
@@ -1237,7 +1262,9 @@ class Engine
              * lane is left alone by this, so nothing is undone on the way
              * back to pre-approval.
              */
-            PersonStatus::settle($application);
+            if (! $client) {
+                PersonStatus::settle($application);
+            }
 
             if ($to === Status::CLOSED || $to === Status::PASSPORT_DELIVERED || $lockMoved) {
                 Package::forget();
@@ -1272,7 +1299,7 @@ class Engine
         $backToCollecting = $to === Status::POST_APPROVED
             && ($meta['reason'] ?? null) === 'checklist';
 
-        if (($enteringPost || $to !== Status::POST_APPROVAL) && ! $backToCollecting) {
+        if (! $client && ($enteringPost || $to !== Status::POST_APPROVAL) && ! $backToCollecting) {
             try {
                 /*
                  * Its own savepoint. Acceptance, a query, and an appeal
@@ -1343,9 +1370,9 @@ class Engine
          * it on to Apply for COR, and it would sit at Post-Approval with
          * every document accepted.
          */
-        if ((in_array($to, [Status::APPLY_FOR_NIC, Status::APPLY_FOR_PASSPORT], true)
+        if (! $client && ((in_array($to, [Status::APPLY_FOR_NIC, Status::APPLY_FOR_PASSPORT], true)
             && ($meta['reason'] ?? null) !== 'checklist')
-            || ($enteringPost && $to === Status::POST_APPROVAL)) {
+            || ($enteringPost && $to === Status::POST_APPROVAL))) {
             $application = Review::settle($application, $actor);
         }
 

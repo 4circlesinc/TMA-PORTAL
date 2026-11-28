@@ -29,6 +29,9 @@ class Numbering
 
     public const LANE_ADD_ON = 'add_on';
 
+    /** Client profiles: [Code]-CL-YY-NNNNN, so applications keep their own run. */
+    public const LANE_CLIENT = 'client';
+
     public static function next(
         CipProvider $provider,
         ?CarbonInterface $when = null,
@@ -113,6 +116,14 @@ class Numbering
         $code = preg_quote(strtoupper($provider->code), '/');
         $value = strtoupper(trim($number));
 
+        if (preg_match('/^'.$code.'-CL-(\d{2})-(\d{5})$/', $value, $match)) {
+            return [
+                'year' => (int) $match[1],
+                'sequence' => (int) $match[2],
+                'lane' => self::LANE_CLIENT,
+            ];
+        }
+
         if (preg_match('/^'.$code.'-AO-(\d{2})-(\d{5})$/', $value, $match)) {
             return [
                 'year' => (int) $match[1],
@@ -140,12 +151,16 @@ class Numbering
             return sprintf('%s-AO-%02d-%05d', $code, $year, $sequence);
         }
 
+        if ($lane === self::LANE_CLIENT) {
+            return sprintf('%s-CL-%02d-%05d', $code, $year, $sequence);
+        }
+
         return sprintf('%s%02d-%05d', $code, $year, $sequence);
     }
 
     private static function assertLane(string $lane): string
     {
-        if (! in_array($lane, [self::LANE_APPLICATION, self::LANE_ADD_ON], true)) {
+        if (! in_array($lane, [self::LANE_APPLICATION, self::LANE_ADD_ON, self::LANE_CLIENT], true)) {
             throw new \InvalidArgumentException('Unknown numbering lane.');
         }
 

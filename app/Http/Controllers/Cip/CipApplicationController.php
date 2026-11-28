@@ -1598,6 +1598,7 @@ class CipApplicationController extends Controller
             ...Stages::into($application, $viewer),
             'phase' => $application->phase ?? Phase::PRE_APPROVAL,
             'phaseLabel' => Phase::label($application->phase ?? Phase::PRE_APPROVAL),
+            'isClientProfile' => $application->isClientProfile(),
             'corNumber' => $application->cor_number,
             'relationship' => $application->isAddOn() ? ($main?->relationship) : null,
             'relationshipLabel' => $application->isAddOn()
@@ -2717,6 +2718,7 @@ class CipApplicationController extends Controller
             'statusTone' => Status::tone($application->status),
             'phase' => $application->phase ?? Phase::PRE_APPROVAL,
             'phaseLabel' => Phase::label($application->phase ?? Phase::PRE_APPROVAL),
+            'isClientProfile' => $application->isClientProfile(),
             'corNumber' => $application->cor_number,
             ...AddOn::payload($application),
             'postApprovalAt' => $application->post_approval_at?->toIso8601String(),

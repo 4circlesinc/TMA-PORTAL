@@ -19,6 +19,7 @@ use App\Http\Controllers\CallRecordingController;
 use App\Http\Controllers\Cip\CipApplicationController;
 use App\Http\Controllers\Cip\CipApplicationDraftController;
 use App\Http\Controllers\Cip\CipAssignmentController;
+use App\Http\Controllers\Cip\CipClientProfileController;
 use App\Http\Controllers\Cip\CipCorrectionController;
 use App\Http\Controllers\Cip\CipDashboardController;
 use App\Http\Controllers\Cip\CipDistributionController;
@@ -672,6 +673,9 @@ Route::middleware(['auth', 'verified', 'profile.complete', 'account.approved', '
          */
         Route::post('/applications/{uuid}/dd-query', [CipTransitionController::class, 'ddQuery'])
             ->name('applications.dd-query');
+        // New Client: a client profile, not an application.
+        Route::post('/client-profiles', [CipClientProfileController::class, 'store'])->name('client-profiles.store');
+        Route::patch('/client-profiles/{uuid}', [CipClientProfileController::class, 'update'])->name('client-profiles.update');
         // Document corrections after approval: a flag beside the status, never a move.
         Route::post('/applications/{uuid}/corrections', [CipCorrectionController::class, 'store'])
             ->name('applications.corrections.store');

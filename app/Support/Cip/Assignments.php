@@ -355,7 +355,7 @@ class Assignments
         // without a second assignment row. Section 10 still owes the move
         // into review — the hold is theirs, the review has not started.
         if ($held && $held->user_id === $officer->id) {
-            if (! $shared && $application->status === Status::NEW) {
+            if (! $shared && $application->status === Status::NEW && ! $application->isClientProfile()) {
                 Engine::apply($application, Status::REVIEW_APPLICATION, $systemStatusMove ? null : $actor, [
                     'officer' => $officer->name,
                     'role' => $role,
@@ -398,7 +398,7 @@ class Assignments
              * APPLICATION to record that would throw away the reviewer's work
              * and tell every dashboard the file had started again.
              */
-            if (! $shared && $application->status === Status::NEW) {
+            if (! $shared && $application->status === Status::NEW && ! $application->isClientProfile()) {
                 /*
                  * $systemStatusMove drives that edge as the system instead of
                  * the actor, and is for one caller: an officer filing their

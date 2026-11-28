@@ -127,6 +127,9 @@ class CipEvent extends Model
      */
     public const ACTION_DD_QUERY_RECEIVED = 'dd_query_received';
 
+    /** A client profile's details were edited (see ClientProfiles). */
+    public const ACTION_CLIENT_PROFILE_UPDATED = 'client_profile_updated';
+
     /** An official document was sent back for correction (see Corrections). */
     public const ACTION_CORRECTION_REQUESTED = 'correction_requested';
 

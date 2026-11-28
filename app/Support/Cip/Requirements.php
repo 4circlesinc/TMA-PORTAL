@@ -522,6 +522,11 @@ class Requirements
             return false;
         }
 
+        // A client profile has no application checklist.
+        if ($application->isClientProfile()) {
+            return false;
+        }
+
         if ($application->phase === Phase::POST_APPROVAL) {
             return ! in_array($application->status, [Status::CLOSED, Status::PASSPORT_DELIVERED, Status::DENIED], true);
         }

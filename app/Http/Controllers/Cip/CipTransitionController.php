@@ -90,7 +90,8 @@ class CipTransitionController extends Controller
          * those, and the Timeline takes the dates later; nothing is
          * required. See CipAccess::skipsRequirements.
          */
-        if (! CipAccess::skipsRequirements($user)) {
+        // A client profile has no dated verbs: every status is a plain move.
+        if (! CipAccess::skipsRequirements($user) && ! $application->isClientProfile()) {
             $this->refuseIfItHasItsOwnVerb($application, $data['status']);
         } elseif ($application->status === Status::DRAFT) {
             // A draft is an unfinished form, not a file on a status: it is
@@ -826,6 +827,7 @@ class CipTransitionController extends Controller
             'decisionLetter' => $this->decisionLetter($application),
             'phase' => $application->phase ?? Phase::PRE_APPROVAL,
             'phaseLabel' => Phase::label($application->phase ?? Phase::PRE_APPROVAL),
+            'isClientProfile' => $application->isClientProfile(),
             'postApprovalAt' => $application->post_approval_at?->toIso8601String(),
             ...Stages::into($application, $actor),
             'availableTransitions' => collect(Engine::availableTransitions($application, $actor))
