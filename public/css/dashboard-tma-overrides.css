@@ -3481,3 +3481,9 @@ body::-webkit-scrollbar,
 @media (prefers-reduced-motion: reduce) {
   .tma-dash__actlog-row.is-highlighted { animation: none; background: rgba(10, 132, 255, 0.14); }
 }
+
+/* Online now as a list: face, name, and "Online" or "2 hrs ago". */
+.tma-dash__rb-person { cursor: pointer; }
+.tma-dash__rb-person .tma-dash__rb-online-face { flex: 0 0 32px; cursor: inherit; }
+.tma-dash__rb-person .tma-dash__rb-online-face:hover { transform: none; }
+.tma-dash__rb-person-online { color: #15803d; }

@@ -724,7 +724,7 @@
     return isRequired(path) ? ' aria-required="true"' : '';
   }
 
-  /* Money is typed with thousands commas but stored as plain digits. */
+  /* Money is typed as $20,000 but stored as plain digits (20000). */
   function isMoneyPath(path) {
     return /(^|\.)netWorth$/.test(String(path || ''));
   }
@@ -732,7 +732,9 @@
   function groupThousands(value) {
     var digits = String(value == null ? '' : value).replace(/\D/g, '');
 
-    return digits.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    if (!digits) return '';
+
+    return '$' + digits.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
   /* Re-group what is in the box, keeping the caret after the same digit. */
@@ -745,9 +747,10 @@
     for (var seen = 0; pos < next.length && seen < digitsBefore; pos++) {
       if (/\d/.test(next[pos])) seen++;
     }
+    if (next && pos < 1) pos = 1; // never before the dollar sign
     try { el.setSelectionRange(pos, pos); } catch (err) {}
 
-    return next.replace(/,/g, '');
+    return next.replace(/\D/g, '');
   }
 
   function isNamePath(path) {

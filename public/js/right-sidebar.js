@@ -286,11 +286,42 @@
      * without presence.view get { staff: false } and the section stays
      * hidden.
      */
-    var ONLINE_CAP = 12;
+    var ONLINE_CAP = 10;
     var ONLINE_POLL_MS = 60000;
     var people = { list: [], loaded: false, hidden: false };
 
     function onlineSection() { return host.querySelector('[data-rb-section="online"]'); }
+
+    /* "Just now", "1 min ago", "2 hrs ago", "3 days ago". */
+    function agoLabel(iso) {
+      var t = iso ? new Date(iso).getTime() : NaN;
+      if (isNaN(t)) return 'Recently';
+      var mins = Math.max(0, Math.floor((Date.now() - t) / 60000));
+      if (mins < 1) return 'Just now';
+      if (mins < 60) return mins + (mins === 1 ? ' min ago' : ' mins ago');
+      var hrs = Math.floor(mins / 60);
+      if (hrs < 24) return hrs + (hrs === 1 ? ' hr ago' : ' hrs ago');
+      var days = Math.floor(hrs / 24);
+      if (days < 30) return days + (days === 1 ? ' day ago' : ' days ago');
+      var months = Math.floor(days / 30);
+      return months + (months === 1 ? ' month ago' : ' months ago');
+    }
+
+    /*
+     * The ten people most recently here: everyone online first, then the
+     * rest by when they were last seen. Somebody who has never signed in is
+     * not "recent" and is left out.
+     */
+    function recentPeople() {
+      var others = people.list.filter(function (p) { return !p.self && (p.online || p.lastSeenAt || p.lastSeen); });
+      others.sort(function (a, b) {
+        if (!!a.online !== !!b.online) return a.online ? -1 : 1;
+        var ta = a.lastSeenAt ? new Date(a.lastSeenAt).getTime() : 0;
+        var tb = b.lastSeenAt ? new Date(b.lastSeenAt).getTime() : 0;
+        return tb - ta;
+      });
+      return others.slice(0, ONLINE_CAP);
+    }
 
     function renderOnline() {
       var sec = onlineSection();
@@ -298,33 +329,35 @@
       if (!sec || !el) return;
       sec.hidden = people.hidden;
       if (people.hidden) return;
-      if (!people.loaded) { patch(el, R().skeleton(1)); return; }
+      if (!people.loaded) { patch(el, R().skeleton(2)); return; }
 
-      var online = people.list.filter(function (p) { return p.online && !p.self; });
+      var onlineCount = people.list.filter(function (p) { return p.online && !p.self; }).length;
       var title = sec.querySelector('.tma-dash__rb-title');
-      if (title) title.textContent = 'Online now' + (online.length ? ' (' + online.length + ')' : '');
-      if (!online.length) { patch(el, '<p class="tma-dash__rb-online-empty">Nobody else is online.</p>'); return; }
+      if (title) title.textContent = onlineCount ? 'Online now (' + onlineCount + ')' : 'Recently online';
 
-      var shown = online.slice(0, ONLINE_CAP);
-      var extra = online.length - shown.length;
-      patch(el, '<div class="tma-dash__rb-online">' + shown.map(onlineFace).join('') +
-        (extra > 0 ? '<span class="tma-dash__rb-online-more" title="' + extra + ' more online">+' + extra + '</span>' : '') +
-        '</div>');
+      var rows = recentPeople();
+      if (!rows.length) { patch(el, '<p class="tma-dash__rb-online-empty">Nobody else has signed in yet.</p>'); return; }
+      patch(el, rows.map(personRow).join(''));
     }
 
-    function onlineFace(p) {
+    function personRow(p) {
       var name = p.name || 'Someone';
       var initials = R().initialsUri(name);
       var src = window.TMACurrentUser && window.TMACurrentUser.avatarSrc
         ? window.TMACurrentUser.avatarSrc(p.avatar, name) : (p.avatar || initials);
-      var dot = window.TMAPresence && window.TMAPresence.dotColor ? window.TMAPresence.dotColor(p) : '#22c55e';
-      var label = name + (p.statusLabel ? ' · ' + p.statusLabel : ' · Online') + '. Send a message';
-      return '<button type="button" class="tma-dash__rb-online-face" data-key="online-' + R().esc(p.id) + '"' +
-        ' data-rb-online-user="' + R().esc(p.id) + '" title="' + R().esc(label) + '" aria-label="' + R().esc(label) + '"' +
-        ' style="--presence-dot:' + R().esc(dot) + '">' +
+      var dot = p.online
+        ? (window.TMAPresence && window.TMAPresence.dotColor ? window.TMAPresence.dotColor(p) : '#22c55e')
+        : '#98a2b3';
+      var when = p.online ? (p.statusLabel || 'Online') : agoLabel(p.lastSeenAt);
+      return '<div class="tma-dash__contact tma-dash__rb-person" role="button" tabindex="0" data-key="online-' + R().esc(p.id) + '"' +
+        ' data-rb-online-user="' + R().esc(p.id) + '" title="Message ' + R().esc(name) + '">' +
+        '<span class="tma-dash__rb-online-face" style="--presence-dot:' + R().esc(dot) + '">' +
         '<img src="' + R().esc(src) + '" alt="" width="32" height="32" loading="lazy" ' +
         "onerror=\"this.onerror=null;this.src='" + initials + "'\">" +
-        '</button>';
+        '</span>' +
+        '<span class="tma-dash__contact-name">' + R().esc(name) +
+        '<span class="tma-dash__contact-company' + (p.online ? ' tma-dash__rb-person-online' : '') + '">' + R().esc(when) + '</span>' +
+        '</span></div>';
     }
 
     function loadOnline() {
@@ -466,7 +499,7 @@
     // Keyboard access for the role="button" rows.
     host.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' && e.key !== ' ') return;
-      var row = e.target.closest('[data-notification-id],[data-activity-id],[data-cip-app-uid]');
+      var row = e.target.closest('[data-notification-id],[data-activity-id],[data-cip-app-uid],[data-rb-online-user]');
       if (!row) return;
       e.preventDefault();
       row.click();
