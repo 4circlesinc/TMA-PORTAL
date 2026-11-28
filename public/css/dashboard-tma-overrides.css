@@ -3503,3 +3503,29 @@ body::-webkit-scrollbar,
     padding-left: calc(var(--sidebar-mobile-nav-pad-x) + 1em + var(--space-12) + var(--space-12) + 29px);
   }
 }
+
+/*
+ * The submenu guide line runs down the parent's icon centre, not the caret.
+ * Each nested row's hover pill starts just right of the line, and its
+ * padding carries the label to the parent label's column (measured: rail
+ * icon centre 36px into the subnav, label 58px; drawer 48px and 74px).
+ */
+.tma-dash__sidebar-nav .tma-dash__subnav::before {
+  left: 35.5px;
+}
+
+.tma-dash__sidebar-nav .tma-dash__nav-item--nested {
+  margin-left: 42px;
+  padding-left: 16px;
+}
+
+@media (max-width: 1024px) {
+  .tma-dash__sidebar-nav .tma-dash__subnav::before {
+    left: 47.5px;
+  }
+
+  .tma-dash__sidebar .tma-dash__nav-item--nested {
+    margin-left: 54px;
+    padding-left: 20px;
+  }
+}
