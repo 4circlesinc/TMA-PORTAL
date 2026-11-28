@@ -8513,25 +8513,28 @@
       companyCard('Offices', renderCompanyOffices(state, company), {
         count: (state.companyLocations || []).length,
       }) +
+      // The two lists of people with long names and addresses take the full
+      // width; at half width they wrapped into cramped two-line rows.
+      // The count says there is more than the six rows on show.
+      companyCard('Access', renderCompanyMembersBlock(state, company), {
+        count: (state.companyMembers || []).filter(function (m) {
+          return m && !memberMovedAway(m, company.id);
+        }).length,
+      }) +
+      companyCard(isProviderAdminViewer() ? 'Provider users' : 'Provider contacts', renderCompanyPeople(company), {
+        count: visibleCompanyPeople(company).length,
+        action: canManageCompanyAccess()
+          ? '<button type="button" class="tma-dash__clients-assign-btn" data-clients-add-person>Add contact</button>'
+          : '',
+      }) +
+      // The two short ones pair up.
       (holdsClientDirectory()
         ? companyCard('Clients referred', renderCompanyReferredBlock(company), {
             half: true, count: company.referredCount || 0,
           })
         : '') +
-      // The count says there is more than the six rows on show.
-      companyCard('Access', renderCompanyMembersBlock(state, company), {
-        half: true, count: (state.companyMembers || []).filter(function (m) {
-          return m && !memberMovedAway(m, company.id);
-        }).length,
-      }) +
-      companyCard(isProviderAdminViewer() ? 'Provider users' : 'Provider contacts', renderCompanyPeople(company), {
-        half: true, count: visibleCompanyPeople(company).length,
-        action: canManageCompanyAccess()
-          ? '<button type="button" class="tma-dash__clients-assign-btn" data-clients-add-person>Add contact</button>'
-          : '',
-      }) +
       companyCard('Assigned staff', renderCompanyStaffBlock(state, company), {
-        half: true, count: (state.companyStaff || []).length,
+        half: holdsClientDirectory(), count: (state.companyStaff || []).length,
       }) +
       '</div></div></div>'
     );

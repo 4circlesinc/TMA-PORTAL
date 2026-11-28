@@ -3835,3 +3835,28 @@ body::-webkit-scrollbar,
 
   .tma-dash__main-head:has(.tma-dash__head-tabs:not([hidden])) .tma-dash__head-tabs::-webkit-scrollbar { display: none; }
 }
+
+/* Company profile: room to breathe. Facts wrap into rows of about four
+   instead of packing eight-plus into one line; cards get a little more
+   padding and space between them. */
+.tma-dash__clients-profile--company .tma-dash__clients-cards { gap: 20px; }
+
+.tma-dash__clients-profile--company .tma-dash__clients-card {
+  padding: 24px;
+  gap: 16px;
+}
+
+.tma-dash__clients-profile--company .tma-dash__clients-list--facts {
+  grid-auto-flow: row;
+  grid-auto-columns: auto;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 18px 28px;
+}
+
+@media (max-width: 640px) {
+  .tma-dash__clients-profile--company .tma-dash__clients-card { padding: 18px; }
+  .tma-dash__clients-profile--company .tma-dash__clients-list--facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+  }
+}
