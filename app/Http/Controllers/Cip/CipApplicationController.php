@@ -2705,6 +2705,7 @@ class CipApplicationController extends Controller
             'submittedAt' => $application->submitted_at?->toDateString(),
             'submittedBy' => $application->submitted_by,
             'queryReceivedAt' => $application->query_received_at?->toDateString(),
+            'qrSubmittedAt' => $application->qr_submitted_at?->toDateString(),
             'ddQueryReceivedAt' => $application->dd_query_received_at?->toDateString(),
             'acceptedAt' => $application->accepted_at?->toDateString(),
             'decision' => $application->decision,

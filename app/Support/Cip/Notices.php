@@ -844,6 +844,7 @@ class Notices
                 ? $facts['applicant'].' now stands at '.Status::label($to).'.'
                 : 'Confirm submission to lock the Certificate of Registration package.',
             Status::NON_COMPLIANT => 'The Unit has requested additional information.',
+            Status::QR_SUBMITTED => 'The response to the Unit’s query has been submitted.',
             Status::DD_QUERY => 'The Unit has requested additional documents during the background check.',
             Status::BACKGROUND_CHECK => 'The Unit has accepted this file for processing. A background check is underway.',
             Status::DELAYED => self::daysDelayed($application).' days have passed since acceptance with no decision.',

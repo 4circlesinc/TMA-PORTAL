@@ -388,7 +388,7 @@ class Tree
     public static function responseFolder(CipApplication $application): ?Folder
     {
         $canonical = match ($application->status) {
-            Status::NON_COMPLIANT => self::ADDITIONAL_NON_COMPLIANCE,
+            Status::NON_COMPLIANT, Status::QR_SUBMITTED => self::ADDITIONAL_NON_COMPLIANCE,
             Status::DD_QUERY => self::ADDITIONAL_DD_QUERY,
             default => null,
         };

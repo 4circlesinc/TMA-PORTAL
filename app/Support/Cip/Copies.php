@@ -61,6 +61,7 @@ final class Copies
         Status::READY_TO_SUBMIT,
         Status::PENDING_REVIEW,
         Status::NON_COMPLIANT,
+        Status::QR_SUBMITTED,
         Status::BACKGROUND_CHECK,
         Status::DD_QUERY,
         Status::DELAYED,

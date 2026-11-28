@@ -119,7 +119,7 @@ class Decision
             throw new \InvalidArgumentException(
                 match ($phase) {
                     Phase::POST_APPROVAL => 'A post-approval decision is recorded when the file enters the lane, before the COR stage begins.',
-                    Phase::ADD_ON => 'A decision can only be recorded on an Add-On in Pending review, Non-compliant or Background check.',
+                    Phase::ADD_ON => 'A decision can only be recorded on an Add-On in Pending review, Query Received, QR Submitted or Background check.',
                     default => 'A decision can only be recorded on an application in Background check, DD Query or Delayed.',
                 },
             );

@@ -33,7 +33,11 @@ class Status
 
     public const PENDING_REVIEW = 'pending_review';
 
+    /** Shown as "Query Received": the Unit has asked for more (section 18). */
     public const NON_COMPLIANT = 'non_compliant';
+
+    /** The response to the Unit's query has gone back; next is Pending Review again. */
+    public const QR_SUBMITTED = 'qr_submitted';
 
     public const BACKGROUND_CHECK = 'background_check';
 
@@ -119,6 +123,7 @@ class Status
         self::READY_TO_SUBMIT,
         self::PENDING_REVIEW,
         self::NON_COMPLIANT,
+        self::QR_SUBMITTED,
         self::BACKGROUND_CHECK,
         self::DD_QUERY,
         self::DELAYED,
@@ -224,7 +229,9 @@ class Status
         self::UPDATE_REQUIRED => 'Updates Required',
         self::READY_TO_SUBMIT => 'Ready to Submit',
         self::PENDING_REVIEW => 'Pending Review',
-        self::NON_COMPLIANT => 'Non-compliant',
+        // Renamed from "Non-compliant": the status is the query, received.
+        self::NON_COMPLIANT => 'Query Received',
+        self::QR_SUBMITTED => 'QR Submitted',
         self::BACKGROUND_CHECK => 'Background Check',
         self::DD_QUERY => 'DD Query',
         self::DELAYED => 'Delayed',
@@ -265,7 +272,8 @@ class Status
         self::UPDATE_REQUIRED => 'UPDATE REQUIRED',
         self::READY_TO_SUBMIT => 'READY TO SUBMIT',
         self::PENDING_REVIEW => 'PENDING REVIEW',
-        self::NON_COMPLIANT => 'NON-COMPLIANT',
+        self::NON_COMPLIANT => 'QUERY RECEIVED',
+        self::QR_SUBMITTED => 'QR SUBMITTED',
         self::BACKGROUND_CHECK => 'BACKGROUND CHECK',
         self::DD_QUERY => 'DD QUERY',
         self::DELAYED => 'DELAYED',
@@ -310,6 +318,7 @@ class Status
         self::READY_TO_SUBMIT => 'teal',
         self::PENDING_REVIEW => 'orange',
         self::NON_COMPLIANT => 'rose',
+        self::QR_SUBMITTED => 'berry',
         self::BACKGROUND_CHECK => 'cyan',
         self::DD_QUERY => 'azure',
         self::DELAYED => 'copper',

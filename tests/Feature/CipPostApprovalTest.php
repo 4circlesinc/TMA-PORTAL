@@ -1844,7 +1844,7 @@ class CipPostApprovalTest extends TestCase
 
         $this->assertSame(
             [
-                'filed', 'locked', 'submitted', 'query_received', 'accepted', 'dd_query_received', 'decision',
+                'filed', 'locked', 'submitted', 'query_received', 'qr_submitted', 'accepted', 'dd_query_received', 'decision',
                 'cor_submitted', 'cor_received', 'nic_submitted', 'nic_received',
                 'passport_submitted', 'passport_received', 'passport_delivered',
             ],

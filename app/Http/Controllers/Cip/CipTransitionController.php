@@ -14,6 +14,7 @@ use App\Support\Cip\Confirmation;
 use App\Support\Cip\Corrections;
 use App\Support\Cip\Contacts;
 use App\Support\Cip\DdQuery;
+use App\Support\Cip\QuerySubmission;
 use App\Support\Cip\Decision;
 use App\Support\Cip\DecisionLetter;
 use App\Support\Cip\Delay;
@@ -175,6 +176,10 @@ class CipTransitionController extends Controller
 
         if ($status === Status::NON_COMPLIANT) {
             abort(422, 'Record the query received date instead, so the day the Unit asked is stored.');
+        }
+
+        if ($status === Status::QR_SUBMITTED) {
+            abort(422, 'Record the QR submitted date instead, so the day the response went back is stored.');
         }
 
         if ($status === Status::DD_QUERY) {
@@ -400,6 +405,44 @@ class CipTransitionController extends Controller
                 $application,
                 $user,
                 Carbon::parse($data['queryReceivedAt']),
+                $request->boolean('override'),
+                $data['note'] ?? null,
+                $data['message'] ?? null,
+            );
+        } catch (\InvalidArgumentException $e) {
+            NotReady::abort($e);
+        }
+
+        StatusAttachment::storeIfPresent($request, $application, $user);
+        Live::staffAnd(Live::CIP, Contacts::providerUserIds($application));
+
+        return response()->json(['application' => $this->record($application, $user)]);
+    }
+
+    /**
+     * QR Submitted: the day the response to the Unit's query went back.
+     * Its own endpoint for the same reason as the query: the date is stored.
+     */
+    public function qrSubmitted(Request $request, string $uuid): JsonResponse
+    {
+        $user = $request->user();
+        $application = ApplicationScope::findOrFail($user, $uuid);
+        StatusAttachment::accept($request);
+
+        $data = $request->validate([
+            'qrSubmittedAt' => ['required', 'date'],
+            'override' => ['nullable', 'boolean'],
+            'note' => ['nullable', 'string', 'max:2000'],
+            'message' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'qrSubmittedAt.required' => 'Enter the date the query response was submitted.',
+        ]);
+
+        try {
+            $application = QuerySubmission::record(
+                $application,
+                $user,
+                Carbon::parse($data['qrSubmittedAt']),
                 $request->boolean('override'),
                 $data['note'] ?? null,
                 $data['message'] ?? null,
@@ -818,6 +861,7 @@ class CipTransitionController extends Controller
             'submittedAt' => $application->submitted_at?->toDateString(),
             'submittedBy' => $application->submitted_by,
             'queryReceivedAt' => $application->query_received_at?->toDateString(),
+            'qrSubmittedAt' => $application->qr_submitted_at?->toDateString(),
             'ddQueryReceivedAt' => $application->dd_query_received_at?->toDateString(),
             'acceptedAt' => $application->accepted_at?->toDateString(),
             'additionalDocumentsFolder' => Tree::additionalFolder($application)?->uuid,

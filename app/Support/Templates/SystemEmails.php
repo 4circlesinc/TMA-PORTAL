@@ -1604,7 +1604,7 @@ Children receive a passport and owe the same originals except marriage and divor
                 ],
             ],
             'cip-non-compliant' => [
-                'name' => 'Non-compliant',
+                'name' => 'Query Received',
                 'category' => 'CIP Applications',
                 'when' => 'Sent to the provider side when the Unit asks for more. '.$when,
                 'variables' => $vars,

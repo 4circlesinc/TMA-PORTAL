@@ -153,10 +153,16 @@ class Buckets
             'scope' => self::SCOPE_ALL,
         ],
         'non_compliant' => [
-            'label' => 'Non-compliant',
-            // 'Non-compliant' is 14 characters; the legend column holds 12.
-            'short' => 'Non-comp',
+            'label' => 'Query Received',
+            // The legend column holds 12 characters.
+            'short' => 'Query',
             'statuses' => [Status::NON_COMPLIANT],
+            'scope' => self::SCOPE_ALL,
+        ],
+        'qr_submitted' => [
+            'label' => 'QR Submitted',
+            'short' => 'QR Sent',
+            'statuses' => [Status::QR_SUBMITTED],
             'scope' => self::SCOPE_ALL,
         ],
         'background_check' => [
@@ -350,7 +356,7 @@ class Buckets
         Phase::PRE_APPROVAL => [
             self::ADMINISTRATOR => [
                 'new', 'review_application', 'assessment_feedback', 'update_required',
-                'ready_to_submit', 'pending_review', 'non_compliant', 'background_check',
+                'ready_to_submit', 'pending_review', 'non_compliant', 'qr_submitted', 'background_check',
                 'dd_query', 'delayed', 'approved', 'denied',
             ],
             self::REVIEWING_OFFICER => [
@@ -358,14 +364,14 @@ class Buckets
                 'information_requests',
             ],
             self::SERVICE_PROVIDER => [
-                'update_required', 'ready_to_submit', 'pending_review', 'non_compliant',
+                'update_required', 'ready_to_submit', 'pending_review', 'non_compliant', 'qr_submitted',
                 'dd_query', 'delayed', 'approved', 'denied',
             ],
             // The administrator's report, which already names every status
             // the lane has.
             self::FILTER => [
                 'new', 'review_application', 'assessment_feedback', 'update_required',
-                'ready_to_submit', 'pending_review', 'non_compliant', 'background_check',
+                'ready_to_submit', 'pending_review', 'non_compliant', 'qr_submitted', 'background_check',
                 'dd_query', 'delayed', 'approved', 'denied',
             ],
         ],
@@ -384,7 +390,7 @@ class Buckets
             // there would drop off every card.
             self::ADMINISTRATOR => [
                 'new', 'review_application', 'assessment_feedback', 'update_required',
-                'ready_to_submit', 'pending_review', 'non_compliant', 'background_check',
+                'ready_to_submit', 'pending_review', 'non_compliant', 'qr_submitted', 'background_check',
                 'approved', 'denied',
             ],
             self::REVIEWING_OFFICER => [
@@ -399,7 +405,7 @@ class Buckets
             self::SERVICE_PROVIDER => [
                 'draft', 'new', 'review_application', 'assessment_feedback',
                 'update_required', 'ready_to_submit', 'pending_review',
-                'non_compliant', 'background_check', 'approved', 'denied',
+                'non_compliant', 'qr_submitted', 'background_check', 'approved', 'denied',
             ],
             // The provider card's list, which is the administrator's with
             // Draft Add-Ons in front: the one lane where a draft is a real
@@ -407,7 +413,7 @@ class Buckets
             self::FILTER => [
                 'draft', 'new', 'review_application', 'assessment_feedback',
                 'update_required', 'ready_to_submit', 'pending_review',
-                'non_compliant', 'background_check', 'approved', 'denied',
+                'non_compliant', 'qr_submitted', 'background_check', 'approved', 'denied',
             ],
         ],
     ];

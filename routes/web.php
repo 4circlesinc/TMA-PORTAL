@@ -673,6 +673,9 @@ Route::middleware(['auth', 'verified', 'profile.complete', 'account.approved', '
          */
         Route::post('/applications/{uuid}/dd-query', [CipTransitionController::class, 'ddQuery'])
             ->name('applications.dd-query');
+        // QR Submitted: the response to the Unit's query went back, with its date.
+        Route::post('/applications/{uuid}/qr-submitted', [CipTransitionController::class, 'qrSubmitted'])
+            ->name('applications.qr-submitted');
         // New Client: a client profile, not an application.
         Route::post('/client-profiles', [CipClientProfileController::class, 'store'])->name('client-profiles.store');
         Route::patch('/client-profiles/{uuid}', [CipClientProfileController::class, 'update'])->name('client-profiles.update');

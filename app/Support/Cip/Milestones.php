@@ -40,6 +40,8 @@ class Milestones
 
     public const QUERY_RECEIVED = 'query_received';
 
+    public const QR_SUBMITTED = 'qr_submitted';
+
     public const ACCEPTED = 'accepted';
 
     public const DD_QUERY_RECEIVED = 'dd_query_received';
@@ -83,6 +85,7 @@ class Milestones
         self::LOCKED => ['locked_at', 'Package confirmed', 'cip.compliance'],
         self::SUBMITTED => ['submitted_at', 'Submitted', 'cip.compliance'],
         self::QUERY_RECEIVED => ['query_received_at', 'Query received', 'cip.compliance'],
+        self::QR_SUBMITTED => ['qr_submitted_at', 'QR submitted', 'cip.compliance'],
         self::ACCEPTED => ['accepted_at', 'Accepted', 'cip.compliance'],
         self::DD_QUERY_RECEIVED => ['dd_query_received_at', 'DD Query received', 'cip.compliance'],
         self::DECISION => ['decided_at', 'Decision', 'cip.decide'],
@@ -154,6 +157,7 @@ class Milestones
     private const RECORDS = [
         self::SUBMITTED => Status::PENDING_REVIEW,
         self::QUERY_RECEIVED => Status::NON_COMPLIANT,
+        self::QR_SUBMITTED => Status::QR_SUBMITTED,
         self::ACCEPTED => Status::BACKGROUND_CHECK,
         self::DD_QUERY_RECEIVED => Status::DD_QUERY,
         self::DECISION => Status::GRANTED,

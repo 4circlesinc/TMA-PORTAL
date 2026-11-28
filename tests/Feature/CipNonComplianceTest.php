@@ -95,7 +95,7 @@ class CipNonComplianceTest extends TestCase
             ->json('application');
 
         $this->assertSame(Status::NON_COMPLIANT, $body['status']);
-        $this->assertSame('Non-compliant', $body['statusLabel']);
+        $this->assertSame('Query Received', $body['statusLabel']);
         $this->assertSame('2026-08-18', $body['queryReceivedAt']);
 
         $show = $this->actingAs($staff)
@@ -149,7 +149,7 @@ class CipNonComplianceTest extends TestCase
             ])
             ->assertOk();
 
-        $expected = 'AA - NON-COMPLIANT - 10T1G12661P - CHEN WEI (F1) - '.now()->format('d.m.Y');
+        $expected = 'AA - QUERY RECEIVED - 10T1G12661P - CHEN WEI (F1) - '.now()->format('d.m.Y');
 
         Mail::assertQueued(Postcard::class, function (Postcard $mail) use ($expected) {
             return $mail->subjectLine === $expected

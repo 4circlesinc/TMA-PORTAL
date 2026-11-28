@@ -189,7 +189,7 @@ class CipBucketTest extends TestCase
         $this->assertSame(Phase::PRE_APPROVAL, $body['phase']);
         $this->assertSame([
             'New Applications', 'Review Applications', 'Assessment Feedback', 'Updates Required',
-            'Ready to Submit', 'Pending Review', 'Non-compliant', 'Background Check', 'DD Query', 'Delayed',
+            'Ready to Submit', 'Pending Review', 'Query Received', 'QR Submitted', 'Background Check', 'DD Query', 'Delayed',
             'Approved', 'Denied',
         ], array_column($body['buckets'], 'label'), 'Pre-approval is section 9 without the collapsed post-approval chip.');
         $this->assertSame('Pre-Approval Applications', $body['phases'][Phase::PRE_APPROVAL]['label']);
@@ -201,7 +201,7 @@ class CipBucketTest extends TestCase
         ], array_column($body['phases'][Phase::POST_APPROVAL]['buckets'], 'label'));
         $this->assertSame([
             'New Add-On Applications', 'Review Applications', 'Assessment Feedback',
-            'Updates Required', 'Ready to Submit', 'Pending Review', 'Non-compliant',
+            'Updates Required', 'Ready to Submit', 'Pending Review', 'Query Received', 'QR Submitted',
             'Background Check', 'Approved', 'Denied',
         ], array_column($body['phases'][Phase::ADD_ON]['buckets'], 'label'));
     }
@@ -255,14 +255,14 @@ class CipBucketTest extends TestCase
 
         $this->assertSame(Buckets::SERVICE_PROVIDER, $body['dashboard']);
         $this->assertSame([
-            'Updates Required', 'Ready to Submit', 'Pending Review', 'Non-compliant', 'DD Query', 'Delayed',
+            'Updates Required', 'Ready to Submit', 'Pending Review', 'Query Received', 'QR Submitted', 'DD Query', 'Delayed',
             'Approved', 'Denied',
         ], array_column($body['buckets'], 'label'));
 
         // A provider firm has no queue of its own — what it sees is its whole
         // book, which ApplicationScope has already narrowed to its own files.
         $this->assertSame(
-            array_fill(0, 8, Buckets::SCOPE_ALL),
+            array_fill(0, 9, Buckets::SCOPE_ALL),
             array_column($body['buckets'], 'scope'),
         );
         $this->assertSame([
@@ -273,7 +273,7 @@ class CipBucketTest extends TestCase
         $this->assertSame([
             'Draft Add-Ons', 'New Add-On Applications', 'Review Applications',
             'Assessment Feedback', 'Updates Required', 'Ready to Submit',
-            'Pending Review', 'Non-compliant', 'Background Check', 'Approved', 'Denied',
+            'Pending Review', 'Query Received', 'QR Submitted', 'Background Check', 'Approved', 'Denied',
         ], array_column($body['phases'][Phase::ADD_ON]['buckets'], 'label'));
     }
 
@@ -512,6 +512,8 @@ class CipBucketTest extends TestCase
             'slate', 'lime', 'navy', 'gold', 'plum', 'mint', 'forest', 'iris', 'ink', 'stone',
             // The appeal lane.
             'clay', 'sand', 'moss',
+            // QR Submitted, between the query and the next review.
+            'berry',
             // The post-approval lane's own outcomes.
             'laurel', 'garnet',
         ];
@@ -768,7 +770,7 @@ class CipBucketTest extends TestCase
         // The administrator's own order, Draft Add-Ons first on that lane.
         $this->assertSame(
             ['new', 'review_application', 'assessment_feedback', 'update_required',
-                'ready_to_submit', 'pending_review', 'non_compliant', 'background_check',
+                'ready_to_submit', 'pending_review', 'non_compliant', 'qr_submitted', 'background_check',
                 'dd_query', 'delayed', 'approved', 'denied'],
             $keys($menus['admin'], Phase::PRE_APPROVAL),
         );
@@ -824,8 +826,8 @@ class CipBucketTest extends TestCase
         $adminBody = $this->actingAs($admin)->getJson('/portal/cip/dashboard')->assertOk()->json();
         $bucket = collect($adminBody['buckets'])->firstWhere('key', 'non_compliant');
 
-        $this->assertSame('Non-compliant', $bucket['label']);
-        $this->assertSame('Non-comp', $bucket['short']);
+        $this->assertSame('Query Received', $bucket['label']);
+        $this->assertSame('Query', $bucket['short']);
         $this->assertSame([Status::NON_COMPLIANT], $bucket['statuses']);
         $this->assertSame(1, $bucket['count']);
         $this->assertSame(1, $adminBody['total'], 'a non-compliant file is work, not a leftover the total drops');
@@ -920,7 +922,7 @@ class CipBucketTest extends TestCase
         $queries = DB::getQueryLog();
         DB::disableQueryLog();
 
-        $this->assertCount(12, $buckets);
+        $this->assertCount(13, $buckets);
         $this->assertCount(1, $queries, 'Both lanes are one grouped count, not one question per bucket.');
     }
 

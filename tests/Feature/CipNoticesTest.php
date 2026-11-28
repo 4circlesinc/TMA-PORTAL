@@ -84,7 +84,7 @@ class CipNoticesTest extends TestCase
             Notices::line(['number' => '10T1G12661P', 'applicant' => 'John Smith', 'familySize' => 4], Status::PENDING_REVIEW, $kim),
         );
         $this->assertSame(
-            'KM - NON-COMPLIANT - 10T1G12661P - JOHN SMITH (F4) - 18.08.2026',
+            'KM - QUERY RECEIVED - 10T1G12661P - JOHN SMITH (F4) - 18.08.2026',
             Notices::line(['number' => '10T1G12661P', 'applicant' => 'John Smith', 'familySize' => 4], Status::NON_COMPLIANT, $kim),
         );
         $this->assertSame(

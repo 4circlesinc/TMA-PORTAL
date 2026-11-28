@@ -1555,7 +1555,7 @@ class CipAddOnTest extends TestCase
         $this->assertSame('Add-On Applications', $body['phases'][Phase::ADD_ON]['label']);
         $this->assertSame([
             'New Add-On Applications', 'Review Applications', 'Assessment Feedback',
-            'Updates Required', 'Ready to Submit', 'Pending Review', 'Non-compliant',
+            'Updates Required', 'Ready to Submit', 'Pending Review', 'Query Received', 'QR Submitted',
             'Background Check', 'Approved', 'Denied',
         ], array_column($body['phases'][Phase::ADD_ON]['buckets'], 'label'));
     }
@@ -2274,7 +2274,7 @@ class CipAddOnTest extends TestCase
         ]);
 
         Mail::assertQueued(Postcard::class, fn (Postcard $mail) => $mail->hasTo('gal-addon@example.com')
-            && str_contains((string) ($mail->subjectLine ?? ''), 'NON-COMPLIANT')
+            && str_contains((string) ($mail->subjectLine ?? ''), 'QUERY RECEIVED')
             && str_contains((string) ($mail->payload['lead'] ?? ''), 'Additional Documents'));
     }
 

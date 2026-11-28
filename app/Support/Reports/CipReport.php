@@ -57,7 +57,7 @@ final class CipReport
         'addon_new' => 'New Add-On Applications',
         'addon_pending_review' => 'Pending Reviews',
         'addon_assessment_feedback' => 'Assessment Feedback Cases',
-        'addon_non_compliant' => 'Non-Compliant Cases',
+        'addon_non_compliant' => 'Query Received Cases',
         'addon_granted' => 'Approved Add-Ons',
         'addon_denied' => 'Denied Add-Ons',
         'addon_by_relationship' => 'Add-Ons by Relationship Type',
@@ -85,7 +85,8 @@ final class CipReport
                 self::metric('New', self::tally((clone $base)->where('a.status', Status::NEW))),
                 self::metric('Pending Review', self::tally((clone $base)->where('a.status', Status::PENDING_REVIEW))),
                 self::metric('Assessment Feedback', self::tally((clone $base)->where('a.status', Status::ASSESSMENT_FEEDBACK))),
-                self::metric('Non-compliant', self::tally((clone $base)->where('a.status', Status::NON_COMPLIANT))),
+                self::metric('Query Received', self::tally((clone $base)->where('a.status', Status::NON_COMPLIANT))),
+                self::metric('QR Submitted', self::tally((clone $base)->where('a.status', Status::QR_SUBMITTED))),
                 self::metric('Approved', self::tally((clone $base)->where('a.status', Status::GRANTED))),
                 self::metric('Denied', self::tally((clone $base)->where('a.status', Status::DENIED))),
             ]

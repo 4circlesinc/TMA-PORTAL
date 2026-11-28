@@ -718,6 +718,7 @@
 .tma-filter-popover__dot--iris   { background: var(--tma-status-iris, #4338ca); }
 .tma-filter-popover__dot--ink    { background: var(--tma-status-ink, #1e293b); }
 .tma-filter-popover__dot--clay   { background: var(--tma-status-clay, #b91c1c); }
+.tma-filter-popover__dot--berry  { background: var(--tma-status-berry, #9d174d); }
 .tma-filter-popover__dot--sand   { background: var(--tma-status-sand, #a16207); }
 .tma-filter-popover__dot--moss   { background: var(--tma-status-moss, #4d7c0f); }
 .tma-filter-popover__dot--laurel { background: var(--tma-status-laurel, #15803d); }

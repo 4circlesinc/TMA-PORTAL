@@ -127,6 +127,9 @@ class CipEvent extends Model
      */
     public const ACTION_DD_QUERY_RECEIVED = 'dd_query_received';
 
+    /** The response to the Unit's query went back (QR Submitted). */
+    public const ACTION_QR_SUBMITTED = 'qr_submitted';
+
     /** A client profile's details were edited (see ClientProfiles). */
     public const ACTION_CLIENT_PROFILE_UPDATED = 'client_profile_updated';
 

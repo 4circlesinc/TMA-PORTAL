@@ -40574,6 +40574,7 @@ span.tma-dash__messages-profile-avatar {
 .tma-portal-cip__dot--iris, .tma-portal-cip__tone--iris { --tma-cip-tone: var(--tma-status-iris, #4338ca); }
 .tma-portal-cip__dot--ink, .tma-portal-cip__tone--ink { --tma-cip-tone: var(--tma-status-ink, #1e293b); }
 .tma-portal-cip__dot--clay, .tma-portal-cip__tone--clay { --tma-cip-tone: var(--tma-status-clay, #b91c1c); }
+.tma-portal-cip__dot--berry, .tma-portal-cip__tone--berry { --tma-cip-tone: var(--tma-status-berry, #9d174d); }
 .tma-portal-cip__dot--sand, .tma-portal-cip__tone--sand { --tma-cip-tone: var(--tma-status-sand, #a16207); }
 .tma-portal-cip__dot--moss, .tma-portal-cip__tone--moss { --tma-cip-tone: var(--tma-status-moss, #4d7c0f); }
 .tma-portal-cip__dot--laurel, .tma-portal-cip__tone--laurel { --tma-cip-tone: var(--tma-status-laurel, #15803d); }

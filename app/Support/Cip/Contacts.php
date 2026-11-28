@@ -544,7 +544,7 @@ class Contacts
             $query = 'tab=overview&confirm=1';
         }
 
-        if ($status === Status::NON_COMPLIANT) {
+        if ($status === Status::NON_COMPLIANT || $status === Status::QR_SUBMITTED) {
             $additional = Tree::additionalFolder($application);
             if ($additional) {
                 $query .= '&folder='.$additional->uuid;

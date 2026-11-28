@@ -1144,7 +1144,7 @@
     'success', 'danger', 'pending', 'action', 'neutral',
     'sky', 'indigo', 'violet', 'amber', 'teal', 'orange', 'rose', 'cyan', 'copper',
     'emerald', 'slate', 'lime', 'navy', 'gold', 'plum', 'mint', 'stone',
-    'clay', 'sand', 'moss', 'laurel', 'garnet',
+    'clay', 'sand', 'moss', 'laurel', 'garnet', 'berry',
   ];
 
   /*

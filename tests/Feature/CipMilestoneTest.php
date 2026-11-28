@@ -67,7 +67,7 @@ class CipMilestoneTest extends TestCase
         $admin = $this->user(Role::ADMINISTRATOR, 'ada@example.com', 'Ada Admin');
 
         $this->assertSame(
-            ['filed', 'locked', 'submitted', 'query_received', 'accepted', 'dd_query_received', 'decision'],
+            ['filed', 'locked', 'submitted', 'query_received', 'qr_submitted', 'accepted', 'dd_query_received', 'decision'],
             array_column(Milestones::for($this->application($admin)), 'key'),
             'The card is a journey, and the journey has an order.',
         );
@@ -275,7 +275,7 @@ class CipMilestoneTest extends TestCase
             ->assertOk()
             ->json('application');
 
-        $this->assertCount(7, $body['milestones']);
+        $this->assertCount(8, $body['milestones']);
         $this->assertSame('Filed', $body['milestones'][0]['label']);
         $this->assertSame('Omar Reviewer', $body['assignedOfficer']['name']);
         $this->assertSame('omar@example.com', $body['assignedOfficer']['email']);

@@ -3886,7 +3886,8 @@
     { value: 'update_required', label: 'Updates Required', tone: 'amber', lane: null },
     { value: 'ready_to_submit', label: 'Ready to Submit', tone: 'teal', lane: 'pre_approval' },
     { value: 'pending_review', label: 'Pending Review', tone: 'orange', lane: 'pre_approval' },
-    { value: 'non_compliant', label: 'Non-compliant', tone: 'rose', lane: 'pre_approval' },
+    { value: 'non_compliant', label: 'Query Received', tone: 'rose', lane: 'pre_approval' },
+    { value: 'qr_submitted', label: 'QR Submitted', tone: 'berry', lane: 'pre_approval' },
     { value: 'background_check', label: 'Background Check', tone: 'cyan', lane: 'pre_approval' },
     { value: 'dd_query', label: 'DD Query', tone: 'azure', lane: 'pre_approval' },
     { value: 'delayed', label: 'Delayed', tone: 'copper', lane: 'pre_approval' },
@@ -9901,6 +9902,7 @@
 
     if (key === 'query_received') { openQueryDialog(id, uid); return; }
     if (key === 'dd_query_received') { openDdQueryDialog(id, uid); return; }
+    if (key === 'qr_submitted') { openQrSubmittedDialog(id, uid); return; }
     if (key === 'accepted') { openAcceptanceDialog(id, uid); return; }
     if (key === 'decision') { openDecisionDialog(id, uid); return; }
     if (CIP_STAGES[key]) { openStageDialog(id, uid, key); return; }
@@ -10640,9 +10642,15 @@
    */
   function renderQueryAction(app) {
     if (!canRecordSubmission()) return '';
-    if (app.status === 'pending_review') {
+    // Pending Review, or a response already sent: the Unit may ask (again).
+    if (app.status === 'pending_review' || app.status === 'qr_submitted') {
       return '<button type="button" class="tma-dash__clients-appbar-action" data-cip-query>' +
         'Query received</button>';
+    }
+    // Query Received: the response going back is the next step.
+    if (app.status === 'non_compliant') {
+      return '<button type="button" class="tma-dash__clients-appbar-action" data-cip-qr-submitted>' +
+        'QR submitted</button>';
     }
     if (app.phase === 'add_on') return '';
     if (['background_check', 'delayed'].indexOf(app.status) !== -1) {
@@ -10661,7 +10669,7 @@
    */
   function renderAcceptanceAction(app) {
     if (!canRecordSubmission()) return '';
-    if (['pending_review', 'non_compliant'].indexOf(app.status) === -1) return '';
+    if (['pending_review', 'non_compliant', 'qr_submitted'].indexOf(app.status) === -1) return '';
 
     return '<button type="button" class="tma-dash__clients-appbar-action tma-dash__clients-appbar-action--primary" data-cip-accept>' +
       'Accepted for processing</button>';
@@ -17770,6 +17778,11 @@
       return;
     }
 
+    if (special && to === 'qr_submitted') {
+      openQrSubmittedDialog(applicationId, clientUid, pickedAsOverride);
+      return;
+    }
+
     if (special && to === 'dd_query') {
       openDdQueryDialog(applicationId, clientUid, pickedAsOverride);
 
@@ -17927,7 +17940,7 @@
         ' rows="4" maxlength="2000" placeholder="What the Unit has asked for"></textarea>' +
         '</div>' +
         '<p class="tma-portal-modal__text">' +
-        'The application will move to Non-compliant. Response documents go in Additional Documents.</p>' +
+        'The application will move to Query Received. Response documents go in Additional Documents.</p>' +
         (override ? cipOverrideFieldsHtml(override) : '') +
         cipStatusAttachmentHtml(cipAttachmentPlace(applicationFor(clientUid))) +
         cipStatusCcHtml() +
@@ -17975,7 +17988,7 @@
               queueFolderOpen(folder, (response && response.name) || 'Additional Documents');
               ui.closeModal();
               clientsToast(override && fromLabel
-                ? 'Pulled from ' + fromLabel + ' to Non-compliant, query recorded.'
+                ? 'Pulled from ' + fromLabel + ' to Query Received, query recorded.'
                 : 'Query recorded. Upload the response in Additional Documents.', 'positive');
               refreshAfterCipMove(clientUid);
             })
@@ -17990,6 +18003,90 @@
               save.disabled = false;
               save.textContent = 'Record query';
               clientsToast((err && err.message) || 'Could not record this query.', 'negative');
+            });
+        });
+      },
+    });
+  }
+
+  /*
+   * QR Submitted: the day the response to the Unit's query went back. The
+   * same dialog as Query Received; afterwards the file returns to Pending
+   * Review, or takes another query.
+   */
+  function openQrSubmittedDialog(applicationId, clientUid, override) {
+    var ui = window.TMAPortalUI;
+    if (!ui || !ui.openModal) return;
+
+    var today = new Date().toISOString().slice(0, 10);
+
+    ui.openModal({
+      title: 'Record query response submitted',
+      body:
+        '<div class="tma-dash__clients-field">' +
+        '<label class="tma-dash__clients-field-label" for="cip-qr-submitted">QR submitted date</label>' +
+        '<input type="date" id="cip-qr-submitted" class="tma-dash__clients-field-input"' +
+        ' data-cip-qr-submitted-date value="' + esc(today) + '">' +
+        '</div>' +
+        '<div class="tma-dash__clients-field tma-dash__clients-field--stacked">' +
+        '<label class="tma-dash__clients-field-label" for="cip-qr-message">Message to the service provider</label>' +
+        '<textarea id="cip-qr-message" class="tma-dash__clients-field-textarea" data-cip-qr-message' +
+        ' rows="4" maxlength="2000" placeholder="What was sent back to the Unit"></textarea>' +
+        '</div>' +
+        '<p class="tma-portal-modal__text">' +
+        'The application will move to QR Submitted. When the Unit picks it up again, move it back to Pending Review.</p>' +
+        (override ? cipOverrideFieldsHtml(override) : '') +
+        cipStatusAttachmentHtml(cipAttachmentPlace(applicationFor(clientUid))) +
+        cipStatusCcHtml() +
+        '<div class="tma-portal-modal__foot">' +
+        '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-cip-cancel-qr>Cancel</button>' +
+        '<button type="button" class="tma-no-data__btn" data-cip-save-qr>Record QR submitted</button>' +
+        '</div>',
+      onMount: function (el) {
+        wireCipStatusAttachment(el);
+        var cancel = el.querySelector('[data-cip-cancel-qr]');
+        if (cancel) cancel.addEventListener('click', function () { ui.closeModal(); });
+
+        var save = el.querySelector('[data-cip-save-qr]');
+        if (!save) return;
+
+        save.addEventListener('click', function () {
+          var dateEl = el.querySelector('[data-cip-qr-submitted-date]');
+          var date = dateEl && dateEl.value;
+          if (!date) {
+            clientsToast('Enter the QR submitted date.', 'negative');
+            return;
+          }
+
+          var body = { qrSubmittedAt: date };
+          var messageEl = el.querySelector('[data-cip-qr-message]');
+          var message = messageEl && messageEl.value ? messageEl.value.trim() : '';
+          if (message) body.message = message;
+          if (override) {
+            var reason = cipOverrideFieldsRead(el);
+            if (reason === null) return;
+            body.override = true;
+            body.note = reason;
+          }
+
+          save.disabled = true;
+          save.textContent = 'Recording…';
+
+          cipPostWithAttachment('/portal/cip/applications/' + encodeURIComponent(applicationId) + '/qr-submitted', body, el)
+            .then(function () {
+              ui.closeModal();
+              clientsToast('Query response recorded.', 'positive');
+              refreshAfterCipMove(clientUid);
+            })
+            .catch(function (err) {
+              if (!override && err && err.status === 422 && cipViewerMayOverride(clientUid)) {
+                ui.closeModal();
+                openQrSubmittedDialog(applicationId, clientUid, true);
+                return;
+              }
+              save.disabled = false;
+              save.textContent = 'Record QR submitted';
+              clientsToast((err && err.message) || 'Could not record the query response.', 'negative');
             });
         });
       },
@@ -22483,6 +22580,14 @@
         var app = applicationFor(state.selectedId);
         if (!app) return;
         openQueryDialog(app.id, app.clientUid);
+      });
+    });
+
+    MORPH.unwired(root, '[data-cip-qr-submitted]').forEach(function (btn) {
+      MORPH.on(btn, 'click', function () {
+        var app = applicationFor(state.selectedId);
+        if (!app) return;
+        openQrSubmittedDialog(app.id, app.clientUid);
       });
     });
 

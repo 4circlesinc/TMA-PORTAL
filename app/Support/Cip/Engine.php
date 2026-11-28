@@ -43,6 +43,7 @@ class Engine
         Status::READY_TO_SUBMIT,
         Status::PENDING_REVIEW,
         Status::NON_COMPLIANT,
+        Status::QR_SUBMITTED,
         Status::BACKGROUND_CHECK,
         Status::DD_QUERY,
         Status::DELAYED,
@@ -74,6 +75,7 @@ class Engine
         Status::READY_TO_SUBMIT => 40,
         Status::PENDING_REVIEW => 50,
         Status::NON_COMPLIANT => 60,
+        Status::QR_SUBMITTED => 65,
         Status::BACKGROUND_CHECK => 70,
         Status::DD_QUERY => 80,
         Status::DELAYED => 80,
@@ -108,7 +110,9 @@ class Engine
         Status::UPDATE_REQUIRED => [Status::ASSESSMENT_FEEDBACK, Status::POST_APPROVAL, Status::APPLY_FOR_COR, Status::APPLY_FOR_NIC, Status::APPLY_FOR_PASSPORT],
         Status::READY_TO_SUBMIT => [Status::PENDING_REVIEW, Status::UPDATE_REQUIRED],
         Status::PENDING_REVIEW => [Status::NON_COMPLIANT, Status::BACKGROUND_CHECK],
-        Status::NON_COMPLIANT => [Status::PENDING_REVIEW, Status::BACKGROUND_CHECK],
+        // Query Received -> QR Submitted -> Pending Review, and round again.
+        Status::NON_COMPLIANT => [Status::QR_SUBMITTED, Status::PENDING_REVIEW, Status::BACKGROUND_CHECK],
+        Status::QR_SUBMITTED => [Status::PENDING_REVIEW, Status::NON_COMPLIANT, Status::BACKGROUND_CHECK],
         Status::BACKGROUND_CHECK => [Status::DD_QUERY, Status::DELAYED, Status::GRANTED, Status::DENIED],
         Status::DD_QUERY => [Status::BACKGROUND_CHECK, Status::GRANTED, Status::DENIED],
         Status::DELAYED => [Status::DD_QUERY, Status::GRANTED, Status::DENIED],
@@ -183,6 +187,7 @@ class Engine
         Status::CLOSED => 'cip.compliance',
         Status::PENDING_REVIEW => 'cip.compliance',
         Status::NON_COMPLIANT => 'cip.compliance',
+        Status::QR_SUBMITTED => 'cip.compliance',
         Status::BACKGROUND_CHECK => 'cip.compliance',
         Status::DD_QUERY => 'cip.compliance',
         Status::DELAYED => 'cip.compliance',
@@ -267,7 +272,8 @@ class Engine
 
         return match ($from) {
             Status::PENDING_REVIEW => [Status::NON_COMPLIANT, Status::BACKGROUND_CHECK, Status::GRANTED, Status::DENIED],
-            Status::NON_COMPLIANT => [Status::PENDING_REVIEW, Status::BACKGROUND_CHECK, Status::GRANTED, Status::DENIED],
+            Status::NON_COMPLIANT => [Status::QR_SUBMITTED, Status::PENDING_REVIEW, Status::BACKGROUND_CHECK, Status::GRANTED, Status::DENIED],
+            Status::QR_SUBMITTED => [Status::PENDING_REVIEW, Status::NON_COMPLIANT, Status::BACKGROUND_CHECK, Status::GRANTED, Status::DENIED],
             // DD Query and Delayed are refused for the lane in phaseAllows(),
             // which leaves the decision.
             Status::BACKGROUND_CHECK => [Status::GRANTED, Status::DENIED],
@@ -1087,6 +1093,7 @@ class Engine
     private const PACKAGE_SUBMITTED = [
         Status::PENDING_REVIEW,
         Status::NON_COMPLIANT,
+        Status::QR_SUBMITTED,
         Status::BACKGROUND_CHECK,
         Status::DD_QUERY,
         Status::DELAYED,

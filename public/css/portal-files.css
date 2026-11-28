@@ -1351,6 +1351,7 @@
      queue colours above: a file being appealed must not read as a file
      sitting in Non-compliant or Delayed. */
   --tma-status-clay: #b91c1c;
+  --tma-status-berry: #9d174d;
   --tma-status-sand: #a16207;
   --tma-status-moss: #4d7c0f;
 
@@ -1382,6 +1383,7 @@
 .tma-portal-status--ink    { background: var(--tma-status-ink); }
 .tma-portal-status--stone  { background: var(--tma-status-stone); }
 .tma-portal-status--clay   { background: var(--tma-status-clay); }
+.tma-portal-status--berry  { background: var(--tma-status-berry); }
 .tma-portal-status--sand   { background: var(--tma-status-sand); }
 .tma-portal-status--moss   { background: var(--tma-status-moss); }
 .tma-portal-status--laurel { background: var(--tma-status-laurel); }
