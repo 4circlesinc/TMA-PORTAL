@@ -317,6 +317,16 @@
    */
   function rewriteProviderAdminNav(scope) {
     if (!serviceProviderAdmin || !providerCompany || !providerCompany.id) return;
+
+    // Their Service Providers row is their own firm: Company Profile.
+    scope.querySelectorAll('[data-nav="cip-providers"]').forEach(function (el) {
+      el.setAttribute('data-title', 'Company Profile');
+      el.setAttribute('data-crumb', 'CIP Applications / Company Profile');
+      el.setAttribute('href', '/citizenship-applications/companies/' + encodeURIComponent(providerCompany.id));
+      var spans = el.querySelectorAll('span');
+      var text = spans[spans.length - 1];
+      if (text) text.textContent = 'Company Profile';
+    });
     if (scope.querySelector('[data-nav="cip-providers"]')) return;
 
     scope.querySelectorAll('[data-nav="clients"]').forEach(function (el) {

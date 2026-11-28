@@ -231,9 +231,8 @@
         }
         return false;
       }).filter(function (tab) {
-        // Their firm and Provider users live on the Service Providers page
-        // too, the same split staff have.
-        return (PROVIDER_TAB_IDS.indexOf(tab.id) !== -1) === PROVIDERS_PAGE;
+        // Their firm and Provider users are on their Company Profile now.
+        return PROVIDER_TAB_IDS.indexOf(tab.id) === -1;
       });
     }
 
@@ -23342,6 +23341,12 @@
       // (live signal, directory hydrate) must not put the applicant head
       // back over the chat or rewrite the address to this file.
       if (!clientsViewShowing()) return;
+
+      // A Service Provider admin's "Service Providers" is their Company
+      // Profile: their own firm's page, everything on it, no tabs.
+      if (route.providersPage && isProviderAdminViewer() && providerAdminHomeCompanyId()) {
+        route = { screen: 'company', companyId: providerAdminHomeCompanyId() };
+      }
 
       // Arriving on a list says which of the two pages it is. Other screens
       // (a provider opened from the page) keep it, so Back returns there.
