@@ -139,15 +139,14 @@ class PortalAccessTest extends TestCase
         $this->assertFalse(Role::canViewPage($employee, 'people/clients'));
     }
 
-    public function test_an_employee_no_longer_sees_colleague_presence(): void
+    public function test_staff_see_colleague_presence(): void
     {
-        // Degrades rather than 403s — the dashboard asks for this on every
-        // load, so a hard refusal would surface as a broken widget.
+        // The firm's staff see everyone's presence (the right sidebar's
+        // Online now); who else sees whom is StaffHeadcountTest's.
         $this->actingAs($this->user(Role::REVIEWING_OFFICER))
             ->getJson('/portal/dashboard/staff')
             ->assertOk()
-            ->assertJsonPath('staff', false)
-            ->assertJsonPath('employees', []);
+            ->assertJsonPath('staff', true);
     }
 
     /* ── the account settings rail ───────────────────────────────────── */

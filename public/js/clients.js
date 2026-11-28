@@ -230,6 +230,10 @@
           return tab.id === 'providers' || tab.id === 'people';
         }
         return false;
+      }).filter(function (tab) {
+        // Their firm and Provider users live on the Service Providers page
+        // too, the same split staff have.
+        return (PROVIDER_TAB_IDS.indexOf(tab.id) !== -1) === PROVIDERS_PAGE;
       });
     }
 
@@ -1690,8 +1694,9 @@
         try {
           askedTab = new URLSearchParams(window.location.search || '').get('listTab') || '';
         } catch (e) { /* a bare path is the list */ }
-        // No list tab, or the Service providers tab: their own firm.
-        if (home && (!clientsListTabInUrl() || askedTab === 'providers')) {
+        // The Service providers tab is their own firm. A bare address is the
+        // applications table: the firm has its own page under Service Providers.
+        if (home && askedTab === 'providers') {
           return { screen: 'company', companyId: home, legacyRedirect: legacy };
         }
         return { screen: 'list', legacyRedirect: legacy };
@@ -23344,7 +23349,9 @@
         var wantProviders = !!route.providersPage;
         if (wantProviders !== PROVIDERS_PAGE) {
           PROVIDERS_PAGE = wantProviders;
-          state.listTab = wantProviders ? 'providers' : loadListTab();
+          state.listTab = wantProviders
+            ? (isProviderAdminViewer() ? 'people' : 'providers')
+            : loadListTab();
           state.page = 1;
           state.selected = {};
         }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CompanyMember;
 use App\Models\User;
 use App\Models\WorkDay;
 use App\Support\Access\Role;
@@ -14,8 +15,8 @@ use Illuminate\Http\Request;
  * and service-provider contacts) with online presence, plus today's work-plan
  * status for staff (office, remote, sick leave, …).
  *
- * Staff-only to view. Clients get `{ staff: false }` so the dashboard can hide
- * the widget without treating the response as an error.
+ * The firm's staff see everyone. Every other account sees the firm's staff
+ * and the people at their own service provider(s); see visibleTo().
  */
 class StaffPresenceController extends Controller
 {
@@ -29,12 +30,40 @@ class StaffPresenceController extends Controller
         ));
     }
 
+    /**
+     * The firm's staff and the reader's own provider colleagues.
+     *
+     * @return list<int>
+     */
+    private static function visibleTo(User $viewer): array
+    {
+        $companyIds = CompanyMember::query()->active()
+            ->where('user_id', $viewer->id)
+            ->pluck('company_id');
+
+        $colleagues = $companyIds->isEmpty() ? collect() : CompanyMember::query()->active()
+            ->whereIn('company_id', $companyIds)
+            ->pluck('user_id');
+
+        $staff = User::query()->whereIn('account_type', Role::STAFF)->pluck('id');
+
+        return $staff->merge($colleagues)->push($viewer->id)->unique()->map(fn ($id) => (int) $id)->values()->all();
+    }
+
     /** @return array<string, mixed> */
     public static function payload(?User $viewer, bool $firmOnly = false): array
     {
-        if ($viewer === null || ! Role::can($viewer, 'presence.view')) {
+        if ($viewer === null) {
             return ['staff' => false, 'employees' => []];
         }
+
+        /*
+         * Who this reader may see. The firm's staff see everyone. Everyone
+         * else sees the firm's staff, plus the people at their own service
+         * provider(s) — never another firm's contacts or other clients.
+         */
+        $seesEveryone = Role::can($viewer, 'presence.view') || Role::isStaff($viewer);
+        $visibleIds = $seesEveryone ? null : self::visibleTo($viewer);
 
         /*
          * Everyone with a live login, not only Role::STAFF. The board used to
@@ -60,6 +89,7 @@ class StaffPresenceController extends Controller
         $users = User::query()
             ->where('status', User::STATUS_APPROVED)
             ->when($firmOnly, fn ($query) => $query->whereIn('account_type', Role::STAFF))
+            ->when($visibleIds !== null, fn ($query) => $query->whereIn('id', $visibleIds))
             ->select([
                 'id', 'name', 'first_name', 'job_title', 'account_type',
                 'avatar_url', 'provider_avatar_url', 'status',
@@ -69,9 +99,10 @@ class StaffPresenceController extends Controller
             ->orderBy('name')
             ->get();
 
-        $workStatuses = WorkDay::publicStatusesForUsers(
-            $users->filter(fn (User $user) => Role::isStaff($user))
-        );
+        // Work plans (office, remote, leave) are the firm's business.
+        $workStatuses = $seesEveryone
+            ? WorkDay::publicStatusesForUsers($users->filter(fn (User $user) => Role::isStaff($user)))
+            : [];
         // Availability costs four queries a head when asked one at a time.
         AvailabilityService::primeStates($users->pluck('id'));
 

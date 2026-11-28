@@ -217,11 +217,11 @@
         return;
       }
 
-      // The Service Providers page is the firm's registry: staff only.
-      // CIP reach alone (provider contacts, private clients) is not enough,
-      // and a Service Provider admin reaches their firm from CIP Applications.
+      // The Service Providers page: the firm's registry for staff, their own
+      // firm and Provider users for a Service Provider admin. CIP reach alone
+      // (provider contacts, private clients) is not enough.
       if (nav === 'cip-providers') {
-        if (!holds('clients.view')) remove(el);
+        if (!holds('clients.view') && !serviceProviderAdmin) remove(el);
         return;
       }
 
@@ -310,11 +310,14 @@
   }
 
   /*
-   * Service Provider admins land on their firm, not the applications table.
-   * The row stays labelled CIP Applications; only the href changes.
+   * Service Provider admins: Applications is the applications table, and
+   * their firm sits under CIP Applications > Service Providers. Only where
+   * that row was pruned (no Service Providers page) does the CIP link still
+   * land on the firm, as it always has.
    */
   function rewriteProviderAdminNav(scope) {
     if (!serviceProviderAdmin || !providerCompany || !providerCompany.id) return;
+    if (scope.querySelector('[data-nav="cip-providers"]')) return;
 
     scope.querySelectorAll('[data-nav="clients"]').forEach(function (el) {
       el.setAttribute('href', '/citizenship-applications/companies/' + encodeURIComponent(providerCompany.id));

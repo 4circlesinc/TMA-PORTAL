@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Group;
+use App\Models\Company;
+use App\Models\CompanyMember;
 use App\Models\User;
 use App\Models\WorkDay;
 use App\Support\Access\Role;
@@ -63,6 +65,45 @@ class StaffHeadcountTest extends TestCase
         $this->assertTrue($ids->contains($provider->id), 'a service-provider contact is on the presence board');
         $this->assertFalse($ids->contains($pending->id), 'a pending account is not on the board');
         $this->assertCount(6, $ids);
+    }
+
+    public function test_staff_see_everyone_and_provider_users_see_the_firm_and_their_own_provider(): void
+    {
+        $admin = $this->user(Role::ADMINISTRATOR);
+        $employee = $this->user(Role::REVIEWING_OFFICER, ['name' => 'Eve Officer']);
+        $mine = $this->user(Role::SERVICE_PROVIDER_ADMIN, ['name' => 'Mia Mine']);
+        $colleague = $this->user(Role::CLIENT, ['name' => 'Cal Colleague']);
+        $otherFirm = $this->user(Role::CLIENT, ['name' => 'Otto Other']);
+        $privateClient = $this->user(Role::CLIENT, ['name' => 'Pat Private']);
+
+        $galaxy = Company::create(['uid' => 'galaxy', 'name' => 'Galaxy', 'created_by' => $admin->id]);
+        $nebula = Company::create(['uid' => 'nebula', 'name' => 'Nebula', 'created_by' => $admin->id]);
+        foreach ([[$galaxy, $mine], [$galaxy, $colleague], [$nebula, $otherFirm]] as [$company, $user]) {
+            CompanyMember::create([
+                'company_id' => $company->id, 'user_id' => $user->id, 'name' => $user->name,
+                'email' => $user->email, 'role' => 'member', 'status' => CompanyMember::STATUS_ACTIVE,
+            ]);
+        }
+
+        $seenBy = fn (User $viewer) => collect(
+            $this->actingAs($viewer)->getJson('/portal/dashboard/staff')->assertOk()->json('employees')
+        )->pluck('id');
+
+        // Staff see everyone.
+        $this->assertCount(6, $seenBy($employee));
+
+        // A provider user: the firm's staff and their own provider, nobody else.
+        $ids = $seenBy($mine);
+        $this->assertEqualsCanonicalizing([$admin->id, $employee->id, $mine->id, $colleague->id], $ids->all());
+
+        // A private client: the firm's staff and themselves.
+        $this->assertEqualsCanonicalizing([$admin->id, $employee->id, $privateClient->id], $seenBy($privateClient)->all());
+
+        // Work plans stay with the firm.
+        $this->assertNull(
+            collect($this->actingAs($mine)->getJson('/portal/dashboard/staff')->json('employees'))
+                ->firstWhere('id', $employee->id)['workStatus']
+        );
     }
 
     public function test_the_employees_tab_lists_only_the_firms_users(): void
