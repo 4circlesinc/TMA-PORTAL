@@ -73,6 +73,8 @@ class PreferencesController extends Controller
         'fileSyncNoticeDismissed' => false,
         // Dashboard workflow strip under the KPI row. On until they hide it.
         'dashboardWorkflowStrip' => true,
+        // The CIP applications card: a donut chart, or the bar and rows.
+        'dashboardCipView' => 'chart',
         /*
          * How the CIP document requirements are listed.
          *
@@ -118,6 +120,7 @@ class PreferencesController extends Controller
         'calendarSidebarOpen' => ['boolean'],
         'fileSyncNoticeDismissed' => ['boolean'],
         'dashboardWorkflowStrip' => ['boolean'],
+        'dashboardCipView' => ['string', 'in:chart,list'],
         'cipDocumentSort' => ['string', 'in:manual,alpha'],
         'versionTourSeen' => ['boolean'],
         // Nested toast prefs, validated + cleaned by ToastSettings.

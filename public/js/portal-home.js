@@ -1394,6 +1394,49 @@
    * Each is a button, like the rows: a share is only useful if the reader can
    * open what it is a share of.
    */
+  /* Chart or list, from Edit Dashboard. The chart unless they chose the list. */
+  function cipViewMode() {
+    return data().state().dashboardCipView === 'list' ? 'list' : 'chart';
+  }
+
+  /*
+   * The stages as a donut: one slice per stage holding work, in the order
+   * work moves through them, starting at twelve o'clock. Slices are drawn on
+   * a 100-unit circle (pathLength) so a share is its own dash length; a small
+   * gap separates neighbours. Each slice opens its queue, like the bar did.
+   * With nothing waiting the ring is drawn empty around a zero.
+   */
+  function cipDonut(busy, total, phase) {
+    var R = 42;
+    var GAP = busy.length > 1 ? 0.8 : 0;
+    var offset = 0;
+    var slices = busy.map(function (b) {
+      var share = total ? (b.count / total) * 100 : 0;
+      var length = Math.max(share - GAP, 0.6);
+      var name = b.label + ': ' + cipCount(b.count) + ' (' + cipPercent(b.count, total) + ')';
+      var slice = '<circle class="tma-portal-cip__slice tma-portal-cip__tone--' + cipTone(b) + '"' +
+        ' cx="60" cy="60" r="' + R + '" pathLength="100"' +
+        ' stroke-dasharray="' + length.toFixed(2) + ' ' + (100 - length).toFixed(2) + '"' +
+        ' stroke-dashoffset="' + (-offset).toFixed(2) + '"' +
+        ' data-home-cip-bucket="' + ui().esc(b.key) + '"' +
+        (phase ? ' data-home-cip-lane="' + ui().esc(phase) + '"' : '') +
+        '><title>' + ui().esc(name) + '</title></circle>';
+      offset += share;
+      return slice;
+    }).join('');
+
+    return '<div class="tma-portal-cip-donut" role="img" aria-label="' +
+      ui().esc(cipCount(total) + ' applications by stage') + '">' +
+      '<svg viewBox="0 0 120 120" aria-hidden="true" focusable="false">' +
+      '<circle class="tma-portal-cip__track" cx="60" cy="60" r="' + R + '"></circle>' +
+      '<g transform="rotate(-90 60 60)">' + slices + '</g>' +
+      '</svg>' +
+      '<span class="tma-portal-cip-donut__center">' +
+      '<span class="tma-portal-cip-donut__total">' + ui().esc(cipCount(total)) + '</span>' +
+      '<span class="tma-portal-cip-donut__label">' + (total === 1 ? 'application' : 'applications') + '</span>' +
+      '</span></div>';
+  }
+
   function cipStack(busy, total, phase) {
     return '<div class="tma-portal-cip__stack" role="group" aria-label="Applications by stage">' +
       busy.map(function (b) {
@@ -1569,14 +1612,25 @@
       'cipStatus', 'panel-cip', view.title,
       panelHead(view.title, cipCount(total), cipPhaseSwitch(view)),
       '<div class="tma-portal-cip-card">' +
-      (busy.length
-        ? cipStack(busy, total, phase) +
-          '<ul class="tma-portal-cip">' +
-          busy.map(function (b) { return cipLegendRow(b, total, phase); }).join('') +
-          '</ul>'
-        // Every stage clear, which is a finished day rather than an empty
-        // card — so it says so, instead of leaving a bar with nothing in it.
-        : '<p class="tma-portal-cip__none">Nothing waiting right now</p>') +
+      (cipViewMode() === 'chart'
+        // The donut: each stage a slice in its own colour, the total in the
+        // middle, the same legend rows beside it.
+        ? '<div class="tma-portal-cip-donut-wrap">' +
+          cipDonut(busy, total, phase) +
+          (busy.length
+            ? '<ul class="tma-portal-cip tma-portal-cip--donut">' +
+              busy.map(function (b) { return cipLegendRow(b, total, phase); }).join('') +
+              '</ul>'
+            : '<p class="tma-portal-cip__none">Nothing waiting right now</p>') +
+          '</div>'
+        : (busy.length
+          ? cipStack(busy, total, phase) +
+            '<ul class="tma-portal-cip">' +
+            busy.map(function (b) { return cipLegendRow(b, total, phase); }).join('') +
+            '</ul>'
+          // Every stage clear, which is a finished day rather than an empty
+          // card — so it says so, instead of leaving a bar with nothing in it.
+          : '<p class="tma-portal-cip__none">Nothing waiting right now</p>')) +
       cipChips(clear, phase) +
       '</div>',
       'tma-portal-panel--cip'
@@ -3103,6 +3157,7 @@
         order: tileOrder(),
       },
       dashboardWorkflowStrip: data().state().dashboardWorkflowStrip !== false,
+      dashboardCipView: cipViewMode(),
     };
   }
 
@@ -3141,6 +3196,7 @@
       tiles: s.dashboardTiles || {},
       order: s.dashboardTileOrder || [],
       workflowStrip: s.dashboardWorkflowStrip !== false,
+      cipView: s.dashboardCipView === 'list' ? 'list' : 'chart',
     });
   }
 
@@ -3199,6 +3255,9 @@
         }
         if (typeof prefs.dashboardWorkflowStrip === 'boolean') {
           s.dashboardWorkflowStrip = prefs.dashboardWorkflowStrip;
+        }
+        if (prefs.dashboardCipView === 'chart' || prefs.dashboardCipView === 'list') {
+          s.dashboardCipView = prefs.dashboardCipView;
         }
 
         // After a layout-gen bump, keep the new defaults and push them to the account.
@@ -3332,6 +3391,9 @@
     var available = availableTiles();
     var draft = {};
     available.forEach(function (t) { draft[t.id] = !!current[t.id]; });
+    var currentCipView = cipViewMode();
+    var draftCipView = currentCipView;
+    var offersCip = available.some(function (t) { return t.id === 'cipStatus'; });
 
     ui().openModal({
       title: 'Edit Dashboard',
@@ -3349,6 +3411,18 @@
             '</div>';
         }).join('') +
         '</div>' +
+        (offersCip
+          ? '<div class="tma-portal-cipview" role="radiogroup" aria-label="CIP applications card">' +
+            '<span class="tma-portal-cipview__label">Show CIP applications as</span>' +
+            '<div class="tma-portal-cipview__options">' +
+            [['chart', 'Pie chart', 'ChartPieSlice'], ['list', 'Bar and list', 'ListBullets']].map(function (o) {
+              return '<button type="button" role="radio" class="tma-portal-cipview__option' +
+                (draftCipView === o[0] ? ' is-active' : '') + '" aria-checked="' + (draftCipView === o[0]) + '"' +
+                ' data-home-cipview="' + o[0] + '">' +
+                '<img src="images/icons/phosphor/' + o[2] + '.svg" alt="" width="16" height="16">' + o[1] + '</button>';
+            }).join('') +
+            '</div></div>'
+          : '') +
         '<div class="tma-portal-form-actions tma-portal-form-actions--start">' +
         ui().btn({ label: 'Save', attrs: ' data-home-tiles-save', disabled: true }) +
         ui().btn({ label: 'Cancel', variant: 'ghost', attrs: ' data-portal-modal-close' }) +
@@ -3357,8 +3431,21 @@
         var saveBtn = host.querySelector('[data-home-tiles-save]');
 
         function dirty() {
-          return available.some(function (t) { return !!draft[t.id] !== !!current[t.id]; });
+          return draftCipView !== currentCipView
+            || available.some(function (t) { return !!draft[t.id] !== !!current[t.id]; });
         }
+
+        host.querySelectorAll('[data-home-cipview]').forEach(function (opt) {
+          opt.addEventListener('click', function () {
+            draftCipView = opt.getAttribute('data-home-cipview');
+            host.querySelectorAll('[data-home-cipview]').forEach(function (o) {
+              var on = o === opt;
+              o.classList.toggle('is-active', on);
+              o.setAttribute('aria-checked', String(on));
+            });
+            saveBtn.disabled = !dirty();
+          });
+        });
 
         host.querySelectorAll('[data-home-tile]').forEach(function (input) {
           input.addEventListener('change', function () {
@@ -3370,6 +3457,7 @@
         saveBtn.addEventListener('click', function () {
           var s = data().state();
           s.dashboardTiles = Object.assign({}, s.dashboardTiles || {}, draft);
+          s.dashboardCipView = draftCipView;
           data().save();
           queueLayoutServerSave();
           refreshWorkForTiles();

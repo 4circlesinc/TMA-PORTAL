@@ -60,6 +60,22 @@ class PersonalPreferencesTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_dashboard_cip_view_defaults_to_the_chart_and_round_trips(): void
+    {
+        $user = $this->user();
+
+        $this->actingAs($user)->getJson('/me/preferences')
+            ->assertOk()->assertJsonPath('dashboardCipView', 'chart');
+
+        $this->actingAs($user)->putJson('/me/preferences', ['dashboardCipView' => 'list'])
+            ->assertOk()->assertJsonPath('dashboardCipView', 'list');
+
+        $this->assertSame('list', $user->fresh()->preferences['dashboardCipView']);
+
+        $this->actingAs($user)->putJson('/me/preferences', ['dashboardCipView' => 'pie'])
+            ->assertStatus(422);
+    }
+
     public function test_dashboard_workflow_strip_round_trips(): void
     {
         $user = $this->user();

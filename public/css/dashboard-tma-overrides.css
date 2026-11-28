@@ -3721,3 +3721,128 @@ body::-webkit-scrollbar,
   }
   .tma-dash__company-hero-stat:nth-child(odd) { box-shadow: none; }
 }
+
+/* ── CIP applications card as a donut (Edit Dashboard > Pie chart) ──────── */
+.tma-portal-cip-donut-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-16, 16px) var(--space-20, 20px);
+  margin: 0 0 var(--space-12, 12px);
+}
+
+.tma-portal-cip-donut {
+  position: relative;
+  flex: 0 0 140px;
+  width: 140px;
+  height: 140px;
+}
+
+.tma-portal-cip-donut svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+.tma-portal-cip__track {
+  fill: none;
+  stroke: var(--color-border-soft, rgba(0, 0, 0, 0.07));
+  stroke-width: 14;
+}
+
+.tma-portal-cip__slice {
+  fill: none;
+  stroke: var(--tma-cip-tone, #6b7280);
+  stroke-width: 14;
+  cursor: pointer;
+  transition: stroke-width 150ms ease, opacity 150ms ease;
+}
+
+.tma-portal-cip-donut svg:hover .tma-portal-cip__slice { opacity: 0.55; }
+.tma-portal-cip-donut svg .tma-portal-cip__slice:hover { opacity: 1; stroke-width: 18; }
+
+.tma-portal-cip-donut__center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.tma-portal-cip-donut__total {
+  font-size: 26px;
+  line-height: 30px;
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-text-primary, #111);
+  font-variant-numeric: tabular-nums;
+}
+
+.tma-portal-cip-donut__label {
+  font-size: 12px;
+  color: var(--color-text-secondary, #777);
+}
+
+/* Beside the ring the legend is one column; under it (narrow card) it fills. */
+.tma-portal-cip--donut {
+  flex: 1 1 160px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+
+.tma-portal-cip-donut-wrap > .tma-portal-cip__none {
+  flex: 1 1 140px;
+  margin: 0;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tma-portal-cip__slice { transition: none; }
+}
+
+/* Edit Dashboard: the CIP card's chart / list choice. */
+.tma-portal-cipview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-top: var(--space-16, 16px);
+  padding-top: var(--space-16, 16px);
+  border-top: 1px solid var(--color-border-soft, rgba(0, 0, 0, 0.07));
+}
+
+.tma-portal-cipview__label {
+  font-weight: var(--font-weight-semibold, 600);
+  font-size: 14px;
+}
+
+.tma-portal-cipview__options {
+  display: inline-flex;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 999px;
+  background: var(--color-bg-tag, rgba(0, 0, 0, 0.06));
+}
+
+.tma-portal-cipview__option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-text-secondary, #666);
+  cursor: pointer;
+}
+
+.tma-portal-cipview__option img { opacity: 0.6; }
+
+.tma-portal-cipview__option.is-active {
+  background: var(--color-white, #fff);
+  color: var(--color-text-primary, #111);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.tma-portal-cipview__option.is-active img { opacity: 1; }
