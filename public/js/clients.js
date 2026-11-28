@@ -7878,6 +7878,77 @@
     return toolbar || '';
   }
 
+  /*
+   * A form's Cancel / Save as draft / Add live in the page-title row, which
+   * scrolls away on a long application. Once that row is off screen the
+   * button group floats at the bottom of the viewport (above the phone tab
+   * bar) and settles back into the row when it returns. The row keeps its
+   * height while the buttons are away so the page does not jump.
+   */
+  var floatingFormActionsQueued = false;
+
+  function syncFloatingFormActions() {
+    floatingFormActionsQueued = false;
+    var bar = document.querySelector('.tma-dash__clients-profile-actions--form');
+    if (!bar) {
+      document.documentElement.classList.remove('tma-form-actions-floating');
+      return;
+    }
+    var head = bar.closest('.tma-dash__main-head') || bar.parentElement;
+    if (!head) return;
+
+    var floating = bar.classList.contains('is-floating');
+    var rect = head.getBoundingClientRect();
+    var visible = head.offsetParent !== null || rect.height > 0;
+    // On phones the row is sticky and never leaves the screen, so scrolling
+    // past its own height counts as away too.
+    var away = visible && (rect.bottom < 8 || formScrollTop(head) > rect.height);
+    if (away === floating) return;
+
+    if (away) {
+      head.style.minHeight = rect.height + 'px';
+      var tabbar = document.querySelector('.tma-dash__tabbar');
+      var dock = tabbar && getComputedStyle(tabbar).display !== 'none' ? tabbar.getBoundingClientRect().height : 0;
+      bar.style.setProperty('--form-actions-dock', dock + 'px');
+      bar.classList.add('is-floating');
+      document.documentElement.classList.add('tma-form-actions-floating');
+      // Sit above the Bespoke AI button where the two would overlap (phones).
+      var fab = document.querySelector('.tma-bespoke__fab');
+      var fr = fab && getComputedStyle(fab).display !== 'none' ? fab.getBoundingClientRect() : null;
+      var br = bar.getBoundingClientRect();
+      if (fr && fr.width && br.right > fr.left && br.left < fr.right && br.bottom > fr.top) {
+        bar.style.setProperty('--form-actions-dock', (window.innerHeight - fr.top - 8) + 'px');
+      }
+    } else {
+      bar.classList.remove('is-floating');
+      document.documentElement.classList.remove('tma-form-actions-floating');
+      bar.style.removeProperty('--form-actions-dock');
+      head.style.minHeight = '';
+    }
+  }
+
+  function formScrollTop(el) {
+    for (var node = el.parentElement; node; node = node.parentElement) {
+      if (node.scrollTop > 0) return node.scrollTop;
+    }
+
+    return window.scrollY || 0;
+  }
+
+  function queueFloatingFormActions() {
+    if (floatingFormActionsQueued) return;
+    floatingFormActionsQueued = true;
+    window.requestAnimationFrame(syncFloatingFormActions);
+  }
+
+  document.addEventListener('scroll', queueFloatingFormActions, true);
+  window.addEventListener('resize', queueFloatingFormActions);
+  // A re-render can rebuild the row without the class; settle it again.
+  if (window.MutationObserver) {
+    new MutationObserver(queueFloatingFormActions)
+      .observe(document.documentElement, { childList: true, subtree: true });
+  }
+
   /* Full-page detail: put identity + actions in the global page-title row. */
   function revealClientsMainHead(left) {
     if (!clientsViewShowing()) return;
