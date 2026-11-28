@@ -194,6 +194,44 @@ class ProviderContactTransferTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_a_moved_user_sees_the_new_firms_applications_and_not_the_old(): void
+    {
+        config(['services.cip.enabled' => true]);
+        $staff = $this->staff();
+        $galaxy = Company::create(['uid' => 'galaxy', 'name' => 'Galaxy Partners']);
+        $igraphix = Company::create(['uid' => 'igraphix', 'name' => 'iGraphix']);
+        $galaxyFirm = \App\Models\CipProvider::create(['name' => 'Galaxy Partners', 'code' => 'GAL', 'company_id' => $galaxy->id]);
+        $igraphixFirm = \App\Models\CipProvider::create(['name' => 'iGraphix', 'code' => 'IGR', 'company_id' => $igraphix->id]);
+        $atGalaxy = Applications::create($galaxyFirm, $staff);
+        $atIgraphix = Applications::create($igraphixFirm, $staff);
+
+        $user = User::factory()->create([
+            'status' => 'approved', 'account_type' => Role::CLIENT, 'email' => 'mo@galaxy.example',
+            'email_verified_at' => now(), 'profile_completed_at' => now(), 'onboarding_completed_at' => now(),
+        ]);
+        $client = Client::create([
+            'uid' => 'mo-wrong-firm', 'name' => 'Mo Wrongfirm', 'company_id' => $galaxy->id,
+            'email' => 'mo@galaxy.example', 'user_id' => $user->id, 'data' => [],
+        ]);
+        CompanyMember::create([
+            'company_id' => $galaxy->id, 'user_id' => $user->id, 'client_id' => $client->id,
+            'name' => 'Mo Wrongfirm', 'email' => 'mo@galaxy.example', 'role' => 'member',
+            'status' => CompanyMember::STATUS_ACTIVE,
+        ]);
+
+        $show = fn (\App\Models\CipApplication $a) => $this->actingAs($user)->getJson('/portal/cip/applications/'.$a->uuid)->status();
+        $this->assertSame(200, $show($atGalaxy), 'before: sees the firm they were put on');
+        $this->assertSame(404, $show($atIgraphix));
+
+        $this->actingAs($staff)
+            ->postJson('/portal/companies/galaxy/contacts/mo-wrong-firm/transfer', ['companyId' => 'igraphix'])
+            ->assertOk();
+
+        $this->assertSame(404, $show($atGalaxy), 'after: the old firm\'s files are gone');
+        $this->assertSame(200, $show($atIgraphix), 'after: the new firm\'s files are there');
+        $this->assertSame(1, CompanyMember::query()->current()->where('user_id', $user->id)->count(), 'at one firm, not both');
+    }
+
     public function test_a_contact_cannot_be_moved_onto_the_firm_they_are_already_on(): void
     {
         $staff = $this->staff();
