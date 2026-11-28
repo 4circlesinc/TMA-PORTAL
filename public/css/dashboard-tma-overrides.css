@@ -3451,3 +3451,33 @@ body::-webkit-scrollbar,
     white-space: nowrap;
   }
 }
+
+/* Right sidebar activities: regular sentence, the person's name semibold. */
+.tma-dash__rightbar .tma-dash__activity .tma-dash__notice-title {
+  font-weight: 400;
+  font-size: var(--text-size-13, 13px);
+  line-height: 18px;
+  color: var(--color-text-secondary, #555);
+}
+
+.tma-dash__notice-who {
+  font-weight: var(--font-weight-semibold, 600);
+  color: var(--color-text-primary, #111);
+}
+
+.tma-dash__rightbar .tma-dash__activity { cursor: pointer; }
+.tma-dash__rightbar .tma-dash__activity:hover .tma-dash__notice-who { text-decoration: underline; }
+
+/* Activity table: the row opened from the sidebar, lit for a moment. */
+.tma-dash__actlog-row.is-highlighted {
+  animation: tma-actlog-flash 3s ease-out both;
+}
+
+@keyframes tma-actlog-flash {
+  0%, 40% { background: rgba(10, 132, 255, 0.14); box-shadow: inset 3px 0 0 #0a84ff; }
+  100% { background: transparent; box-shadow: inset 3px 0 0 transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tma-dash__actlog-row.is-highlighted { animation: none; background: rgba(10, 132, 255, 0.14); }
+}

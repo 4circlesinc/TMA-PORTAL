@@ -223,7 +223,9 @@
         ? '<span class="tma-dash__actlog-where" style="white-space:normal" title="' + esc(facts) + '">' + esc(facts) + '</span>'
         : '';
 
-      var main = '<div class="tma-dash__ctr tma-dash__ctr--body tma-dash__ctr--overview tma-dash__actlog-row" data-actlog-row="' + esc(item.id) + '" role="row">' +
+      var lit = state.lit && state.lit.id === String(item.id) && Date.now() < state.lit.until;
+      var main = '<div class="tma-dash__ctr tma-dash__ctr--body tma-dash__ctr--overview tma-dash__actlog-row' +
+        (lit ? ' is-highlighted' : '') + '" data-actlog-row="' + esc(item.id) + '" role="row">' +
         '<div class="tma-dash__cc tma-dash__cc--activity">' +
           '<span class="tma-dash__overview-file-icon tma-dash__overview-file-icon--' + tone + '" aria-hidden="true"><img src="' + ICON + esc(icon) + '.svg" alt="" width="16" height="16"></span>' +
           '<span class="tma-dash__actlog-desc">' +
@@ -319,9 +321,44 @@
       return r;
     }
 
+    /*
+     * An entry opened from the right sidebar: scroll its row into view and
+     * light it up for a moment. The id waits until the rows are loaded.
+     */
+    function pendingHighlight() {
+      if (window.__tmaActivityHighlight) return String(window.__tmaActivityHighlight);
+      var m = /[?&]highlight=([^&]+)/.exec(window.location.search);
+      return m ? decodeURIComponent(m[1]) : '';
+    }
+
+    function applyHighlight() {
+      var id = pendingHighlight();
+      if (!id || !state.loaded) return;
+      var rowEl = container.querySelector('[data-actlog-row="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+      // shortcut: only the loaded page is searched; an entry older than it is not lit.
+      window.__tmaActivityHighlight = null;
+      if (!rowEl) return;
+      // Kept on state so a redraw inside the window keeps the row lit.
+      state.lit = { id: id, until: Date.now() + 3200 };
+      rowEl.classList.remove('is-highlighted');
+      void rowEl.offsetWidth; // restart the flash on a second click
+      rowEl.classList.add('is-highlighted');
+      rowEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(function () {
+        var current = container.querySelector('[data-actlog-row="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+        if (current) current.classList.remove('is-highlighted');
+      }, 3200);
+    }
+
+    document.addEventListener('tma:activity-highlight', function () {
+      // Already mounted: fetch again so a brand-new entry is in the rows.
+      if (container.isConnected) load();
+    });
+
     function renderBody() {
       var body = container.querySelector('[data-actlog-body]');
       if (body) body.innerHTML = bodyInner();
+      if (!state.loading) setTimeout(applyHighlight, 60);
       var fbtn = container.querySelector('[data-actlog-filter]');
       if (fbtn) {
         var n = countActiveFilters();

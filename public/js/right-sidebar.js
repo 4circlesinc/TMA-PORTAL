@@ -428,7 +428,14 @@
       if (notif) { openNotification(notif.getAttribute('data-notification-id'), notif.getAttribute('data-action-url')); return; }
 
       var act = e.target.closest('[data-activity-id]');
-      if (act) { navigate(act.getAttribute('data-action-url')); return; }
+      if (act) {
+        // Into the full Activity table, with this entry scrolled to and lit.
+        var actId = act.getAttribute('data-activity-id');
+        window.__tmaActivityHighlight = actId;
+        navigate('/overview?tab=activity&highlight=' + encodeURIComponent(actId));
+        document.dispatchEvent(new CustomEvent('tma:activity-highlight', { detail: { id: actId } }));
+        return;
+      }
 
       /*
        * Open the file the way the table opens it: by the hub client's uid,
