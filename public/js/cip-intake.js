@@ -724,6 +724,32 @@
     return isRequired(path) ? ' aria-required="true"' : '';
   }
 
+  /* Money is typed with thousands commas but stored as plain digits. */
+  function isMoneyPath(path) {
+    return /(^|\.)netWorth$/.test(String(path || ''));
+  }
+
+  function groupThousands(value) {
+    var digits = String(value == null ? '' : value).replace(/\D/g, '');
+
+    return digits.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  /* Re-group what is in the box, keeping the caret after the same digit. */
+  function formatMoneyInput(el) {
+    var caret = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+    var digitsBefore = el.value.slice(0, caret).replace(/\D/g, '').length;
+    var next = groupThousands(el.value);
+    if (next !== el.value) el.value = next;
+    var pos = 0;
+    for (var seen = 0; pos < next.length && seen < digitsBefore; pos++) {
+      if (/\d/.test(next[pos])) seen++;
+    }
+    try { el.setSelectionRange(pos, pos); } catch (err) {}
+
+    return next.replace(/,/g, '');
+  }
+
   function isNamePath(path) {
     return /(^|\.)(firstName|lastName|parentApplicantName)$/.test(String(path || ''));
   }
@@ -768,7 +794,9 @@
     opts = opts || {};
     if (path === 'parentCipNumber') return parentCipField(opts);
     var name = isNamePath(path);
-    var shown = name ? upperName(state.draft[path] || '') : (state.draft[path] || '');
+    var money = isMoneyPath(path);
+    var shown = name ? upperName(state.draft[path] || '')
+      : money ? groupThousands(state.draft[path]) : (state.draft[path] || '');
     if (fieldsLocked()) return lockedField(path, shown, opts);
     // Keyed by path for the same reason selectField is: a row that grows or
     // loses a field must not hand one control's wired handler to another.
@@ -777,7 +805,8 @@
       ' data-key="field:' + esc(path) + '">' +
       fieldLabel(path, opts.label || labelFor(path)) +
       '<input class="tma-portal-input' + (name ? ' tma-portal-input--name' : '') + '"' +
-      ' type="' + (opts.type || 'text') + '"' +
+      ' type="' + (money ? 'text' : (opts.type || 'text')) + '"' +
+      (money ? ' inputmode="numeric"' : '') +
       ' data-key="input:' + esc(path) + '"' +
       ' data-cip-field="' + esc(path) + '"' +
       ' value="' + esc(shown) + '"' +
@@ -2120,7 +2149,7 @@
       var path = el.getAttribute('data-cip-field');
       el.addEventListener('input', function () {
         if (isNamePath(path)) forceUpperInput(el);
-        state.draft[path] = el.value;
+        state.draft[path] = isMoneyPath(path) ? formatMoneyInput(el) : el.value;
         delete state.errors[path];
         if (path === 'parentCipNumber') {
           clearParentIfCipChanged();
@@ -2130,7 +2159,7 @@
       });
       el.addEventListener('change', function () {
         if (isNamePath(path)) forceUpperInput(el);
-        state.draft[path] = el.value;
+        state.draft[path] = isMoneyPath(path) ? formatMoneyInput(el) : el.value;
         delete state.errors[path];
         touchDraft();
         // These change what the form shows: the derived region, the "Other"
