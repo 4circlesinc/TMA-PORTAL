@@ -1503,6 +1503,24 @@
    * confirm the zero some other way. Dropping them instead would leave a card
    * that cannot say whether a stage is empty or missing.
    */
+  /* The donut's key: every stage, in order; the busy ones in colour with their share. */
+  function cipKey(parts, total, phase) {
+    return '<div class="tma-portal-cip__chips tma-portal-cip__chips--key">' +
+      parts.map(function (b) {
+        var on = b.count > 0;
+        var name = b.label + ': ' + cipCount(b.count) + (on ? ' (' + cipPercent(b.count, total) + ')' : '');
+        return '<button type="button" class="tma-portal-cip__chip' +
+          (on ? ' tma-portal-cip__chip--on tma-portal-cip__tone--' + cipTone(b) : '') + '"' +
+          ' data-home-cip-bucket="' + ui().esc(b.key) + '"' +
+          (phase ? ' data-home-cip-lane="' + ui().esc(phase) + '"' : '') +
+          ' title="' + ui().esc(name) + '" aria-label="' + ui().esc(name) + '">' +
+          ui().esc(b.short || b.label) +
+          (on ? '<span class="tma-portal-cip__chip-share">' + ui().esc(cipPercent(b.count, total)) + '</span>' : '') +
+          '</button>';
+      }).join('') +
+      '</div>';
+  }
+
   function cipChips(clear, phase) {
     if (!clear.length) return '';
 
@@ -1613,16 +1631,11 @@
       panelHead(view.title, cipCount(total), cipPhaseSwitch(view)),
       '<div class="tma-portal-cip-card">' +
       (cipViewMode() === 'chart'
-        // The donut: each stage a slice in its own colour, the total in the
-        // middle, the same legend rows beside it.
-        ? '<div class="tma-portal-cip-donut-wrap">' +
-          cipDonut(busy, total, phase) +
-          (busy.length
-            ? '<ul class="tma-portal-cip tma-portal-cip--donut">' +
-              busy.map(function (b) { return cipLegendRow(b, total, phase); }).join('') +
-              '</ul>'
-            : '<p class="tma-portal-cip__none">Nothing waiting right now</p>') +
-          '</div>'
+        // The donut on top, then ONE key under it: every stage in workflow
+        // order, coloured with its share where it holds work, grey where not.
+        ? '<div class="tma-portal-cip-donut-wrap">' + cipDonut(busy, total, phase) + '</div>' +
+          (busy.length ? '' : '<p class="tma-portal-cip__none tma-portal-cip__none--center">Nothing waiting right now</p>') +
+          cipKey(parts, total, phase)
         : (busy.length
           ? cipStack(busy, total, phase) +
             '<ul class="tma-portal-cip">' +
@@ -1630,8 +1643,8 @@
             '</ul>'
           // Every stage clear, which is a finished day rather than an empty
           // card — so it says so, instead of leaving a bar with nothing in it.
-          : '<p class="tma-portal-cip__none">Nothing waiting right now</p>')) +
-      cipChips(clear, phase) +
+          : '<p class="tma-portal-cip__none">Nothing waiting right now</p>') +
+          cipChips(clear, phase)) +
       '</div>',
       'tma-portal-panel--cip'
     );

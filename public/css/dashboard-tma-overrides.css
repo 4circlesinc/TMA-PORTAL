@@ -3539,20 +3539,18 @@ body::-webkit-scrollbar,
 }
 
 
-/* ── CIP applications card as a donut (Edit Dashboard > Pie chart) ──────── */
+/* ── CIP applications card as a donut (Edit Dashboard > Pie chart) ────────
+   The ring on top, large and centred; one key of every stage below it. */
 .tma-portal-cip-donut-wrap {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-16, 16px) var(--space-20, 20px);
-  margin: 0 0 var(--space-12, 12px);
+  justify-content: center;
+  margin: var(--space-4, 4px) 0 var(--space-4, 4px);
 }
 
 .tma-portal-cip-donut {
   position: relative;
-  flex: 0 0 140px;
-  width: 140px;
-  height: 140px;
+  width: min(220px, 70%);
+  aspect-ratio: 1 / 1;
 }
 
 .tma-portal-cip-donut svg { width: 100%; height: 100%; display: block; overflow: visible; }
@@ -3585,8 +3583,8 @@ body::-webkit-scrollbar,
 }
 
 .tma-portal-cip-donut__total {
-  font-size: 26px;
-  line-height: 30px;
+  font-size: 34px;
+  line-height: 38px;
   font-weight: var(--font-weight-semibold, 600);
   color: var(--color-text-primary, #111);
   font-variant-numeric: tabular-nums;
@@ -3597,18 +3595,25 @@ body::-webkit-scrollbar,
   color: var(--color-text-secondary, #777);
 }
 
-/* Beside the ring the legend is one column; under it (narrow card) it fills. */
-.tma-portal-cip--donut {
-  flex: 1 1 160px;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-  margin: 0;
+.tma-portal-cip__none--center { text-align: center; padding: var(--space-8, 8px) 0 0; }
+
+/* The key: a busy stage wears its colour and its share. */
+.tma-portal-cip__chips--key { justify-content: center; }
+
+.tma-portal-cip__chip--on {
+  color: var(--color-text-primary, #111);
+  font-weight: 500;
 }
 
-.tma-portal-cip-donut-wrap > .tma-portal-cip__none {
-  flex: 1 1 140px;
-  margin: 0;
-  text-align: left;
+.tma-portal-cip__chip--on::before {
+  width: 7px;
+  height: 7px;
+  background: var(--tma-cip-tone, #6b7280);
+}
+
+.tma-portal-cip__chip-share {
+  font-weight: var(--font-weight-semibold, 600);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {
