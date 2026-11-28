@@ -8436,6 +8436,20 @@
     );
   }
 
+  /* Edit service provider: the logo, with the same popup as a profile picture. */
+  function renderCompanyFormLogo(state) {
+    var company = state.screen === 'edit-company' && state.companyId ? companyFor(state.companyId) : null;
+    if (!company || !canManageCompanyAccess()) return '';
+    return '<div class="tma-company-form-logo">' +
+      '<button type="button" class="tma-company-head-logo" data-company-logo="' + esc(company.id) + '" aria-label="' +
+      (company.logoUrl ? 'Change logo' : 'Add your company logo') + '">' + providerLogoFace(company.logoUrl, 64) + '</button>' +
+      '<div class="tma-company-form-logo__copy">' +
+      '<span class="tma-dash__clients-form-label">Company logo</span>' +
+      '<button type="button" class="tma-portal-link" data-company-logo="' + esc(company.id) + '">' +
+      (company.logoUrl ? 'Change logo' : 'Add your company logo') + '</button>' +
+      '</div></div>';
+  }
+
   function renderCompanyFormPanel(state, opts) {
     opts = opts || {};
     var draft = state.companyDraft || emptyCompanyDraft();
@@ -8448,6 +8462,7 @@
       '<form class="tma-dash__clients-form" data-clients-company-form novalidate>' +
       renderFormSection(
         'Service provider',
+        renderCompanyFormLogo(state) +
         '<div class="tma-dash__clients-form-grid">' +
         renderFormField('Service provider name', 'companyName', draft.name) +
         renderFormField('Website', 'companyWebsite', draft.website, { type: 'url', placeholder: 'https://' }) +
@@ -8772,77 +8787,107 @@
    * it. Whatever happens lands on the company record on screen at once.
    */
   function openCompanyLogoDialog(companyId) {
-    var ui = window.TMAPortalUI;
     var company = companyFor(companyId);
-    if (!ui || !ui.openModal || !company) return;
+    if (!company) return;
+    var existing = document.querySelector('[data-company-logo-picker]');
+    if (existing) existing.remove();
     var base = '/portal/companies/' + encodeURIComponent(companyId) + '/logo';
+    var placeholder = ICONS.Buildings;
+
+    var wrap = document.createElement('div');
+    wrap.className = 'tma-dash__settings-popup';
+    wrap.setAttribute('data-company-logo-picker', '');
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.setAttribute('aria-label', 'Company logo');
+    wrap.innerHTML =
+      '<div class="tma-dash__settings-popup-backdrop" aria-hidden="true"></div>' +
+      '<div class="tma-dash__settings-change-card">' +
+      '<button type="button" class="tma-dash__settings-change-close tma-dash__settings-change-close--desktop" data-cl-close aria-label="Close">' +
+      '<img src="images/icons/phosphor/X.svg" alt="" width="16" height="16"></button>' +
+      '<h3 class="tma-dash__settings-change-title">' + (company.logoUrl ? 'Company logo' : 'Add your company logo') + '</h3>' +
+      '<img class="tma-ap__preview tma-company-logo-preview" data-cl-preview src="' + esc(company.logoUrl || placeholder) + '" alt="" width="72" height="72">' +
+      '<label class="tma-dash__settings-submit tma-ap__upload" data-cl-uploadbtn>' +
+      '<span data-cl-uploadlabel>Choose a logo</span>' +
+      '<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden data-cl-file></label>' +
+      '<button type="submit" class="tma-dash__settings-submit" data-cl-save disabled>Save</button>' +
+      '<div class="tma-company-logo-more">' +
+      '<button type="button" class="tma-portal-link" data-cl-find>Find it on our website</button>' +
+      (company.logoUrl ? '<button type="button" class="tma-portal-link tma-company-logo-more__remove" data-cl-remove>Remove logo</button>' : '') +
+      '</div></div>';
+    document.body.appendChild(wrap);
+
+    var file = null;
+    var preview = wrap.querySelector('[data-cl-preview]');
+    var label = wrap.querySelector('[data-cl-uploadlabel]');
+    var input = wrap.querySelector('[data-cl-file]');
+    var save = wrap.querySelector('[data-cl-save]');
+    var find = wrap.querySelector('[data-cl-find]');
+    var remove = wrap.querySelector('[data-cl-remove]');
+
+    function close() { wrap.remove(); }
+    wrap.querySelector('[data-cl-close]').addEventListener('click', close);
+    wrap.querySelector('.tma-dash__settings-popup-backdrop').addEventListener('click', close);
 
     function applied(res, message) {
+      var url = res && res.logoUrl ? res.logoUrl : null;
       var record = companyFor(companyId);
-      if (record) record.logoUrl = res && res.logoUrl ? res.logoUrl : null;
+      if (record) record.logoUrl = url;
       var boot = window.TMABootProviderCompany;
-      if (boot && boot.id === companyId) boot.logo = res && res.logoUrl ? res.logoUrl : null;
-      ui.closeModal();
-      clientsToast(message, 'positive');
+      if (boot && boot.id === companyId) boot.logo = url;
+      close();
+      if (window.TMAToast) window.TMAToast.showFloatingToast(message, { state: 'positive' });
+      else clientsToast(message, 'positive');
       repaintClients();
     }
 
-    function failed(btn, label, err) {
+    function failed(btn, text, err) {
       btn.disabled = false;
-      btn.textContent = label;
-      clientsToast((err && err.message) || 'That did not work. Try again.', 'negative');
+      if (text) btn.textContent = text;
+      var msg = (err && err.message) || 'That did not work. Try again.';
+      if (window.TMAToast) window.TMAToast.showFloatingToast(msg, { state: 'negative' });
+      else clientsToast(msg, 'negative');
     }
 
-    ui.openModal({
-      title: company.logoUrl ? 'Company logo' : 'Add your company logo',
-      body:
-        '<div class="tma-company-logo-dialog">' +
-        '<span class="tma-company-logo-dialog__preview">' + providerLogoFace(company.logoUrl, 96) + '</span>' +
-        '<p class="tma-portal-modal__text">Your logo appears beside ' + esc(company.name) +
-        ' in the menus, tables and your company profile. A square or wide image works; it is fitted whole on white.</p>' +
-        '</div>' +
-        '<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-company-logo-file hidden>' +
-        '<div class="tma-portal-modal__foot tma-company-logo-dialog__actions">' +
-        (company.logoUrl ? '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-company-logo-remove>Remove</button>' : '') +
-        '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-company-logo-find>Find on website</button>' +
-        '<button type="button" class="tma-no-data__btn" data-company-logo-upload>Upload image</button>' +
-        '</div>',
-      onMount: function (el) {
-        var file = el.querySelector('[data-company-logo-file]');
-        var upload = el.querySelector('[data-company-logo-upload]');
-        var find = el.querySelector('[data-company-logo-find]');
-        var remove = el.querySelector('[data-company-logo-remove]');
-
-        upload.addEventListener('click', function () { file.click(); });
-        file.addEventListener('change', function () {
-          if (!file.files || !file.files[0]) return;
-          var form = new FormData();
-          form.append('logo', file.files[0]);
-          upload.disabled = true;
-          upload.textContent = 'Uploading…';
-          clientsFetch(base, { method: 'POST', body: form })
-            .then(function (res) { applied(res, 'Logo saved.'); })
-            .catch(function (err) { failed(upload, 'Upload image', err); });
-        });
-
-        find.addEventListener('click', function () {
-          find.disabled = true;
-          find.textContent = 'Looking…';
-          clientsFetch(base + '/find', { method: 'POST', json: {} })
-            .then(function (res) { applied(res, 'Found the logo on the company website.'); })
-            .catch(function (err) { failed(find, 'Find on website', err); });
-        });
-
-        if (remove) {
-          remove.addEventListener('click', function () {
-            remove.disabled = true;
-            clientsFetch(base, { method: 'DELETE' })
-              .then(function (res) { applied(res, 'Logo removed.'); })
-              .catch(function (err) { failed(remove, 'Remove', err); });
-          });
-        }
-      },
+    // Same as a profile picture: pick, preview, then Save. No round crop:
+    // the server fits the whole logo on white, and a wordmark would lose its
+    // ends in the photo cropper's circle.
+    input.addEventListener('change', function () {
+      var picked = input.files && input.files[0];
+      if (!picked) return;
+      file = picked;
+      preview.src = URL.createObjectURL(picked);
+      label.textContent = 'Change logo';
+      save.disabled = false;
+      input.value = '';
     });
+
+    save.addEventListener('click', function () {
+      if (!file) return;
+      var form = new FormData();
+      form.append('logo', file);
+      save.disabled = true;
+      clientsFetch(base, { method: 'POST', body: form })
+        .then(function (res) { applied(res, 'Company logo updated'); })
+        .catch(function (err) { failed(save, null, err); });
+    });
+
+    find.addEventListener('click', function () {
+      find.disabled = true;
+      find.textContent = 'Looking on your website…';
+      clientsFetch(base + '/find', { method: 'POST', json: {} })
+        .then(function (res) { applied(res, 'Found your logo on your website'); })
+        .catch(function (err) { failed(find, 'Find it on our website', err); });
+    });
+
+    if (remove) {
+      remove.addEventListener('click', function () {
+        remove.disabled = true;
+        clientsFetch(base, { method: 'DELETE' })
+          .then(function (res) { applied(res, 'Company logo removed'); })
+          .catch(function (err) { failed(remove, null, err); });
+      });
+    }
   }
 
   /*
