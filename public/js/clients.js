@@ -23033,6 +23033,7 @@
         return { title: contact.name, crumb: 'CIP Applications / ' + contact.name };
       }
 
+      if (PROVIDERS_PAGE && isProviderCipUser()) return { title: 'Company Profile', crumb: 'CIP Applications / Company Profile' };
       if (PROVIDERS_PAGE) return { title: 'Service Providers', crumb: 'CIP Applications / Service Providers' };
 
       return { title: 'CIP Applications', crumb: 'CIP Applications' };
