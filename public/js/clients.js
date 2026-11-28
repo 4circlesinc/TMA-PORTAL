@@ -7044,6 +7044,26 @@
   function cipStatusChip(app) {
     if (!app || !app.statusLabel) return '';
 
+    return cipStatusChipOnly(app) + cipCorrectionBadge(app);
+  }
+
+  /*
+   * The correction flag rides beside the status, never instead of it: the
+   * file keeps its stage while an official document is out for correction.
+   */
+  function cipCorrectionBadge(app) {
+    var c = app && app.correction;
+    if (!c || !c.label) return '';
+    var docs = (c.documents || []).join(', ');
+    var text = c.label + (docs ? ' \u00b7 ' + docs : '');
+
+    return ' <span class="tma-portal-status tma-portal-status--' +
+      (c.state === 'pending' ? 'amber' : 'forest') +
+      ' tma-portal-status--inline" data-cip-correction-flag title="' + esc(text) + '">' +
+      esc(text) + '</span>';
+  }
+
+  function cipStatusChipOnly(app) {
     var label = esc(app.statusLabel);
     if (!canChangeCipStatus(app)) {
       return '<span class="tma-portal-status tma-portal-status--' +
@@ -10024,6 +10044,8 @@
     if (decision) parts.push(decision);
     var stage = renderStageAction(app);
     if (stage) parts.push(stage);
+    var correction = renderCorrectionActions(app);
+    if (correction) parts.push(correction);
     // Last: an appeal is what happens after everything above has finished.
     var appeal = renderAppealAction(state, app);
     if (appeal) parts.push(appeal);
@@ -10114,6 +10136,116 @@
   }
 
   var CIP_APPEAL_STATUSES = ['new_appeal', 'appeal_ready', 'appeal_submitted'];
+
+  /*
+   * Correction Required / Correction Received: approved and post-approval
+   * files only, the firm only (the server sends both flags). Outlined, like
+   * a query: a detour beside the workflow, not the step forward.
+   */
+  function renderCorrectionActions(app) {
+    var html = '';
+    if (app.canRequestCorrection) {
+      html += '<button type="button" class="tma-dash__clients-appbar-action" data-cip-correction="request">' +
+        'Correction Required</button>';
+    }
+    if (app.canReceiveCorrection) {
+      html += '<button type="button" class="tma-dash__clients-appbar-action" data-cip-correction="receive">' +
+        'Correction Received</button>';
+    }
+
+    return html;
+  }
+
+  var CIP_CORRECTION_DOCUMENTS = [
+    { value: 'notification_letter', label: 'Notification Letter' },
+    { value: 'cor', label: 'Certificate of Registration (COR)' },
+    { value: 'nic', label: 'National Insurance Certificate (NIC)' },
+    { value: 'passport', label: 'Passport' },
+  ];
+
+  function openCorrectionDialog(app, mode) {
+    var ui = window.TMAPortalUI;
+    if (!ui || !ui.openModal || !app) return;
+
+    var receiving = mode === 'receive';
+    var open = app.openCorrectionDocuments || [];
+    var docs = CIP_CORRECTION_DOCUMENTS.filter(function (d) {
+      return !receiving || open.indexOf(d.value) !== -1;
+    });
+    var today = new Date().toISOString().slice(0, 10);
+    var dateLabel = receiving ? 'Date correction was received' : 'Date correction was requested';
+    var textLabel = receiving ? 'Details of the correction received' : 'Reason for correction';
+
+    ui.openModal({
+      title: receiving ? 'Correction received' : 'Correction required',
+      body:
+        '<div class="tma-dash__clients-field">' +
+        '<label class="tma-dash__clients-field-label" for="cip-correction-document">' +
+        (receiving ? 'Document received' : 'Document requiring correction') + '</label>' +
+        '<select id="cip-correction-document" class="tma-dash__clients-field-input" data-cip-correction-document>' +
+        (docs.length === 1 ? '' : '<option value="">Choose a document</option>') +
+        docs.map(function (d) {
+          return '<option value="' + esc(d.value) + '">' + esc(d.label) + '</option>';
+        }).join('') +
+        '</select></div>' +
+        '<div class="tma-dash__clients-field">' +
+        '<label class="tma-dash__clients-field-label" for="cip-correction-date">' + dateLabel + '</label>' +
+        '<input type="date" id="cip-correction-date" class="tma-dash__clients-field-input" data-cip-correction-date value="' + esc(today) + '">' +
+        '</div>' +
+        '<div class="tma-dash__clients-field tma-dash__clients-field--stacked">' +
+        '<label class="tma-dash__clients-field-label" for="cip-correction-text">' + textLabel + '</label>' +
+        '<textarea id="cip-correction-text" class="tma-dash__clients-field-textarea" data-cip-correction-text rows="3" maxlength="2000"></textarea>' +
+        '</div>' +
+        '<div class="tma-dash__clients-field tma-dash__clients-field--stacked">' +
+        '<label class="tma-dash__clients-field-label" for="cip-correction-notes">Additional notes (optional)</label>' +
+        '<textarea id="cip-correction-notes" class="tma-dash__clients-field-textarea" data-cip-correction-notes rows="2" maxlength="2000"></textarea>' +
+        '</div>' +
+        '<p class="tma-portal-modal__text">' +
+        (receiving
+          ? 'The file keeps its current status. The correction is recorded in its history.'
+          : 'The file keeps its current status and shows Pending Correction beside it until the corrected document is received.') +
+        '</p>' +
+        '<div class="tma-portal-modal__foot">' +
+        '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-cip-correction-cancel>Cancel</button>' +
+        '<button type="button" class="tma-no-data__btn" data-cip-correction-save>' +
+        (receiving ? 'Record received' : 'Request correction') + '</button>' +
+        '</div>',
+      onMount: function (el) {
+        var cancel = el.querySelector('[data-cip-correction-cancel]');
+        if (cancel) cancel.addEventListener('click', function () { ui.closeModal(); });
+        var save = el.querySelector('[data-cip-correction-save]');
+        if (!save) return;
+
+        save.addEventListener('click', function () {
+          var document_ = el.querySelector('[data-cip-correction-document]').value;
+          var date = el.querySelector('[data-cip-correction-date]').value;
+          var text = el.querySelector('[data-cip-correction-text]').value.trim();
+          var notes = el.querySelector('[data-cip-correction-notes]').value.trim();
+          if (!document_) { clientsToast('Choose the document.', 'negative'); return; }
+          if (!date) { clientsToast('Enter the date.', 'negative'); return; }
+          if (!text) { clientsToast('Enter the ' + textLabel.toLowerCase() + '.', 'negative'); return; }
+
+          var body = { document: document_, notes: notes || null };
+          if (receiving) { body.receivedAt = date; body.details = text; } else { body.requestedAt = date; body.reason = text; }
+
+          save.disabled = true;
+          save.textContent = 'Saving…';
+          var url = '/portal/cip/applications/' + encodeURIComponent(app.id) + '/corrections' + (receiving ? '/received' : '');
+          clientsFetch(url, { method: 'POST', json: body })
+            .then(function () {
+              ui.closeModal();
+              clientsToast(receiving ? 'Correction received recorded.' : 'Correction requested.', 'positive');
+              refreshAfterCipMove(app.clientUid);
+            })
+            .catch(function (err) {
+              save.disabled = false;
+              save.textContent = receiving ? 'Record received' : 'Request correction';
+              clientsToast((err && err.message) || 'Could not save this correction.', 'negative');
+            });
+        });
+      },
+    });
+  }
 
   function canRecordSubmission() {
     var access = window.TMAPortalAccess;
@@ -18684,7 +18816,7 @@
   var ROW_FIELDS_ON_RECORD = [
     'number', 'internalNumber', 'cipNumber', 'provider', 'providerId', 'providerCode',
     'investmentType', 'familySize', 'familyLabel', 'status', 'statusLabel', 'statusTone',
-    'phase', 'phaseLabel', 'corNumber', 'submittedAt', 'submittedBy',
+    'phase', 'phaseLabel', 'corNumber', 'submittedAt', 'submittedBy', 'correction',
   ];
 
   function rowPatchFromRecord(record) {
@@ -21845,6 +21977,12 @@
         var app = applicationFor(state.selectedId);
         if (!app) return;
         openSubmissionDialog(state, render, true, app);
+      });
+    });
+
+    MORPH.unwired(root, '[data-cip-correction]').forEach(function (btn) {
+      MORPH.on(btn, 'click', function () {
+        openCorrectionDialog(applicationFor(state.selectedId), btn.getAttribute('data-cip-correction'));
       });
     });
 

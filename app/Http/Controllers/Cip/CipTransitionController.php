@@ -11,6 +11,7 @@ use App\Support\Cip\ApplicationScope;
 use App\Support\Cip\BackgroundCheck;
 use App\Support\Cip\CipAccess;
 use App\Support\Cip\Confirmation;
+use App\Support\Cip\Corrections;
 use App\Support\Cip\Contacts;
 use App\Support\Cip\DdQuery;
 use App\Support\Cip\Decision;
@@ -812,6 +813,7 @@ class CipTransitionController extends Controller
             'statusTone' => Status::tone($application->status),
             ...Confirmation::payload($application, $actor),
             ...Appeal::payload($application, $actor),
+            ...Corrections::payload($application, $actor),
             'submittedAt' => $application->submitted_at?->toDateString(),
             'submittedBy' => $application->submitted_by,
             'queryReceivedAt' => $application->query_received_at?->toDateString(),

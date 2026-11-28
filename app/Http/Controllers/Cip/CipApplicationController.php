@@ -23,6 +23,7 @@ use App\Support\Cip\Attention;
 use App\Support\Cip\Buckets;
 use App\Support\Cip\CipAccess;
 use App\Support\Cip\Confirmation;
+use App\Support\Cip\Corrections;
 use App\Support\Cip\Countries;
 use App\Support\Cip\Dependents;
 use App\Support\Cip\DocumentComments;
@@ -627,6 +628,8 @@ class CipApplicationController extends Controller
                 // application.
                 'pendingPersonChanges.requester:id,name',
                 'pendingPersonChanges.person:id,uuid,first_name,last_name',
+                'corrections.requester:id,name',
+                'corrections.receiver:id,name',
             ], self::assigneeRelations()));
 
         if ($since !== null) {
@@ -952,6 +955,8 @@ class CipApplicationController extends Controller
                 'provider:id,uuid,name,code',
                 'client:id,uid,name,email,phone,photo_url,initial,initial_color,user_id',
                 'client.user:id,avatar_url,provider_avatar_url',
+                'corrections.requester:id,name',
+                'corrections.receiver:id,name',
                 // Live only, with their people: the column names who holds the
                 // file now, and an ended assignment is somebody who has
                 // stopped. Eager, because this is fifty rows.
@@ -1594,6 +1599,7 @@ class CipApplicationController extends Controller
                 ? (AddOn::relationshipLabel($main?->relationship) ?: null)
                 : null,
             ...AddOn::payload($application),
+            ...Corrections::payload($application, $viewer),
             'availableTransitions' => $this->transitions($application, $viewer, forListing: true),
             'availableOverrides' => $this->overrides($application, $viewer, forListing: true),
             'lockedStatuses' => $this->lockedStatuses($application, $viewer, forListing: true),
@@ -2714,6 +2720,7 @@ class CipApplicationController extends Controller
                 : [],
             ...Confirmation::payload($application, $viewer),
             ...Appeal::payload($application, $viewer),
+            ...Corrections::payload($application, $viewer),
             ...Stages::into($application, $viewer),
             'additionalDocumentsFolder' => Tree::additionalFolder($application)?->uuid,
             'supportingDocumentsFolder' => ($application->phase ?? '') === Phase::ADD_ON

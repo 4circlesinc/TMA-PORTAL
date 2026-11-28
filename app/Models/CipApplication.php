@@ -205,6 +205,12 @@ class CipApplication extends Model
             ->orderBy('id');
     }
 
+    /** Official documents sent back for correction, newest last. See Corrections. */
+    public function corrections(): HasMany
+    {
+        return $this->hasMany(CipCorrection::class, 'application_id')->orderBy('id');
+    }
+
     public function events(): HasMany
     {
         return $this->hasMany(CipEvent::class, 'application_id');

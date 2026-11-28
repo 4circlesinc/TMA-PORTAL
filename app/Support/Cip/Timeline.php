@@ -170,6 +170,13 @@ class Timeline
             CipEvent::ACTION_PASSPORT_DELIVERED => self::stageSentence($meta, $who, 'recorded the passport delivered'),
             CipEvent::ACTION_QUERY_RECEIVED => self::querySentence($meta, $who),
             CipEvent::ACTION_DD_QUERY_RECEIVED => self::ddQuerySentence($meta, $who),
+            CipEvent::ACTION_CORRECTION_REQUESTED => "{$who} requested a correction to the "
+                .Corrections::documentLabel((string) ($meta['document'] ?? ''))
+                .(isset($meta['requestedAt']) ? " on {$meta['requestedAt']}" : '')
+                .(filled($meta['reason'] ?? null) ? ": {$meta['reason']}" : ''),
+            CipEvent::ACTION_CORRECTION_RECEIVED => "{$who} recorded the corrected "
+                .Corrections::documentLabel((string) ($meta['document'] ?? ''))
+                .' received'.(isset($meta['receivedAt']) ? " on {$meta['receivedAt']}" : ''),
             CipEvent::ACTION_ACCEPTED_FOR_PROCESSING => self::acceptedSentence($meta, $who),
             CipEvent::ACTION_MILESTONE_CORRECTED => self::milestoneSentence($meta, $who),
             CipEvent::ACTION_DELAYED => self::delayedSentence($meta, $who),

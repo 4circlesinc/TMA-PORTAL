@@ -19,6 +19,7 @@ use App\Http\Controllers\CallRecordingController;
 use App\Http\Controllers\Cip\CipApplicationController;
 use App\Http\Controllers\Cip\CipApplicationDraftController;
 use App\Http\Controllers\Cip\CipAssignmentController;
+use App\Http\Controllers\Cip\CipCorrectionController;
 use App\Http\Controllers\Cip\CipDashboardController;
 use App\Http\Controllers\Cip\CipDistributionController;
 use App\Http\Controllers\Cip\CipInvestmentCopiesController;
@@ -670,6 +671,11 @@ Route::middleware(['auth', 'verified', 'profile.complete', 'account.approved', '
          */
         Route::post('/applications/{uuid}/dd-query', [CipTransitionController::class, 'ddQuery'])
             ->name('applications.dd-query');
+        // Document corrections after approval: a flag beside the status, never a move.
+        Route::post('/applications/{uuid}/corrections', [CipCorrectionController::class, 'store'])
+            ->name('applications.corrections.store');
+        Route::post('/applications/{uuid}/corrections/received', [CipCorrectionController::class, 'receive'])
+            ->name('applications.corrections.receive');
         /*
          * Section 19: the Unit accepted the file. Its own verb because it writes
          * `accepted_at` and then moves the file to Background check — a

@@ -127,6 +127,12 @@ class CipEvent extends Model
      */
     public const ACTION_DD_QUERY_RECEIVED = 'dd_query_received';
 
+    /** An official document was sent back for correction (see Corrections). */
+    public const ACTION_CORRECTION_REQUESTED = 'correction_requested';
+
+    /** The corrected document came back. */
+    public const ACTION_CORRECTION_RECEIVED = 'correction_received';
+
     /**
      * The Unit accepted the file for processing (section 19).
      *
