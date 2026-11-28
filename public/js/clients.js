@@ -7748,6 +7748,28 @@
       (pending ? 'Resend invite' : 'Invite to portal') + '</span></button>';
   }
 
+  /*
+   * The firm's picture in its header: the logo, or the building circle. For
+   * whoever may edit the firm it is also the way to add or change the logo.
+   */
+  function companyHeadLogo(company) {
+    var face = company.logoUrl
+      ? providerLogoFace(company.logoUrl, 40)
+      : '<span class="tma-dash__clients-avatar tma-dash__clients-avatar--initial tma-dash__clients-avatar--blue" style="width:40px;height:40px">' +
+        '<img src="' + ICONS.Buildings + '" alt="" width="20" height="20"></span>';
+    if (!canManageCompanyAccess()) return face;
+
+    // Arrived from the dashboard's "Add logo": open the dialog once.
+    if (window.__tmaOpenLogoFor && window.__tmaOpenLogoFor === company.id) {
+      window.__tmaOpenLogoFor = null;
+      setTimeout(function () { openCompanyLogoDialog(company.id); }, 150);
+    }
+
+    return '<button type="button" class="tma-company-head-logo" data-company-logo="' + esc(company.id) + '"' +
+      ' aria-label="' + (company.logoUrl ? 'Change logo' : 'Add logo') + '" title="' + (company.logoUrl ? 'Change logo' : 'Add logo') + '">' +
+      face + '</button>';
+  }
+
   function renderCompanyProfileToolbar(company) {
     if (!company) return '';
     var peopleCount = (company.people || []).length;
@@ -7781,14 +7803,15 @@
       '<div class="tma-dash__clients-profile-toolbar">' +
       '<div class="tma-dash__clients-profile-head">' +
       renderClientsBackArrow(null) +
-      (company.logoUrl
-        ? providerLogoFace(company.logoUrl, 40)
-        : '<span class="tma-dash__clients-avatar tma-dash__clients-avatar--initial tma-dash__clients-avatar--blue" style="width:40px;height:40px">' +
-          '<img src="' + ICONS.Buildings + '" alt="" width="20" height="20"></span>') +
+      companyHeadLogo(company) +
       '<div class="tma-dash__clients-profile-ident">' +
       '<span class="tma-dash__clients-profile-name">' + esc(company.name) + '</span>' +
       '<span class="tma-dash__clients-profile-subtitle">' +
-      esc(peopleCount + (peopleCount === 1 ? ' contact' : ' contacts')) +
+      esc([company.companyTypeLabel || 'Referral partner', company.cipCode,
+        peopleCount + (peopleCount === 1 ? ' contact' : ' contacts')].filter(Boolean).join(' · ')) +
+      (canManageCompanyAccess() && !company.logoUrl
+        ? ' · <button type="button" class="tma-portal-link tma-company-add-logo" data-company-logo="' + esc(company.id) + '">Add logo</button>'
+        : '') +
       '</span></div></div>' +
       (staffActions
         ? '<div class="tma-dash__clients-profile-actions">' + staffActions + '</div>'
@@ -8471,30 +8494,29 @@
       '<div class="tma-dash__clients-cards">' +
       // A profile: the firm's banner first (who they are, at a glance), then
       // About, then the things you do with the firm, paired on a wide screen.
-      renderCompanyHero(state, company) +
-      companyCard('About', renderCompanyDetails(company), { icon: 'Info' }) +
+      companyCard('Details', renderCompanyDetails(company, state), {}) +
       companyCard('Offices', renderCompanyOffices(state, company), {
-        icon: 'MapPin', count: (state.companyLocations || []).length,
+        count: (state.companyLocations || []).length,
       }) +
       (holdsClientDirectory()
         ? companyCard('Clients referred', renderCompanyReferredBlock(company), {
-            icon: 'ShareNetwork', half: true, count: company.referredCount || 0,
+            half: true, count: company.referredCount || 0,
           })
         : '') +
       // The count says there is more than the six rows on show.
       companyCard('Access', renderCompanyMembersBlock(state, company), {
-        icon: 'Key', half: true, count: (state.companyMembers || []).filter(function (m) {
+        half: true, count: (state.companyMembers || []).filter(function (m) {
           return m && !memberMovedAway(m, company.id);
         }).length,
       }) +
       companyCard(isProviderAdminViewer() ? 'Provider users' : 'Provider contacts', renderCompanyPeople(company), {
-        icon: 'UsersThree', half: true, count: visibleCompanyPeople(company).length,
+        half: true, count: visibleCompanyPeople(company).length,
         action: canManageCompanyAccess()
           ? '<button type="button" class="tma-dash__clients-assign-btn" data-clients-add-person>Add contact</button>'
           : '',
       }) +
       companyCard('Assigned staff', renderCompanyStaffBlock(state, company), {
-        icon: 'IdentificationBadge', half: true, count: (state.companyStaff || []).length,
+        half: true, count: (state.companyStaff || []).length,
       }) +
       '</div></div></div>'
     );
@@ -8508,9 +8530,6 @@
     return (
       '<section class="tma-dash__clients-card' + (opts.half ? ' tma-dash__clients-card--half' : '') + '">' +
       '<header class="tma-dash__clients-card-head">' +
-      (opts.icon
-        ? '<span class="tma-dash__clients-card-icon" aria-hidden="true"><img src="' + ICON + esc(opts.icon) + '.svg" alt="" width="16" height="16"></span>'
-        : '') +
       '<h3 class="tma-dash__clients-card-title">' + esc(title) + '</h3>' +
       (opts.count ? '<span class="tma-dash__clients-card-count">' + opts.count.toLocaleString() + '</span>' : '') +
       (opts.action ? '<span class="tma-dash__clients-card-action">' + opts.action + '</span>' : '') +
@@ -8749,77 +8768,6 @@
    * answerable from what we hold; the rest still only appear when filled.
    */
   /*
-   * The profile banner: a cover band in the portal's own blue, the firm's
-   * mark over it, its name, type and CIP code, how to reach it, and the
-   * numbers someone opens a firm to learn. Built from the same card the
-   * sections below use, so it reads as part of the application.
-   */
-  function renderCompanyHero(state, company) {
-    var mark = company.logoUrl
-      ? '<img src="' + esc(company.logoUrl) + '" alt="">'
-      : '<img src="' + ICONS.Buildings + '" alt="" width="32" height="32">';
-    var tags = [
-      '<span class="tma-dash__company-hero-tag">' + esc(company.companyTypeLabel || 'Referral partner') + '</span>',
-      company.cipCode ? '<span class="tma-dash__company-hero-tag tma-dash__company-hero-tag--code">' + esc(company.cipCode) + '</span>' : '',
-    ].join('');
-    var reach = [
-      company.email ? ['EnvelopeSimple', company.email, 'mailto:' + company.email] : null,
-      company.phone ? ['Phone', company.phone, 'tel:' + String(company.phone).replace(/[^+\d]/g, '')] : null,
-      company.website ? ['Globe', String(company.website).replace(/^https?:\/\//, ''), /^https?:/.test(company.website) ? company.website : 'https://' + company.website] : null,
-    ].filter(Boolean).map(function (r) {
-      return '<a class="tma-dash__company-hero-reach" href="' + esc(r[2]) + '"' + (r[0] === 'Globe' ? ' target="_blank" rel="noopener"' : '') + '>' +
-        '<img src="' + ICON + r[0] + '.svg" alt="" width="14" height="14">' + esc(r[1]) + '</a>';
-    }).join('');
-    var stats = [
-      holdsClientDirectory() ? ['Clients referred', company.referredCount || 0] : null,
-      ['Contacts', visibleCompanyPeople(company).length],
-      ['Portal access', company.memberCount || 0],
-      ['Offices', (state.companyLocations || []).length],
-      ['Assigned staff', (state.companyStaff || []).length],
-    ].filter(Boolean).map(function (st) {
-      return '<div class="tma-dash__company-hero-stat"><span class="tma-dash__company-hero-stat-value">' +
-        Number(st[1]).toLocaleString() + '</span><span class="tma-dash__company-hero-stat-label">' + esc(st[0]) + '</span></div>';
-    }).join('');
-
-    var editable = canManageCompanyAccess();
-    // Arrived from the dashboard's "Add logo": open the dialog once.
-    if (editable && window.__tmaOpenLogoFor && window.__tmaOpenLogoFor === company.id) {
-      window.__tmaOpenLogoFor = null;
-      setTimeout(function () { openCompanyLogoDialog(company.id); }, 150);
-    }
-    var markHtml = editable
-      ? '<button type="button" class="tma-dash__company-hero-mark tma-dash__company-hero-mark--edit" data-company-logo="' + esc(company.id) + '"' +
-        ' aria-label="' + (company.logoUrl ? 'Change logo' : 'Add logo') + '">' + mark +
-        '<span class="tma-dash__company-hero-mark-cue" aria-hidden="true"><img src="' + ICONS.PencilSimple + '" alt="" width="14" height="14"></span>' +
-        '</button>'
-      : '<span class="tma-dash__company-hero-mark">' + mark + '</span>';
-    // The prompt existing firms see until they have a logo.
-    var prompt = editable && !company.logoUrl
-      ? '<button type="button" class="tma-dash__company-hero-prompt" data-company-logo="' + esc(company.id) + '">' +
-        '<img src="' + ICONS.Image + '" alt="" width="14" height="14">Add your logo — it shows beside your firm across the portal</button>'
-      : '';
-
-    return '<section class="tma-dash__clients-card tma-dash__company-hero">' +
-      '<div class="tma-dash__company-hero-cover" aria-hidden="true"></div>' +
-      '<div class="tma-dash__company-hero-body">' +
-        markHtml +
-        '<div class="tma-dash__company-hero-ident">' +
-          '<h2 class="tma-dash__company-hero-name">' + esc(company.name) + '</h2>' +
-          '<div class="tma-dash__company-hero-tags">' + tags + '</div>' +
-          (reach ? '<div class="tma-dash__company-hero-reaches">' + reach + '</div>' : '') +
-          prompt +
-        '</div>' +
-      '</div>' +
-      '<div class="tma-dash__company-hero-stats">' + stats + '</div>' +
-    '</section>';
-  }
-
-  /*
-   * About: what the banner does not already say. Type, CIP code, how to
-   * reach the firm and the counts are all up there; this holds the rest,
-   * and the notes the firm keeps. Nothing left to say, no card.
-   */
-  /*
    * Upload a logo, have the portal find it on the firm's website, or remove
    * it. Whatever happens lands on the company record on screen at once.
    */
@@ -8897,19 +8845,35 @@
     });
   }
 
-  function renderCompanyDetails(company) {
+  /*
+   * Everything that identifies the firm, as the hub's usual fact list: what
+   * it is, its code, how many people and offices, and how to reach it.
+   */
+  function renderCompanyDetails(company, state) {
+    state = state || {};
+    var website = company.website
+      ? { icon: ICONS.Globe, label: 'Website', value: String(company.website).replace(/^https?:\/\//i, ''), href: /^https?:/i.test(company.website) ? company.website : 'https://' + company.website, linkLabel: String(company.website).replace(/^https?:\/\//i, '') }
+      : null;
+
     var rows = [
+      { icon: ICONS.Buildings, label: 'Type', value: company.companyTypeLabel || 'Referral partner' },
+      { icon: ICONS.Briefcase, label: 'CIP code', value: company.cipCode },
+      holdsClientDirectory() ? { icon: ICONS.ShareNetwork, label: 'Clients referred', value: (company.referredCount || 0).toLocaleString() } : null,
+      { icon: ICONS.User, label: 'Contacts', value: String(visibleCompanyPeople(company).length) },
+      { icon: ICONS.UserCircle, label: 'Portal access', value: String(company.memberCount || 0) },
+      { icon: ICONS.MapPin, label: 'Offices', value: String((state.companyLocations || []).length) },
+      { icon: ICONS.IdentificationCard, label: 'Assigned staff', value: String((state.companyStaff || []).length) },
+      website,
+      { icon: ICONS.EnvelopeSimple, label: 'Email', value: company.email },
+      { icon: ICONS.Phone, label: 'Phone', value: company.phone },
       { icon: ICONS.Briefcase, label: 'Industry', value: company.industry },
       { icon: ICONS.User, label: 'Registration', value: company.registrationNumber },
     ].filter(function (r) { return r && !!r.value; });
     var notes = String(company.notes || '').trim();
-    if (!rows.length && !notes) return '';
 
     return '<div class="tma-dash__clients-profile-body">' +
-      (rows.length
-        ? '<ul class="tma-dash__clients-list tma-dash__clients-list--profile tma-dash__clients-list--facts" role="list">' +
-          rows.map(function (r) { return renderListItem(r); }).join('') + '</ul>'
-        : '') +
+      '<ul class="tma-dash__clients-list tma-dash__clients-list--profile tma-dash__clients-list--facts" role="list">' +
+      rows.map(function (r) { return renderListItem(r); }).join('') + '</ul>' +
       (notes ? '<p class="tma-dash__company-about-notes">' + esc(notes) + '</p>' : '') +
       '</div>';
   }

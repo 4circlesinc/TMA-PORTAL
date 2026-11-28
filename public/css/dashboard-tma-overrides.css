@@ -3530,173 +3530,6 @@ body::-webkit-scrollbar,
   }
 }
 
-/* ── Company profile ────────────────────────────────────────────────────
-   A banner card (cover band, the firm's mark, name, tags, how to reach it,
-   key numbers) above the usual section cards. Same card surface, radius
-   and type as the rest of the application. */
-.tma-dash__company-hero {
-  padding: 0;
-  gap: 0;
-}
-
-/* Not overflow: hidden — that lets the grid squeeze the row below the
-   banner's content. The cover rounds its own top corners instead. */
-.tma-dash__company-hero > * { flex-shrink: 0; }
-
-.tma-dash__company-hero-cover {
-  height: 112px;
-  border-radius: var(--radius-16, 16px) var(--radius-16, 16px) 0 0;
-  background:
-    radial-gradient(120% 140% at 85% -20%, rgba(255, 255, 255, 0.28), transparent 55%),
-    radial-gradient(80% 120% at 0% 120%, rgba(255, 255, 255, 0.14), transparent 60%),
-    linear-gradient(135deg, var(--color-primary-dark, #136da0), var(--color-primary, #03a5e9));
-}
-
-.tma-dash__company-hero-body {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-16, 16px);
-  padding: 0 var(--space-24, 24px);
-  margin-top: -40px;
-}
-
-.tma-dash__company-hero-mark {
-  flex: 0 0 88px;
-  width: 88px;
-  height: 88px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: #e6f4fb;
-  box-shadow: 0 0 0 4px var(--color-bg-card, #fff), 0 6px 16px rgba(19, 109, 160, 0.18);
-  overflow: hidden;
-}
-
-.tma-dash__company-hero-mark > img[width] { opacity: 0.75; }
-.tma-dash__company-hero-mark > img:not([width]) { width: 100%; height: 100%; object-fit: cover; }
-
-.tma-dash__company-hero-ident {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  /* The mark overlaps the band; the words start just below it. */
-  padding-top: 52px;
-}
-
-.tma-dash__company-hero-name {
-  margin: 0;
-  font-size: 22px;
-  line-height: 28px;
-  font-weight: var(--font-weight-semibold, 600);
-  color: var(--color-text-primary, #111);
-  overflow-wrap: anywhere;
-}
-
-.tma-dash__company-hero-tags,
-.tma-dash__company-hero-reaches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  align-items: center;
-}
-
-.tma-dash__company-hero-tags { gap: 6px; }
-
-.tma-dash__company-hero-tag {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: rgba(3, 165, 233, 0.1);
-  color: var(--color-primary-dark, #136da0);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.tma-dash__company-hero-tag--code {
-  background: var(--color-bg-tag, rgba(0, 0, 0, 0.06));
-  color: var(--color-text-primary, #111);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-}
-
-.tma-dash__company-hero-reach {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--color-text-secondary, #666);
-  text-decoration: none;
-  min-width: 0;
-}
-
-.tma-dash__company-hero-reach img { opacity: 0.55; flex: 0 0 auto; }
-.tma-dash__company-hero-reach:hover { color: var(--color-primary-dark, #136da0); }
-
-.tma-dash__company-hero-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  margin: var(--space-20, 20px) var(--space-24, 24px) var(--space-20, 20px);
-  border-radius: 12px;
-  /* The same white, softly bordered surface as the rows inside the cards. */
-  background: var(--color-white, #fff);
-  border: 1px solid var(--color-border-soft, rgba(0, 0, 0, 0.06));
-}
-
-.tma-dash__company-hero-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 16px;
-  min-width: 0;
-}
-
-.tma-dash__company-hero-stat + .tma-dash__company-hero-stat {
-  box-shadow: inset 1px 0 0 var(--color-border-soft, rgba(0, 0, 0, 0.06));
-}
-
-.tma-dash__company-hero-stat-value {
-  font-size: 20px;
-  line-height: 26px;
-  font-weight: var(--font-weight-semibold, 600);
-  color: var(--color-text-primary, #111);
-  font-variant-numeric: tabular-nums;
-}
-
-.tma-dash__company-hero-stat-label {
-  font-size: 12px;
-  color: var(--color-text-secondary, #666);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Section cards: a small tinted icon tile beside each heading. */
-.tma-dash__clients-card-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  margin-right: 2px;
-  border-radius: 8px;
-  background: rgba(3, 165, 233, 0.1);
-}
-
-.tma-dash__clients-card-icon img { opacity: 0.7; }
-
-.tma-dash__clients-card-head:has(.tma-dash__clients-card-icon) {
-  justify-content: flex-start;
-}
-
-.tma-dash__clients-card-head:has(.tma-dash__clients-card-icon) .tma-dash__clients-card-count {
-  margin-left: auto;
-}
-
 .tma-dash__company-about-notes {
   margin: 4px 0 0;
   font-size: 14px;
@@ -3705,22 +3538,6 @@ body::-webkit-scrollbar,
   white-space: pre-line;
 }
 
-@media (max-width: 640px) {
-  .tma-dash__company-hero-cover { height: 88px; }
-  .tma-dash__company-hero-body {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 0 var(--space-16, 16px);
-    margin-top: -36px;
-  }
-  .tma-dash__company-hero-mark { flex-basis: 72px; width: 72px; height: 72px; }
-  .tma-dash__company-hero-ident { padding-top: 0; }
-  .tma-dash__company-hero-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin: var(--space-16, 16px);
-  }
-  .tma-dash__company-hero-stat:nth-child(odd) { box-shadow: none; }
-}
 
 /* ── CIP applications card as a donut (Edit Dashboard > Pie chart) ──────── */
 .tma-portal-cip-donut-wrap {
@@ -3876,58 +3693,23 @@ body::-webkit-scrollbar,
 
 .tma-filter-popover__item--check .tma-provider-logo { margin-right: 2px; }
 
-/* Profile banner: the mark is the logo control for editors. */
-.tma-dash__company-hero-mark--edit {
-  position: relative;
+/* The header logo is the add / change control for editors. */
+.tma-company-head-logo {
+  flex: 0 0 auto;
   padding: 0;
   border: 0;
-  cursor: pointer;
-  overflow: visible;
-}
-
-.tma-dash__company-hero-mark--edit > img:not([width]) { border-radius: 50%; }
-
-.tma-dash__company-hero-mark-cue {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   border-radius: 50%;
-  background: var(--color-white, #fff);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
-}
-
-.tma-dash__company-hero-mark--edit:hover .tma-dash__company-hero-mark-cue,
-.tma-dash__company-hero-mark--edit:focus-visible .tma-dash__company-hero-mark-cue {
-  background: var(--color-primary, #03a5e9);
-}
-
-.tma-dash__company-hero-mark--edit:hover .tma-dash__company-hero-mark-cue img,
-.tma-dash__company-hero-mark--edit:focus-visible .tma-dash__company-hero-mark-cue img {
-  filter: brightness(0) invert(1);
-}
-
-.tma-dash__company-hero-prompt {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 4px;
-  padding: 6px 12px;
-  border: 1px dashed var(--color-primary, #03a5e9);
-  border-radius: 999px;
-  background: rgba(3, 165, 233, 0.06);
-  color: var(--color-primary-dark, #136da0);
-  font: inherit;
-  font-size: 13px;
+  background: none;
   cursor: pointer;
+  line-height: 0;
 }
 
-.tma-dash__company-hero-prompt:hover { background: rgba(3, 165, 233, 0.12); }
+.tma-company-head-logo:hover > *,
+.tma-company-head-logo:focus-visible > * {
+  box-shadow: 0 0 0 2px var(--color-primary, #03a5e9);
+}
+
+.tma-company-add-logo { font-size: inherit; }
 
 /* The logo dialog. */
 .tma-company-logo-dialog {
