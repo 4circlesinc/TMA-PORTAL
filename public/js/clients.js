@@ -425,7 +425,7 @@
     // File Library folder it opens onto.
     { id: 'folders', label: 'Documents' },
     { id: 'assigned', label: 'Assigned' },
-    { id: 'messages', label: 'Messages' },
+    { id: 'messages', label: 'Correspondence' },
     // Can this client sign in, and what have they done since. Before an
     // account exists this is where the invitation lives.
     { id: 'access', label: 'Portal access' },

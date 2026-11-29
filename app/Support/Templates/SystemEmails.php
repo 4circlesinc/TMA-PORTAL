@@ -1755,7 +1755,7 @@ Children receive a passport and owe the same originals except marriage and divor
             'cip-message' => [
                 'name' => 'Message about an application',
                 'category' => 'CIP Applications',
-                'when' => 'Sent when someone writes a message on an application, in its Messages tab or in its case chat. The message itself rides along as a callout, and the button opens that application’s Messages tab.',
+                'when' => 'Sent when someone writes a message on an application, in its Correspondence tab or in its case chat. The message itself rides along as a callout, and the button opens that application’s Correspondence tab.',
                 'variables' => $vars + ['from' => 'Who sent the message'],
                 'sample' => $sample + ['from' => 'Ada Officer'],
                 'sampleExtras' => [

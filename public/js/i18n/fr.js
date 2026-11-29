@@ -3,7 +3,7 @@ window.TMAI18nDict = {
   strings: {
     // Navigation & chrome
     "Dashboard": "Tableau de bord", "Home": "Accueil", "Overview": "Aperçu", "Email": "Courriel",
-    "Calendar": "Calendrier", "Calendars": "Calendriers", "Messages": "Messages",
+    "Calendar": "Calendrier", "Correspondence": "Correspondance", "Calendars": "Calendriers", "Messages": "Messages",
     "Chat": "Chat", "Chats": "Discussions", "Feed": "Actualités", "People": "Personnes",
     "Users": "Utilisateurs", "Client hub": "Espace clients", "CIP Applications": "Demandes CIP", "Citizenship Applications Portal": "Portail des demandes de citoyenneté", "Create New Application": "Créer une demande", "New application": "Nouvelle demande", "New service provider": "Nouveau prestataire", "Provider contacts": "Contacts du prestataire", "Clients": "Clients",
     "Client": "Client", "Projects": "Projets", "My Projects": "Mes projets",

@@ -110,6 +110,22 @@
     return 'images/icons/tma/DefaultIcon.svg';
   }
 
+  function kindOf(item) {
+    if (!item) return '';
+    var cat = String(item.category || '').toLowerCase();
+    var mime = String(item.mime || '').toLowerCase();
+    var ext = extOf(item.extension ? '.' + item.extension : item.name);
+    if (cat === 'image' || mime.indexOf('image/') === 0 || /^(jpe?g|png|gif|webp|bmp|avif|ico|tiff?|svg)$/.test(ext)) return 'image';
+    if (cat === 'video' || mime.indexOf('video/') === 0 || /^(mp4|webm|mov|m4v)$/.test(ext)) return 'video';
+    return cat;
+  }
+
+  /* The file itself, when this reader is allowed to open it. */
+  function previewOf(item) {
+    if (!item || (item.permissions && item.permissions.preview === false)) return '';
+    return item.previewUrl || '';
+  }
+
   function isPdf(item) {
     if (!item) return false;
     if (item.category === 'pdf') return true;
@@ -203,12 +219,25 @@
     var iconBox = iconSize ? ' width="' + iconSize + '" height="' + iconSize + '"' : '';
     var extra = opts.attrs ? ' ' + opts.attrs : '';
 
-    if (item.thumbUrl) {
-      // A thumbnail that fails to generate must not leave a broken image in
-      // the row: fall back to the icon, in the icon's own clothes.
-      return '<img class="' + esc(cls) + '" src="' + esc(item.thumbUrl) + '"' + alt + box +
-        ' loading="lazy"' + extra +
-        ' onerror="this.onerror=null;this.className=\'' + esc(iconCls) + '\';this.src=\'' + esc(icon) + '\'">';
+    var toIcon = "this.onerror=null;this.className='" + esc(iconCls) + "';this.src='" + esc(icon) + "'";
+    var kind = kindOf(item);
+    var preview = previewOf(item);
+    // The small generated picture first. When that cannot be made, the file
+    // itself: a browser can show a webp the server's image tool cannot.
+    var picture = item.thumbUrl || (kind === 'image' ? preview : '');
+    if (picture) {
+      var next = (item.thumbUrl && preview && preview !== item.thumbUrl)
+        ? "this.onerror=function(){" + toIcon + "};this.src='" + esc(preview) + "'"
+        : toIcon;
+      return '<img class="' + esc(cls) + '" src="' + esc(picture) + '"' + alt + box +
+        ' loading="lazy"' + extra + ' onerror="' + next + '">';
+    }
+
+    if (kind === 'video' && preview) {
+      return '<video class="' + esc(cls) + '" muted playsinline preload="metadata" src="' +
+        esc(preview) + '#t=0.1"' + box + extra +
+        ' onerror="this.replaceWith(Object.assign(document.createElement(\'img\'),{className:\'' +
+        esc(iconCls) + '\',alt:\'\',src:\'' + esc(icon) + '\'}))"></video>';
     }
 
     var pdf = canRenderPdf() ? pdfUrl(item) : '';

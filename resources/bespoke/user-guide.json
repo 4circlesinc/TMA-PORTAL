@@ -382,9 +382,9 @@
   {
    "title": "Working a CIP file",
    "paragraphs": [
-    "Click an application number or applicant to open the file. Typical tabs: Client info (or Overview with timeline and facts), Documents, Assigned, Messages, Portal access, and Activity. A pencil Edit control and a Message control sit in the header.",
+    "Click an application number or applicant to open the file. Typical tabs: Client info (or Overview with timeline and facts), Documents, Assigned, Correspondence, Portal access, and Activity. A pencil Edit control and a Message control sit in the header.",
     "## Message the service provider",
-    "Click Message. The menu offers Message {provider} about {applicant}, or Message the service provider about {applicant}. If the applicant is not linked to a provider, the menu says so (for example This applicant isn’t linked to a service provider.). You may also see Message {person} privately. The Messages tab empty copy reads: No conversations on this file yet. Use Message to start one with the service provider. Comment threads on the file can be internal or provider. Workflow dialogs (query, appeal, accept) also include Message to the service provider.",
+    "Click Message. The menu offers Message {provider} about {applicant}, or Message the service provider about {applicant}. If the applicant is not linked to a provider, the menu says so (for example This applicant isn’t linked to a service provider.). You may also see Message {person} privately. The Correspondence tab empty copy reads: No conversations on this file yet. Use Message to start one with the service provider. Comment threads on the file can be internal or provider. Workflow dialogs (query, appeal, accept) also include Message to the service provider.",
     "## Edit the form — administrator versus CRO",
     "Click Edit to open Edit application. Person fields include First name, Last name, Date of birth, Passport number, Country of birth, Country of residence, Occupation. Click Save.",
     "Who clicks Save: Administrator; What happens: The change is written immediately.",

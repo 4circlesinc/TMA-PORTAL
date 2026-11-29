@@ -227,9 +227,16 @@
 .tma-portal-file-card__thumb {
   display: flex; align-items: center; justify-content: center;
   width: 100%; height: 72px; border: 0; background: none;
+  overflow: hidden;
 }
-.tma-portal-file-card__thumb-img { max-width: 100%; max-height: 72px; border-radius: var(--radius-6); object-fit: cover; }
+.tma-portal-file-card__thumb-img,
+.tma-portal-file-card__thumb .tma-file-thumb {
+  width: 100%; height: 100%; max-height: 72px;
+  border-radius: var(--radius-6); object-fit: cover;
+}
 .tma-portal-file-card__name {
+  display: block; position: relative; z-index: 1;
+  width: 100%;
   background: none; border: 0; padding: 0; cursor: default; font: inherit; font-weight: 400;
   color: var(--color-text-primary); font-size: var(--text-size-14); line-height: var(--text-lh-14);
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
