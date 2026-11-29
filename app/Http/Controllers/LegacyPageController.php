@@ -47,6 +47,9 @@ class LegacyPageController extends Controller
         'service-providers',
         'email',
         'email/templates',
+        // Send feedback's inbox. Open to every approved account: administrators
+        // see every submission, everyone else sees their own.
+        'feedback',
         // Compose popped into its own window (desktop app or a portal popup).
         'email/compose',
         // The File Library, screen by screen. The sidebar links straight to

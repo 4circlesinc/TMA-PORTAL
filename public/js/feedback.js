@@ -1,8 +1,8 @@
 /*
  * Send feedback: a suggestion, an improvement, a bug or general feedback,
  * from anywhere in the portal. Opened by any [data-send-feedback] control
- * (the sidebar's profile block, the dashboard). Administrators review what
- * arrives in Overview > Feedback.
+ * (the sidebar's profile block, the dashboard). It is read and answered
+ * on the Feedback page.
  *
  * Global: window.TMAFeedback ({ open })
  */

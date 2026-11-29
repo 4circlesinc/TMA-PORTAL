@@ -182,6 +182,11 @@ final class NotificationType
         'system.reminder' => ['module' => 'system', 'level' => Notification::LEVEL_REMINDER, 'icon' => 'Bell',            'priority' => 'normal', 'pref' => 'system', 'action_label' => null],
         'system.job_failed' => ['module' => 'system', 'level' => Notification::LEVEL_ERROR,    'icon' => 'WarningCircle',   'priority' => 'high',   'pref' => 'system', 'action_label' => 'Retry'],
         'system.permission_updated' => ['module' => 'system', 'level' => Notification::LEVEL_INFO,     'icon' => 'Key',             'priority' => 'normal', 'pref' => 'system', 'action_label' => null],
+
+        // The Feedback page is the inbox. These stay in the bell; the page
+        // is where the message is read, so they do not also send email.
+        'feedback.received' => ['module' => 'system', 'level' => Notification::LEVEL_ACTION, 'icon' => 'Megaphone', 'priority' => 'normal', 'pref' => 'system', 'action_label' => 'View feedback'],
+        'feedback.reply' => ['module' => 'system', 'level' => Notification::LEVEL_INFO,   'icon' => 'Megaphone', 'priority' => 'normal', 'pref' => 'system', 'action_label' => 'View reply'],
     ];
 
     /** A safe fallback for an unregistered type, so a caller typo never crashes a send. */

@@ -1126,7 +1126,7 @@ Route::middleware(['auth', 'verified', 'profile.complete', 'account.approved', '
         Route::delete('/{uuid}', [InvitationController::class, 'destroy'])->name('destroy');
     });
 
-    // Send feedback (everyone) and its review in Overview > Feedback (administrators).
+    // Send feedback (everyone) and the Feedback page (own messages, or all of them for an administrator).
     Route::prefix('portal/feedback')->name('feedback.')->group(function () {
         Route::post('/', [FeedbackController::class, 'store'])->middleware('throttle:10,1')->name('store');
         Route::get('/', [FeedbackController::class, 'index'])->name('index');

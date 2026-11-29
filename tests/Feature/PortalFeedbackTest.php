@@ -2,11 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Models\Notification;
 use App\Models\PortalFeedback;
 use App\Models\User;
 use App\Support\Access\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -87,14 +89,55 @@ class PortalFeedbackTest extends TestCase
         $this->actingAs($admin)->getJson('/portal/feedback?status=in_progress')->assertOk()->assertJsonCount(1, 'feedback');
     }
 
-    public function test_only_administrators_see_the_review_list_and_others_attachments(): void
+    public function test_a_reply_is_read_on_the_feedback_page_by_the_person_who_sent_it(): void
+    {
+        Mail::fake();
+        $admin = $this->user(Role::ADMINISTRATOR);
+        $sender = $this->user(Role::CLIENT);
+        $other = $this->user(Role::CLIENT);
+        $this->send($sender)->assertCreated();
+        $this->send($other, ['subject' => 'Someone else'])->assertCreated();
+        $feedback = PortalFeedback::where('user_id', $sender->id)->firstOrFail();
+
+        $this->assertTrue(Notification::query()->where('type', 'feedback.received')->where('user_id', $admin->id)->where('action_url', '/feedback?open='.$feedback->uuid)->exists());
+        Mail::assertNothingSent();
+
+        $this->actingAs($admin)->patchJson('/portal/feedback/'.$feedback->uuid, [
+            'reply' => 'Reproduced. A fix is in progress.',
+            'status' => 'in_progress',
+        ])->assertOk()->assertJsonPath('feedback.reply', 'Reproduced. A fix is in progress.');
+
+        $this->actingAs($sender)->getJson('/portal/feedback')->assertOk()
+            ->assertJsonCount(1, 'feedback')
+            ->assertJsonPath('canManage', false)
+            ->assertJsonPath('feedback.0.reply', 'Reproduced. A fix is in progress.')
+            ->assertJsonPath('feedback.0.notes', null);
+
+        $this->actingAs($other)->getJson('/portal/feedback')->assertOk()
+            ->assertJsonCount(1, 'feedback')
+            ->assertJsonPath('feedback.0.subject', 'Someone else');
+
+        $this->assertTrue(Notification::query()->where('type', 'feedback.reply')->where('user_id', $sender->id)->exists());
+        Mail::assertNothingSent();
+    }
+
+    public function test_the_feedback_page_is_open_to_every_approved_account(): void
+    {
+        $html = $this->actingAs($this->user(Role::CLIENT))->get('/feedback')->assertOk()->getContent();
+
+        $this->assertStringContainsString('data-nav="feedback"', $html);
+        $this->assertStringContainsString('data-view="feedback"', $html);
+        $this->assertSame([], Role::pageCapabilities('feedback'));
+    }
+
+    public function test_only_administrators_review_feedback_and_open_someone_elses_attachment(): void
     {
         $sender = $this->user(Role::CLIENT);
         $this->send($sender, ['attachment' => UploadedFile::fake()->image('screen.png')])->assertCreated();
         $feedback = PortalFeedback::firstOrFail();
         $other = $this->user(Role::REVIEWING_OFFICER);
 
-        $this->actingAs($other)->getJson('/portal/feedback')->assertForbidden();
+        $this->actingAs($other)->getJson('/portal/feedback')->assertOk()->assertJsonCount(0, 'feedback');
         $this->actingAs($other)->patchJson('/portal/feedback/'.$feedback->uuid, ['status' => 'completed'])->assertForbidden();
         $this->actingAs($other)->get('/portal/feedback/'.$feedback->uuid.'/attachment')->assertNotFound();
         $this->assertSame('new', $feedback->fresh()->status);

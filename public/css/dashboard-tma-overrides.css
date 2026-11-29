@@ -3876,7 +3876,12 @@ body::-webkit-scrollbar,
 
 .tma-feedback-attach img { opacity: 0.6; }
 
-/* Overview > Feedback: the administrators' inbox. */
+.tma-dash__nav-icon--megaphone {
+  -webkit-mask-image: url("../images/icons/phosphor/Megaphone.svg");
+  mask-image: url("../images/icons/phosphor/Megaphone.svg");
+}
+
+/* Feedback page: everything sent from the portal. */
 .tma-feedback-admin__bar {
   display: flex;
   flex-wrap: wrap;
@@ -3930,6 +3935,15 @@ body::-webkit-scrollbar,
 .tma-feedback-row__notes { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--color-text-secondary, #666); }
 .tma-feedback-row__controls select { min-width: 190px; }
 .tma-feedback-row__body > .tma-no-data__btn { align-self: flex-start; }
+
+.tma-feedback-row__reply {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-white, #fff);
+}
+
+.tma-feedback-row__reply span { font-size: 13px; color: var(--color-text-secondary, #666); }
+.tma-feedback-row__reply p { margin: 4px 0 0; white-space: pre-line; line-height: 1.5; }
 
 /* CC suggestions under a status dialog's CC field. Above the dialog. */
 .tma-cip-cc-suggest {

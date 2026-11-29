@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PortalFeedback;
 use App\Support\Access\Role;
+use App\Support\Notifications\Notifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -12,7 +13,9 @@ use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Send feedback (every signed-in account) and its review (administrators).
+ * Send feedback (every signed-in account) and the Feedback page, where
+ * administrators read every submission and reply, and everyone else reads
+ * their own.
  *
  * Attachments are kept on the private disk under feedback/ and streamed back
  * through the app to the person who sent them or an administrator, never a
@@ -56,20 +59,35 @@ class FeedbackController extends Controller
         }
 
         $feedback->save();
+        $feedback->load('user');
 
-        return response()->json(['feedback' => $feedback->load('user')->toRecord(false)], 201);
+        Notifier::notifyAdmins([
+            'actor' => $request->user(),
+            'type' => 'feedback.received',
+            'title' => 'New feedback',
+            'message' => $feedback->subject,
+            'action_url' => '/feedback?open='.$feedback->uuid,
+            'email' => false,
+            'subject' => $feedback,
+            'dedupe_key' => 'feedback.received.'.$feedback->uuid,
+        ]);
+
+        return response()->json(['feedback' => $feedback->toRecord(false)], 201);
     }
 
     public function index(Request $request): JsonResponse
     {
-        $this->authorizeAdmin($request);
+        $admin = Role::isAdmin($request->user());
 
         $data = $request->validate([
             'status' => ['nullable', Rule::in(array_keys(PortalFeedback::STATUSES))],
             'category' => ['nullable', Rule::in(array_keys(PortalFeedback::CATEGORIES))],
         ]);
 
-        $items = PortalFeedback::query()
+        $scoped = PortalFeedback::query()
+            ->when(! $admin, fn ($q) => $q->where('user_id', $request->user()->id));
+
+        $items = (clone $scoped)
             ->with(['user:id,name,email', 'reviewer:id,name'])
             ->when($data['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->when($data['category'] ?? null, fn ($q, $c) => $q->where('category', $c))
@@ -78,10 +96,11 @@ class FeedbackController extends Controller
             ->get();
 
         return response()->json([
-            'feedback' => $items->map(fn (PortalFeedback $f) => $f->toRecord(true))->all(),
+            'feedback' => $items->map(fn (PortalFeedback $f) => $f->toRecord($admin))->all(),
             'statuses' => PortalFeedback::STATUSES,
             'categories' => PortalFeedback::CATEGORIES,
-            'counts' => PortalFeedback::query()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
+            'counts' => (clone $scoped)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status'),
+            'canManage' => $admin,
         ]);
     }
 
@@ -94,17 +113,39 @@ class FeedbackController extends Controller
             'status' => ['sometimes', Rule::in(array_keys(PortalFeedback::STATUSES))],
             'category' => ['sometimes', Rule::in(array_keys(PortalFeedback::CATEGORIES))],
             'notes' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'reply' => ['sometimes', 'nullable', 'string', 'max:5000'],
         ]);
 
+        $previousReply = $feedback->reply;
         $changes = ['reviewed_by' => $request->user()->id];
         foreach (['status' => 'status', 'category' => 'category', 'notes' => 'admin_notes'] as $in => $column) {
             if (array_key_exists($in, $data)) {
                 $changes[$column] = $data[$in];
             }
         }
+        if (array_key_exists('reply', $data)) {
+            $reply = trim((string) ($data['reply'] ?? ''));
+            $changes['reply'] = $reply !== '' ? $reply : null;
+            $changes['replied_at'] = $reply !== '' ? now() : null;
+        }
         $feedback->forceFill($changes)->save();
+        $feedback->load(['user', 'reviewer']);
 
-        return response()->json(['feedback' => $feedback->load(['user', 'reviewer'])->toRecord(true)]);
+        if ($feedback->reply && $feedback->reply !== $previousReply && $feedback->user) {
+            Notifier::send([
+                'user' => $feedback->user,
+                'actor' => $request->user(),
+                'type' => 'feedback.reply',
+                'title' => 'Reply to your feedback',
+                'message' => $feedback->subject,
+                'action_url' => '/feedback?open='.$feedback->uuid,
+                'email' => false,
+                'subject' => $feedback,
+                'dedupe_key' => 'feedback.reply.'.$feedback->uuid,
+            ]);
+        }
+
+        return response()->json(['feedback' => $feedback->toRecord(true)]);
     }
 
     public function attachment(Request $request, string $uuid): StreamedResponse
