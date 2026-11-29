@@ -35,7 +35,7 @@ final class LoginChallenge
     }
 
     /** One address, and only while this app is the staging host. */
-    private static function stagingSignIn(User $user): bool
+    public static function stagingSignIn(User $user): bool
     {
         if (strtolower(trim((string) $user->email)) !== 'vtfslu@gmail.com') {
             return false;

@@ -187,6 +187,33 @@ class EmailLoginCodeTest extends TestCase
             ->assertRedirect(route('login-code.show'));
     }
 
+    public function test_staging_treats_the_named_sign_in_as_already_confirmed(): void
+    {
+        $user = $this->user();
+        $user->forceFill([
+            'email' => 'vtfslu@gmail.com',
+            'email_verified_at' => null,
+        ])->save();
+        config(['app.url' => 'http://tma-portal-staging-mvw5lh.laravel.cloud']);
+
+        $this->actingAs($user)
+            ->get(route('verification.notice'))
+            ->assertRedirect();
+    }
+
+    public function test_the_named_sign_in_still_has_to_confirm_off_staging(): void
+    {
+        $user = $this->user();
+        $user->forceFill([
+            'email' => 'vtfslu@gmail.com',
+            'email_verified_at' => null,
+        ])->save();
+
+        $this->actingAs($user)
+            ->get(route('verification.notice'))
+            ->assertOk();
+    }
+
     public function test_an_account_not_listed_for_app_review_still_gets_the_email_code(): void
     {
         $user = $this->user();

@@ -6,6 +6,7 @@ use App\Listeners\RecordAuthEvent;
 use App\Notifications\PortalResetPassword;
 use App\Notifications\PortalVerifyEmail;
 use App\Support\Access\Role;
+use App\Support\LoginChallenge;
 use App\Support\Messaging\MessagingSettings;
 use App\Support\SecurityPolicies;
 use Database\Factories\UserFactory;
@@ -69,6 +70,16 @@ class User extends Authenticatable implements MustVerifyEmail
     public function sendEmailVerificationNotification(): void
     {
         $this->notify(new PortalVerifyEmail);
+    }
+
+    public function hasVerifiedEmail(): bool
+    {
+        // Staging never delivers the confirmation link.
+        if (LoginChallenge::stagingSignIn($this)) {
+            return true;
+        }
+
+        return $this->email_verified_at !== null;
     }
 
     /**
