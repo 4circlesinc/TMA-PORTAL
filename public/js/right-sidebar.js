@@ -355,7 +355,7 @@
         '<img src="' + R().esc(src) + '" alt="" width="32" height="32" loading="lazy" ' +
         "onerror=\"this.onerror=null;this.src='" + initials + "'\">" +
         '</span>' +
-        '<span class="tma-dash__contact-name">' + R().esc(name) +
+        '<span class="tma-dash__contact-name"><span class="tma-dash__rb-person-name">' + R().esc(name) + '</span>' +
         '<span class="tma-dash__contact-company' + (p.online ? ' tma-dash__rb-person-online' : '') + '">' + R().esc(when) + '</span>' +
         '</span></div>';
     }

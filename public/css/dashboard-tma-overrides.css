@@ -3482,8 +3482,28 @@ body::-webkit-scrollbar,
   .tma-dash__actlog-row.is-highlighted { animation: none; background: rgba(10, 132, 255, 0.14); }
 }
 
-/* Online now as a list: face, name, and "Online" or "2 hrs ago". */
-.tma-dash__rb-person { cursor: pointer; }
+/* Online now as a list: face, name, and "Online" or "2 hrs ago".
+   Face is 32px; the shared contact track is 24px and was covering the name. */
+.tma-dash__rb-person {
+  cursor: pointer;
+  grid-template-columns: 32px minmax(0, 1fr);
+  align-items: center;
+}
+.tma-dash__rb-person .tma-dash__contact-name {
+  white-space: normal;
+  min-width: 0;
+}
+.tma-dash__rb-person .tma-dash__contact-company { display: block; }
+.tma-dash__rb-person-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  white-space: normal;
+}
 .tma-dash__rb-person .tma-dash__rb-online-face { flex: 0 0 32px; cursor: inherit; }
 .tma-dash__rb-person .tma-dash__rb-online-face:hover { transform: none; }
 .tma-dash__rb-person-online { color: #15803d; }
