@@ -7093,10 +7093,16 @@
     return cipStatusChipOnly(app) + cipClientTag(app) + cipCorrectionBadge(app);
   }
 
-  /*
-   * The correction flag rides beside the status, never instead of it: the
-   * file keeps its stage while an official document is out for correction.
-   */
+  /* While a correction is open, its label is the status chip. The file's
+     stage stays in the record; the chip shows it again once received. */
+  function pendingCorrectionLabel(app) {
+    var c = app && app.correction;
+    if (!c || c.state !== 'pending' || !c.label) return '';
+    var docs = (c.documents || []).join(', ');
+
+    return c.label + (docs ? ' \u00b7 ' + docs : '');
+  }
+
   /* A client profile says so beside its status. */
   function cipClientTag(app) {
     if (!app || !app.isClientProfile) return '';
@@ -7105,26 +7111,27 @@
 
   function cipCorrectionBadge(app) {
     var c = app && app.correction;
-    if (!c || !c.label) return '';
+    if (!c || !c.label || c.state === 'pending') return '';
     var docs = (c.documents || []).join(', ');
     var text = c.label + (docs ? ' \u00b7 ' + docs : '');
 
-    return ' <span class="tma-portal-status tma-portal-status--' +
-      (c.state === 'pending' ? 'amber' : 'forest') +
+    return ' <span class="tma-portal-status tma-portal-status--forest' +
       ' tma-portal-status--inline" data-cip-correction-flag title="' + esc(text) + '">' +
       esc(text) + '</span>';
   }
 
   function cipStatusChipOnly(app) {
-    var label = esc(app.statusLabel);
+    var pending = pendingCorrectionLabel(app);
+    var label = esc(pending || app.statusLabel);
+    var tone = esc(pending ? 'amber' : (app.statusTone || 'neutral'));
     if (!canChangeCipStatus(app)) {
       return '<span class="tma-portal-status tma-portal-status--' +
-        esc(app.statusTone || 'neutral') +
+        tone +
         ' tma-portal-status--inline">' + label + '</span>';
     }
 
     return '<button type="button" class="tma-portal-status tma-portal-status--' +
-      esc(app.statusTone || 'neutral') +
+      tone +
       ' tma-portal-status--inline tma-cip-status-chip" data-cip-status-chip' +
       ' data-cip-app="' + esc(app.id || '') + '"' +
       ' data-cip-client="' + esc(app.clientUid || '') + '"' +
@@ -10511,7 +10518,7 @@
         '<p class="tma-portal-modal__text">' +
         (receiving
           ? 'The file keeps its current status. The correction is recorded in its history.'
-          : 'The file keeps its current status and shows Pending Correction beside it until the corrected document is received.') +
+          : 'Pending Correction replaces the status until the corrected document is received. The file stays in its place in the queue.') +
         '</p>' +
         '<div class="tma-portal-modal__foot">' +
         '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-cip-correction-cancel>Cancel</button>' +

@@ -18,10 +18,10 @@ use Illuminate\Support\Facades\DB;
  *
  * Deliberately NOT a status. A COR correction can land while the file stands
  * at Pending NIC; replacing the status would lose the file's place in its
- * queue, its notices and its stage order. So the file keeps its status and a
- * correction rides beside it as a flag ("Pending Correction · COR") until the
- * corrected document is recorded as received. Staff may keep moving the file
- * the whole time.
+ * queue, its notices and its stage order. So the file keeps its status, and
+ * while a correction is open the status chip shows "Pending Correction · COR"
+ * in its place until the corrected document is recorded as received. Staff
+ * may keep moving the file the whole time.
  */
 class Corrections
 {
@@ -256,7 +256,7 @@ class Corrections
                 'fileId' => $c->file?->uuid,
                 'fileName' => $c->file?->name,
             ])->all(),
-            'canRequestCorrection' => $mayRecord,
+            'canRequestCorrection' => $mayRecord && $open->isEmpty(),
             'canReceiveCorrection' => $mayRecord && $open->isNotEmpty(),
             'canUploadCorrection' => $open->isNotEmpty()
                 && $viewer !== null

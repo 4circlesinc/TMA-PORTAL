@@ -19,8 +19,8 @@ use Illuminate\Http\UploadedFile;
 use Tests\TestCase;
 
 /**
- * Correction Required / Correction Received: a flag beside the status that
- * never moves the file.
+ * Correction Required / Correction Received: the chip shows the pending
+ * correction in place of the status, and the file itself never moves.
  */
 class CipCorrectionTest extends TestCase
 {
@@ -93,6 +93,7 @@ class CipCorrectionTest extends TestCase
         $this->request($staff, $application)
             ->assertOk()
             ->assertJsonPath('application.correction.state', 'pending')
+            ->assertJsonPath('application.canRequestCorrection', false)
             ->assertJsonPath('application.correction.label', 'Pending Correction')
             ->assertJsonPath('application.correction.documents', ['COR'])
             ->assertJsonPath('application.canReceiveCorrection', true);
@@ -121,6 +122,7 @@ class CipCorrectionTest extends TestCase
             ->assertJsonPath('application.correction.state', 'received')
             ->assertJsonPath('application.correction.label', 'Correction Received')
             ->assertJsonPath('application.canReceiveCorrection', false)
+            ->assertJsonPath('application.canRequestCorrection', true)
             ->assertJsonPath('application.corrections.0.requestedBy', 'Ada Admin')
             ->assertJsonPath('application.corrections.0.receivedBy', 'Ada Admin')
             ->assertJsonPath('application.corrections.0.receivedAt', '2026-11-25');
