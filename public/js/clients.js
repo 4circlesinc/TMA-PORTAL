@@ -10303,7 +10303,8 @@
           }]
         : []);
     if (window.TMAPersonCard && window.TMAPersonCard.faces) {
-      return window.TMAPersonCard.faces(people, { emptyLabel: 'Unassigned' });
+      // One person keeps their name; several are just the overlapping faces, named on hover.
+      return window.TMAPersonCard.faces(people, { emptyLabel: 'Unassigned', names: 'single' });
     }
     return esc(people.map(function (p) { return p.first || p.name; }).join(', ') || 'Unassigned');
   }
@@ -10786,10 +10787,10 @@
    * An icon and a <span> like its neighbours, so it folds to a glyph with
    * them on a narrow screen. The label then lives on in the title.
    */
-  // Light pill like Edit, so it reads as a detour, not the step forward.
+  // Amber, so a correction stands apart from the black and grey pills beside it.
   function renderCorrectionRequestButton(app) {
     if (!app || !app.canRequestCorrection) return '';
-    return '<button type="button" class="tma-dash__clients-edit-btn" data-cip-correction="request"' +
+    return '<button type="button" class="tma-dash__clients-message-btn tma-dash__clients-message-btn--correction" data-cip-correction="request"' +
       ' title="Correction Required" aria-label="Correction Required">' +
       '<img src="' + ICON + 'ArrowBendUpLeft.svg" alt=""><span>Correction Required</span></button>';
   }

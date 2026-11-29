@@ -22420,6 +22420,17 @@ a.tma-dash__clients-edit-btn--accent:visited {
   background: #166534;
 }
 
+/* Correction Required: amber, white type (amber-700 keeps 12px white at ~5:1).
+   Three classes deep for the same reason as the green one above. */
+.tma-dash__clients-profile-actions .tma-dash__clients-message-btn.tma-dash__clients-message-btn--correction {
+  background: #b45309;
+  color: #fff;
+}
+
+.tma-dash__clients-profile-actions .tma-dash__clients-message-btn.tma-dash__clients-message-btn--correction:hover {
+  background: #92400e;
+}
+
 /* The file header's pills, a touch taller and wider than the shared 4px/12px.
    The phone rule (icon-only, 36px square) outranks this one. */
 .tma-dash__clients-profile-actions .tma-dash__clients-message-btn,
