@@ -3945,6 +3945,9 @@ body::-webkit-scrollbar,
 .tma-feedback-row__reply span { font-size: 13px; color: var(--color-text-secondary, #666); }
 .tma-feedback-row__reply p { margin: 4px 0 0; white-space: pre-line; line-height: 1.5; }
 
+.tma-feedback-table__row { cursor: pointer; }
+.tma-feedback-detail__desc { white-space: pre-line; }
+
 /* CC suggestions under a status dialog's CC field. Above the dialog. */
 .tma-cip-cc-suggest {
   position: fixed;
