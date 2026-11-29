@@ -17490,6 +17490,167 @@
 
   cipCcWire();
 
+  /*
+   * CC suggestions: a dropdown under the CC field of every status dialog,
+   * fed by the mail compose address book (/portal/mail/suggest): colleagues,
+   * clients, and everyone this reader has written to or copied before.
+   * Opens on focus, narrows as they type; arrows move, Enter or a click
+   * adds the chip. An account without the mailbox simply gets no list.
+   */
+  var cipCcSuggest = { panel: null, input: null, rows: [], active: -1, timer: null, cache: {}, off: false, seq: 0 };
+
+  function cipCcSuggestPanel() {
+    if (cipCcSuggest.panel) return cipCcSuggest.panel;
+    var panel = document.createElement('div');
+    panel.className = 'tma-cip-cc-suggest';
+    panel.setAttribute('role', 'listbox');
+    panel.hidden = true;
+    // Keep focus in the field while choosing, so its own blur commit does not fire.
+    panel.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    panel.addEventListener('click', function (e) {
+      var item = e.target.closest('[data-cc-suggest-index]');
+      if (item) cipCcSuggestPick(Number(item.getAttribute('data-cc-suggest-index')));
+    });
+    document.body.appendChild(panel);
+    cipCcSuggest.panel = panel;
+    return panel;
+  }
+
+  function cipCcSuggestClose() {
+    if (cipCcSuggest.panel) cipCcSuggest.panel.hidden = true;
+    cipCcSuggest.rows = [];
+    cipCcSuggest.active = -1;
+  }
+
+  function cipCcSuggestPlace() {
+    var panel = cipCcSuggest.panel;
+    var box = cipCcBox(cipCcSuggest.input);
+    if (!panel || !box) return;
+    var r = box.getBoundingClientRect();
+    panel.style.left = Math.round(r.left) + 'px';
+    panel.style.width = Math.round(r.width) + 'px';
+    var below = window.innerHeight - r.bottom;
+    if (below < 220 && r.top > below) {
+      panel.style.top = '';
+      panel.style.bottom = Math.round(window.innerHeight - r.top + 4) + 'px';
+    } else {
+      panel.style.bottom = '';
+      panel.style.top = Math.round(r.bottom + 4) + 'px';
+    }
+  }
+
+  function cipCcSuggestRender() {
+    var panel = cipCcSuggestPanel();
+    var rows = cipCcSuggest.rows;
+    if (!rows.length) { panel.hidden = true; return; }
+    panel.innerHTML = rows.map(function (row, i) {
+      var group = !row.email && row.emails && row.emails.length;
+      var face = row.avatarUrl
+        ? '<img class="tma-cip-cc-suggest__face" src="' + esc(row.avatarUrl) + '" alt="">'
+        : '<span class="tma-cip-cc-suggest__face tma-cip-cc-suggest__face--initial"' +
+          (row.initialColor ? ' style="background:' + esc(row.initialColor) + '"' : '') + '>' + esc(row.initial || '?') + '</span>';
+      return '<div class="tma-cip-cc-suggest__item' + (i === cipCcSuggest.active ? ' is-active' : '') + '" role="option"' +
+        ' aria-selected="' + (i === cipCcSuggest.active) + '" data-cc-suggest-index="' + i + '">' + face +
+        '<span class="tma-cip-cc-suggest__text">' +
+        '<span class="tma-cip-cc-suggest__name">' + esc(row.name || row.email) + '</span>' +
+        '<span class="tma-cip-cc-suggest__email">' + esc(group ? row.emails.length + ' people' : row.email) + '</span>' +
+        '</span>' +
+        (row.sourceLabel ? '<span class="tma-cip-cc-suggest__source">' + esc(row.sourceLabel) + '</span>' : '') +
+        '</div>';
+    }).join('');
+    panel.hidden = false;
+    cipCcSuggestPlace();
+  }
+
+  function cipCcSuggestShow(rows) {
+    var box = cipCcBox(cipCcSuggest.input);
+    if (!box) return;
+    cipCcSuggest.rows = (rows || []).filter(function (row) {
+      if (row.email) return !cipCcHas(box, row.email);
+      return row.emails && row.emails.length;
+    }).slice(0, 8);
+    cipCcSuggest.active = cipCcSuggest.rows.length ? 0 : -1;
+    cipCcSuggestRender();
+  }
+
+  function cipCcSuggestLoad(input) {
+    if (cipCcSuggest.off) return;
+    cipCcSuggest.input = input;
+    var q = String(input.value || '').trim().toLowerCase();
+    if (cipCcSuggest.cache[q]) { cipCcSuggestShow(cipCcSuggest.cache[q]); return; }
+    var seq = ++cipCcSuggest.seq;
+    clientsFetch('/portal/mail/suggest?q=' + encodeURIComponent(q))
+      .then(function (res) {
+        var rows = (res && res.suggestions) || [];
+        cipCcSuggest.cache[q] = rows;
+        // Only the latest answer, and only while that field still has focus.
+        if (seq === cipCcSuggest.seq && document.activeElement === input) cipCcSuggestShow(rows);
+      })
+      .catch(function (err) {
+        if (err && (err.status === 403 || err.status === 404)) cipCcSuggest.off = true;
+      });
+  }
+
+  function cipCcSuggestPick(index) {
+    var row = cipCcSuggest.rows[index];
+    var input = cipCcSuggest.input;
+    var box = cipCcBox(input);
+    if (!row || !box) return;
+    var emails = row.email ? [row.email] : (row.emails || []).map(function (m) { return m.email || m; });
+    emails.forEach(function (email) {
+      email = String(email || '').toLowerCase();
+      if (!CIP_CC_EMAIL.test(email) || cipCcHas(box, email)) return;
+      if (box.querySelectorAll('[data-cip-cc-email]').length >= 10) {
+        clientsToast('CC up to 10 addresses.', 'negative');
+        return;
+      }
+      if (row.email) cipCcKnown[email] = { name: row.name || email, email: email, photo: row.avatarUrl || '' };
+      cipCcAddTag(box, email);
+    });
+    input.value = '';
+    input.focus();
+    cipCcSuggestLoad(input);
+  }
+
+  document.addEventListener('focusin', function (e) {
+    if (e.target && e.target.matches && e.target.matches('[data-cip-status-cc]')) cipCcSuggestLoad(e.target);
+  });
+  document.addEventListener('input', function (e) {
+    if (!e.target || !e.target.matches || !e.target.matches('[data-cip-status-cc]')) return;
+    var input = e.target;
+    clearTimeout(cipCcSuggest.timer);
+    cipCcSuggest.timer = setTimeout(function () { cipCcSuggestLoad(input); }, 150);
+  });
+  document.addEventListener('focusout', function (e) {
+    if (e.target && e.target.matches && e.target.matches('[data-cip-status-cc]')) {
+      setTimeout(function () {
+        if (document.activeElement !== cipCcSuggest.input) cipCcSuggestClose();
+      }, 120);
+    }
+  });
+  // Capture phase: arrows and Enter belong to the list while it is open,
+  // before the field's own Enter-commits-the-chip handler sees them.
+  document.addEventListener('keydown', function (e) {
+    if (!e.target || !e.target.matches || !e.target.matches('[data-cip-status-cc]')) return;
+    var open = cipCcSuggest.panel && !cipCcSuggest.panel.hidden && cipCcSuggest.rows.length;
+    if (!open) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      var n = cipCcSuggest.rows.length;
+      cipCcSuggest.active = (cipCcSuggest.active + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+      cipCcSuggestRender();
+    } else if (e.key === 'Enter' && cipCcSuggest.active >= 0) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      cipCcSuggestPick(cipCcSuggest.active);
+    } else if (e.key === 'Escape') {
+      e.stopImmediatePropagation();
+      cipCcSuggestClose();
+    }
+  }, true);
+  window.addEventListener('resize', function () { if (cipCcSuggest.panel && !cipCcSuggest.panel.hidden) cipCcSuggestPlace(); });
+  document.addEventListener('scroll', function () { if (cipCcSuggest.panel && !cipCcSuggest.panel.hidden) cipCcSuggestPlace(); }, true);
+
   function cipStatusCcValue(root) {
     var list = cipStatusCcList(root);
     var i;
