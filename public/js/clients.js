@@ -328,10 +328,12 @@
     var phase = new URLSearchParams(search || window.location.search || '').get('phase');
     if (phase === 'post_approval') return 'post_approval';
     if (phase === 'add_on') return 'add_on';
+    if (phase === 'client') return 'client';
     return 'pre_approval';
   }
 
   function newApplicationLabel(phase) {
+    if (phase === 'client') return 'New Client';
     if (phase === 'post_approval') return 'New post-approval application';
     if (phase === 'add_on') return 'New Add-On application';
     return 'New pre-approval application';
@@ -340,6 +342,7 @@
   function pathForNewApplication(phase) {
     if (phase === 'post_approval') return cipPagePath('/applications/new') + '?phase=post_approval';
     if (phase === 'add_on') return cipPagePath('/applications/new') + '?phase=add_on';
+    if (phase === 'client') return cipPagePath('/applications/new') + '?phase=client';
     return cipPagePath('/applications/new');
   }
 
@@ -6760,6 +6763,12 @@
     if (state.screen === 'company-settings') {
       return renderCompanySettingsPage(state, opts);
     }
+    if (state.screen === 'new-application' && state.applicationPhase === 'client') {
+      return '<div class="tma-dash__clients-detail">' +
+        '<div class="tma-dash__clients-profile tma-dash__clients-profile--cards">' +
+        '<div data-new-client-mount data-morph-skip></div>' +
+        '</div></div>';
+    }
     if (state.screen === 'new-application' || state.screen === 'edit-application') {
       return '<div class="tma-dash__clients-detail">' +
         // --cards, not --form: the sections are cards, and a card inside the
@@ -7868,6 +7877,8 @@
        */
       var peopleFrozen = editingApp && !!state.applicationLocked && state.canEditPeople === false;
       var hideSave = peopleFrozen || (editingApp && state.canEditApplication === false);
+      // A client profile has no draft to keep or delete: just Cancel and Add.
+      var clientForm = !editingApp && !draftApp && newPhase === 'client';
       var saveAttr = 'data-cip-save';
       toolbar = '<div class="tma-dash__clients-profile-toolbar">' +
         '<div class="tma-dash__clients-profile-head">' +
@@ -7883,7 +7894,7 @@
          */
         // A draft says whether this reader may delete it: its creator or an
         // administrator. A new form is the reader's own.
-        (editingApp || hideSave || (draftApp && (applicationRecord(state) || {}).canDelete === false)
+        (editingApp || hideSave || clientForm || (draftApp && (applicationRecord(state) || {}).canDelete === false)
           ? ''
           : '<button type="button" class="tma-dash__clients-edit-btn tma-portal-btn--danger" data-cip-discard>' +
             '<img src="' + ICONS.Trash + '" alt=""><span>Delete</span></button>') +
@@ -7902,7 +7913,7 @@
          * New filings only. Editing a filed application is not drafted, so
          * offering the button there would promise a resume that never comes.
          */
-        (editingApp || hideSave
+        (editingApp || hideSave || clientForm
           ? ''
           : '<button type="button" class="tma-dash__clients-edit-btn" data-cip-draft-save>' +
             '<img src="' + ICON + 'FloppyDisk.svg" alt=""><span>Save as draft</span></button>') +
@@ -11305,22 +11316,15 @@
       title: editing ? 'Edit client' : 'New Client',
       body:
         (editing ? '' : '<p class="tma-portal-modal__text">Adds the client to the portal for messages, documents and status, without starting an application or its document checklist.</p>') +
-        '<div class="tma-dash__clients-form-grid tma-new-client-grid">' +
-        '<label class="tma-dash__clients-form-field"><span class="tma-dash__clients-form-label">First name</span>' +
-        '<input class="tma-dash__clients-field-input" data-nc-first autocomplete="off" maxlength="120" value="' + esc(pre.first) + '"></label>' +
-        '<label class="tma-dash__clients-form-field"><span class="tma-dash__clients-form-label">Last name</span>' +
-        '<input class="tma-dash__clients-field-input" data-nc-last autocomplete="off" maxlength="120" value="' + esc(pre.last) + '"></label>' +
-        '<label class="tma-dash__clients-form-field"><span class="tma-dash__clients-form-label">Email (optional)</span>' +
-        '<input type="email" class="tma-dash__clients-field-input" data-nc-email autocomplete="off" maxlength="255" value="' + esc(pre.email) + '"></label>' +
-        '<label class="tma-dash__clients-form-field"><span class="tma-dash__clients-form-label">Phone (optional)</span>' +
-        '<input type="tel" class="tma-dash__clients-field-input" data-nc-phone autocomplete="off" maxlength="40" value="' + esc(pre.phone) + '"></label>' +
+        ui.field('First name', ui.input({ attrs: ' data-nc-first autocomplete="off" maxlength="120"', value: pre.first })) +
+        ui.field('Last name', ui.input({ attrs: ' data-nc-last autocomplete="off" maxlength="120"', value: pre.last })) +
+        ui.field('Email (optional)', ui.input({ type: 'email', attrs: ' data-nc-email autocomplete="off" maxlength="255"', value: pre.email })) +
+        ui.field('Phone (optional)', ui.input({ type: 'tel', attrs: ' data-nc-phone autocomplete="off" maxlength="40"', value: pre.phone })) +
         (editing ? '' :
-          '<label class="tma-dash__clients-form-field tma-dash__clients-form-field--full"><span class="tma-dash__clients-form-label">Service provider</span>' +
-          '<select class="tma-dash__clients-field-input" data-nc-provider><option value="">Loading…</option></select></label>') +
-        '</div>' +
-        '<div class="tma-portal-modal__foot">' +
-        '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-nc-cancel>Cancel</button>' +
-        '<button type="button" class="tma-no-data__btn" data-nc-save>' + (editing ? 'Save' : 'Add client') + '</button>' +
+          ui.field('Service provider', '<select class="tma-portal-select" data-nc-provider><option value="">Loading…</option></select>')) +
+        '<div class="tma-portal-form-actions">' +
+        ui.btn({ label: 'Cancel', variant: 'ghost', attrs: ' data-nc-cancel' }) +
+        ui.btn({ label: editing ? 'Save' : 'Add client', attrs: ' data-nc-save' }) +
         '</div>',
       onMount: function (el) {
         var select = el.querySelector('[data-nc-provider]');
@@ -11357,7 +11361,7 @@
           if (!editing && !body.providerId) { clientsToast('Choose the client’s service provider.', 'negative'); return; }
 
           save.disabled = true;
-          save.textContent = editing ? 'Saving…' : 'Adding…';
+          save.querySelector('span').textContent = editing ? 'Saving…' : 'Adding…';
           var url = '/portal/cip/client-profiles' + (editing ? '/' + encodeURIComponent(existing.id) : '');
           clientsFetch(url, { method: editing ? 'PATCH' : 'POST', json: body })
             .then(function (res) {
@@ -11382,12 +11386,97 @@
             })
             .catch(function (err) {
               save.disabled = false;
-              save.textContent = editing ? 'Save' : 'Add client';
+              save.querySelector('span').textContent = editing ? 'Save' : 'Add client';
               clientsToast((err && err.message) || (editing ? 'Could not save this client.' : 'Could not add this client.'), 'negative');
             });
         });
       },
     });
+  }
+
+  /*
+   * New Client as a page, drawn like the application intake (same sections,
+   * fields and grid). The page head's Cancel and Add drive it; editing a
+   * client profile still uses the dialog above.
+   */
+  function newClientField(key, label, opts) {
+    opts = opts || {};
+    return '<label class="tma-portal-field">' +
+      '<span class="tma-portal-field__label">' + esc(label) +
+      (opts.required ? '<span class="tma-portal-field__required" aria-hidden="true">*</span>' : '') + '</span>' +
+      '<input class="tma-portal-input' + (opts.name ? ' tma-portal-input--name' : '') + '" type="' + (opts.type || 'text') + '"' +
+      ' data-nc-' + key + ' maxlength="' + (opts.max || 255) + '" autocomplete="off"' +
+      (opts.required ? ' aria-required="true"' : '') + '></label>';
+  }
+
+  function mountNewClientPage(mount) {
+    mount._mounted = true;
+    mount.innerHTML = '<div class="tma-dash__clients-cards tma-dash__clients-cards--intake">' +
+      '<section class="tma-portal-section">' +
+      '<h3 class="tma-portal-section__title">Client</h3>' +
+      '<div class="tma-portal-section__card">' +
+      '<p class="tma-portal-note">Adds the client to the portal for messages, documents and status, without starting an application or its document checklist.</p>' +
+      '<div class="tma-portal-form-grid tma-portal-form-grid--person">' +
+      newClientField('first', 'First name', { required: true, name: true, max: 120 }) +
+      newClientField('last', 'Last name', { required: true, name: true, max: 120 }) +
+      newClientField('email', 'Email', { type: 'email' }) +
+      newClientField('phone', 'Phone', { type: 'tel', max: 40 }) +
+      '<label class="tma-portal-field"><span class="tma-portal-field__label">Service provider' +
+      '<span class="tma-portal-field__required" aria-hidden="true">*</span></span>' +
+      '<select class="tma-portal-select" data-nc-provider aria-required="true"><option value="">Loading…</option></select></label>' +
+      '</div></div></section></div>';
+
+    var select = mount.querySelector('[data-nc-provider]');
+    // The firms this reader may file under: the same list the intake form offers.
+    clientsFetch('/portal/cip/applications/form?phase=pre_approval')
+      .then(function (form) {
+        var providers = (form && form.providers) || [];
+        select.innerHTML = (providers.length === 1 ? '' : '<option value="">Select a service provider</option>') +
+          providers.map(function (p) {
+            return '<option value="' + esc(p.id) + '">' + esc(p.name) + (p.code ? ' (' + esc(p.code) + ')' : '') + '</option>';
+          }).join('');
+      })
+      .catch(function () {
+        select.innerHTML = '<option value="">Could not load service providers</option>';
+      });
+    setTimeout(function () {
+      var first = mount.querySelector('[data-nc-first]');
+      if (first && !mount.contains(document.activeElement)) first.focus();
+    }, 50);
+  }
+
+  function submitNewClientPage(mount, btn) {
+    var val = function (k) { var el = mount.querySelector('[data-nc-' + k + ']'); return el ? el.value.trim() : ''; };
+    var body = {
+      firstName: val('first'),
+      lastName: val('last'),
+      email: val('email') || null,
+      phone: val('phone') || null,
+      providerId: val('provider'),
+    };
+    if (!body.firstName || !body.lastName) { clientsToast('Enter the client’s first and last name.', 'negative'); return; }
+    if (!body.providerId) { clientsToast('Choose the client’s service provider.', 'negative'); return; }
+    if (btn) btn.disabled = true;
+
+    clientsFetch('/portal/cip/client-profiles', { method: 'POST', json: body })
+      .then(function (res) {
+        var made = (res && res.application) || {};
+        clientsToast('Client ' + (made.number || '') + ' added.', 'positive');
+        forgetApplicationTable();
+        forgetBuckets();
+        var controller = clientsMountRoot && clientsMountRoot._clientsController;
+        if (made.clientUid && controller && controller.navigate) {
+          rememberCipApplicant(made.clientUid);
+          if (clientsMountState) clientsMountState.profileTab = 'overview';
+          controller.navigate('detail', made.clientUid);
+        } else if (controller && controller.navigate) {
+          controller.navigate('list');
+        }
+      })
+      .catch(function (err) {
+        if (btn) btn.disabled = false;
+        clientsToast((err && err.message) || 'Could not add this client.', 'negative');
+      });
   }
 
   function renderCipChecklist(person, app) {
@@ -21031,8 +21120,8 @@
         clientsHeadActionsNavigate('new-application', null, { applicationPhase: 'pre_approval' });
         return;
       }
-      if (action === 'create-client') {
-        openNewClientDialog();
+      if (action === 'create-client' && clientsHeadActionsNavigate) {
+        clientsHeadActionsNavigate('new-application', null, { applicationPhase: 'client' });
         return;
       }
       if (action === 'create-company' && clientsHeadActionsNavigate) {
@@ -21126,7 +21215,9 @@
     document.addEventListener('click', function (e) {
       if (e.target.closest('[data-cip-save]')) {
         e.preventDefault();
-        if (window.TMACipIntake) window.TMACipIntake.submit();
+        var newClientMount = document.querySelector('[data-new-client-mount]');
+        if (newClientMount) submitNewClientPage(newClientMount, e.target.closest('[data-cip-save]'));
+        else if (window.TMACipIntake) window.TMACipIntake.submit();
         return;
       }
       if (e.target.closest('[data-cip-discard]')) {
@@ -21244,6 +21335,8 @@
     // of the application (slot docs, the record's phase) lands in that
     // window. Resetting here reopened the wizard forever and left the mount
     // empty.
+    var newClientMount = root.querySelector('[data-new-client-mount]');
+    if (newClientMount && !newClientMount._mounted) mountNewClientPage(newClientMount);
     var intakeMount = root.querySelector('[data-cip-intake-mount]');
     if (intakeMount) {
       var editing = state.screen === 'edit-application';

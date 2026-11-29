@@ -1825,8 +1825,17 @@ class CipPostApprovalTest extends TestCase
 
         $this->assertSame(Status::PASSPORT_DELIVERED, $closed['status']);
         $this->assertSame('Passport Delivered', $closed['statusLabel']);
-        $this->assertNull($closed['stageAction']);
+        $this->assertSame('close', $closed['stageAction']['key']);
         $this->assertSame(Phase::POST_APPROVAL, $application->fresh()->phase);
+
+        // Pressing Close moves the file to Closed, and no step is left after it.
+        $after = $this->actingAs($staff)
+            ->postJson('/portal/cip/applications/'.$application->uuid.'/status', ['status' => Status::CLOSED])
+            ->assertOk()
+            ->json('application');
+
+        $this->assertSame(Status::CLOSED, $after['status']);
+        $this->assertNull($after['stageAction']);
     }
 
     public function test_post_approval_milestones_sit_after_the_decision(): void
@@ -2756,7 +2765,11 @@ class CipPostApprovalTest extends TestCase
         $this->assertSame('Passport Delivered', $recorded['statusLabel']);
         $this->assertSame('ink', $recorded['statusTone']);
         $this->assertSame('2026-08-26', $recorded['passportDeliveredAt']);
-        $this->assertNull($recorded['stageAction']);
+        // Closing is the next step, offered as an undated Close button.
+        $this->assertSame('close', $recorded['stageAction']['key']);
+        $this->assertSame(Status::CLOSED, $recorded['stageAction']['to']);
+        $this->assertSame('Close', $recorded['stageAction']['label']);
+        $this->assertFalse($recorded['stageAction']['dated']);
         // Closed off is the one move left, offered as the next step.
         $this->assertSame([Status::CLOSED], array_column($recorded['availableTransitions'], 'value'));
         // Only an administrator, who may set any status, is offered more.

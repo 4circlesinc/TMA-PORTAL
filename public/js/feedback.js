@@ -17,12 +17,6 @@
     ['general', 'General Feedback'],
   ];
 
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-
   function xsrf() {
     var m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
     return m ? decodeURIComponent(m[1]) : '';
@@ -40,25 +34,16 @@
       title: 'Send feedback',
       body:
         '<p class="tma-portal-modal__text">Tell us what would make the portal better, or what is not working. The team reads every message.</p>' +
-        '<div class="tma-dash__clients-form-grid tma-feedback-form">' +
-        '<label class="tma-dash__clients-form-field tma-dash__clients-form-field--full"><span class="tma-dash__clients-form-label">Category</span>' +
-        '<select class="tma-dash__clients-field-input" data-fb-category>' +
-        '<option value="">Choose a category</option>' +
-        CATEGORIES.map(function (c) { return '<option value="' + c[0] + '">' + esc(c[1]) + '</option>'; }).join('') +
-        '</select></label>' +
-        '<label class="tma-dash__clients-form-field tma-dash__clients-form-field--full"><span class="tma-dash__clients-form-label">Subject</span>' +
-        '<input class="tma-dash__clients-field-input" data-fb-subject maxlength="200" autocomplete="off"></label>' +
-        '<label class="tma-dash__clients-form-field tma-dash__clients-form-field--full"><span class="tma-dash__clients-form-label">Description</span>' +
-        '<textarea class="tma-dash__clients-field-textarea" data-fb-description rows="5" maxlength="5000"' +
-        ' placeholder="What happened, or what would you like to see?"></textarea></label>' +
-        '<div class="tma-dash__clients-form-field tma-dash__clients-form-field--full"><span class="tma-dash__clients-form-label">Screenshot or file (optional)</span>' +
-        '<label class="tma-feedback-attach"><input type="file" accept="image/*,application/pdf" data-fb-file hidden>' +
-        '<img src="images/icons/phosphor/Paperclip.svg" alt="" width="16" height="16"><span data-fb-file-label>Attach a screenshot or PDF</span></label>' +
-        '</div>' +
-        '</div>' +
-        '<div class="tma-portal-modal__foot">' +
-        '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-fb-cancel>Cancel</button>' +
-        '<button type="button" class="tma-no-data__btn" data-fb-send>Send feedback</button>' +
+        ui.field('Category', ui.select([{ value: '', label: 'Select a category' }].concat(
+          CATEGORIES.map(function (c) { return { value: c[0], label: c[1] }; })), '', 'data-fb-category', 'Category')) +
+        ui.field('Subject', ui.input({ placeholder: 'A short summary', attrs: ' data-fb-subject maxlength="200" autocomplete="off"' })) +
+        ui.field('Description', ui.textarea({ attrs: 'rows="5" maxlength="5000" data-fb-description', placeholder: 'What happened, or what would you like to see?' })) +
+        ui.field('Screenshot or file (optional)',
+          '<label class="tma-feedback-attach"><input type="file" accept="image/*,application/pdf" data-fb-file hidden>' +
+          '<img src="images/icons/phosphor/Paperclip.svg" alt="" width="16" height="16"><span data-fb-file-label>Attach a screenshot or PDF</span></label>') +
+        '<div class="tma-portal-form-actions">' +
+        ui.btn({ label: 'Cancel', variant: 'ghost', attrs: ' data-fb-cancel' }) +
+        ui.btn({ label: 'Send feedback', attrs: ' data-fb-send' }) +
         '</div>',
       onMount: function (el) {
         var fileInput = el.querySelector('[data-fb-file]');
@@ -86,7 +71,7 @@
           if (fileInput.files && fileInput.files[0]) form.append('attachment', fileInput.files[0]);
 
           send.disabled = true;
-          send.textContent = 'Sending…';
+          send.querySelector('span').textContent = 'Sending…';
           fetch('/portal/feedback', {
             method: 'POST',
             credentials: 'same-origin',
@@ -102,7 +87,7 @@
             toast('Thanks — your feedback was sent.', 'positive');
           }).catch(function (err) {
             send.disabled = false;
-            send.textContent = 'Send feedback';
+            send.querySelector('span').textContent = 'Send feedback';
             toast(err.message || 'Could not send your feedback.', 'negative');
           });
         });

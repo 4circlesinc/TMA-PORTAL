@@ -268,6 +268,7 @@ class Stages
         $onward = [
             Status::COR_RECEIVED => [Status::APPLY_FOR_NIC, 'start_nic', 'Apply for NIC', 'The application will move to Apply for NIC.'],
             Status::NIC_RECEIVED => [Status::APPLY_FOR_PASSPORT, 'start_passport', 'Apply for passport', 'The application will move to Apply for passport.'],
+            Status::PASSPORT_DELIVERED => [Status::CLOSED, 'close', 'Close', 'The application will be closed.'],
         ];
 
         $step = $onward[$application->status] ?? null;
