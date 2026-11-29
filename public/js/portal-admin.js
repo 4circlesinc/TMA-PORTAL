@@ -60,6 +60,7 @@
       { id: 'clienthub-access', label: 'Access' },
       { id: 'service-teams', label: 'Service Teams' },
       { id: 'custom-fields', label: 'Custom Fields' },
+      { id: 'new-client-form', label: 'New Client Form' },
       { id: 'cip-documents', label: 'Document Requirements' },
       { id: 'cip-letters', label: 'Granted And Denied Letters' },
       { id: 'cip-distribution', label: 'Distribution Group' },
@@ -1670,6 +1671,77 @@
           filelibJson('DELETE', '/admin/client-fields/' + encodeURIComponent(f.id))
             .then(function (d) { CFIELDS.data = d; ui().toast('Field deleted'); render(); })
             .catch(function (e) { ui().toastError(e.message); });
+        });
+      });
+    },
+  };
+
+  /* ── New Client Form (real: /portal/cip/new-client-form) ────────────
+     Which standard fields the New Client page requires. First name, last
+     name and service provider always are. Custom fields come from the
+     Custom Fields page, each with its own Required switch. */
+  var NCFORM = { loaded: false, loading: false, error: '', data: null, saving: false };
+
+  function loadNewClientForm() {
+    if (NCFORM.loading) return;
+    NCFORM.loading = true;
+    filelibJson('GET', '/portal/cip/new-client-form')
+      .then(function (d) { NCFORM.data = d; NCFORM.error = ''; })
+      .catch(function (e) { NCFORM.error = e.message; })
+      .then(function () { NCFORM.loading = false; NCFORM.loaded = true; render(); });
+  }
+
+  PAGES['new-client-form'] = {
+    render: function () {
+      if (NCFORM.error) return '<p class="tma-portal-note">Couldn’t load the New Client form: ' + ui().esc(NCFORM.error) + '</p>';
+      if (!NCFORM.loaded) return ui().loading();
+
+      var d = NCFORM.data;
+      var canEdit = !!d.canEdit;
+      var always = ['First name', 'Last name', 'Service provider'].map(function (label) {
+        return '<tr><td><strong>' + label + '</strong></td><td class="tma-portal-table__muted">Always required</td></tr>';
+      }).join('');
+      var rows = d.fields.map(function (f) {
+        return '<tr><td><strong>' + ui().esc(f.label) + '</strong></td><td>' +
+          (canEdit
+            ? ui().toggle(f.required, 'data-ncf-required="' + ui().esc(f.key) + '"', 'Require ' + f.label)
+            : '<span class="tma-portal-table__muted">' + (f.required ? 'Required' : 'Optional') + '</span>') +
+          '</td></tr>';
+      }).join('');
+      var custom = (d.customFields || []);
+
+      return '<p class="tma-portal-subtitle">Choose which fields must be filled in when someone adds a New Client.</p>' +
+        (canEdit ? '' : '<p class="tma-portal-note">Only administrators can change the New Client form.</p>') +
+        ui().table(['Field', 'Required'], always + rows) +
+        '<h3 class="tma-portal-section__title">Custom fields</h3>' +
+        '<p class="tma-portal-note">' +
+        (custom.length
+          ? custom.length + ' custom field' + (custom.length === 1 ? '' : 's') + ' also appear on the New Client form, under Additional details. '
+          : 'No custom fields yet. ') +
+        'Add them, and choose which are required, on the Custom Fields page.</p>' +
+        '<div class="tma-portal-form-actions">' + ui().btn({ label: 'Manage custom fields', variant: 'ghost', attrs: 'data-ncf-custom' }) + '</div>';
+    },
+    wire: function (el) {
+      if (!NCFORM.loaded) { loadNewClientForm(); return; }
+
+      var custom = el.querySelector('[data-ncf-custom]');
+      if (custom) custom.addEventListener('click', function () { window.TMAPortalAdmin.setPage('custom-fields'); });
+
+      // Each switch saves straight away, the way the other settings switches do.
+      el.querySelectorAll('[data-ncf-required]').forEach(function (sw) {
+        sw.addEventListener('change', function () {
+          var keys = Array.prototype.slice.call(el.querySelectorAll('[data-ncf-required]'))
+            .filter(function (s) { return s.checked; })
+            .map(function (s) { return s.getAttribute('data-ncf-required'); });
+          filelibJson('PUT', '/portal/cip/new-client-form', { required: keys })
+            .then(function (d) {
+              NCFORM.data = d;
+              if (window.TMAToast && window.TMAToast.showFloatingToast) window.TMAToast.showFloatingToast('New Client form saved.', { state: 'positive' });
+            })
+            .catch(function (e) {
+              sw.checked = !sw.checked;
+              if (window.TMAToast && window.TMAToast.showFloatingToast) window.TMAToast.showFloatingToast(e.message || 'Could not save.', { state: 'negative' });
+            });
         });
       });
     },

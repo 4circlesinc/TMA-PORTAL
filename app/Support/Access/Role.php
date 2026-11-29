@@ -416,6 +416,7 @@ class Role
         'clienthub-access' => 'settings.clientHub',
         'service-teams' => 'settings.clientHub',
         'custom-fields' => 'settings.clientHub',
+        'new-client-form' => 'settings.clientHub',
         // Document requirements used to be absent from this map, which made
         // the whole CIP Console group look personal: anything unlisted is
         // treated as open, so officers, clients and provider contacts all

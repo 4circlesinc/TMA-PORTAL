@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Cip;
 
 use App\Http\Controllers\Controller;
+use App\Support\Access\Role;
 use App\Support\Cip\ApplicationScope;
 use App\Support\Cip\CipAccess;
 use App\Support\Cip\ClientProfiles;
 use App\Support\Cip\Intake;
+use App\Support\Cip\NewClientForm;
+use App\Support\Clients\ClientCustomFields;
 use App\Support\Realtime\Live;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,17 +25,8 @@ class CipClientProfileController extends Controller
         $user = $request->user();
         abort_unless(CipAccess::canCreate($user), 403, 'You cannot add clients.');
 
-        $data = $request->validate([
-            'firstName' => ['required', 'string', 'max:120'],
-            'lastName' => ['required', 'string', 'max:120'],
-            'email' => ['nullable', 'email', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:40'],
-            'providerId' => ['required', 'string'],
-        ], [
-            'firstName.required' => 'Enter the client’s first name.',
-            'lastName.required' => 'Enter the client’s last name.',
-            'providerId.required' => 'Choose the client’s service provider.',
-        ]);
+        // The administrator's New Client form decides which fields are required.
+        $data = $request->validate(NewClientForm::rules($user), NewClientForm::messages());
 
         // Only a firm this account may file under, the same list the form shows.
         $provider = Intake::providersFor($user)->firstWhere('uuid', $data['providerId']);
@@ -80,5 +74,32 @@ class CipClientProfileController extends Controller
                 'isClientProfile' => true,
             ],
         ]);
+    }
+
+    /** The New Client form's settings: the standard fields and which are required, plus custom fields. */
+    public function form(Request $request): JsonResponse
+    {
+        abort_unless(CipAccess::canCreate($request->user()), 403);
+
+        return response()->json([
+            'canEdit' => Role::isAdmin($request->user()),
+            'fields' => NewClientForm::fields(),
+            'customFields' => ClientCustomFields::all(),
+            'canAssignCipNumber' => CipAccess::canAssignCipNumber($request->user()),
+        ]);
+    }
+
+    public function saveForm(Request $request): JsonResponse
+    {
+        abort_unless(Role::isAdmin($request->user()), 403, 'Only an administrator can change the New Client form.');
+
+        $data = $request->validate([
+            'required' => ['present', 'array'],
+            'required.*' => ['string', 'max:64'],
+        ]);
+
+        NewClientForm::setRequired($data['required']);
+
+        return $this->form($request);
     }
 }

@@ -2419,6 +2419,7 @@
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="admin:clienthub-access">Manage access</button>' +
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="admin:service-teams">Manage service teams</button>' +
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="admin:custom-fields">Manage custom fields</button>' +
+          '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="admin:new-client-form">Manage New Client form</button>' +
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="admin:cip-documents">Manage documents</button>' +
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="admin:cip-letters">Manage decision letters</button>' +
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="admin:cip-distribution">Manage distribution group</button>' +
@@ -11395,70 +11396,238 @@
   }
 
   /*
-   * New Client as a page, drawn like the application intake (same sections,
-   * fields and grid). The page head's Cancel and Add drive it; editing a
-   * client profile still uses the dialog above.
+   * New Client as a page, drawn like the application intake: the same
+   * sections, fields, photo box and grid. Which fields are required is the
+   * administrator's call (Settings → New Client form); custom fields come
+   * from Client hub management → Custom fields. The page head's Cancel and
+   * Add drive it; editing a client profile still uses the dialog above.
    */
-  function newClientField(key, label, opts) {
+  // Past this many firms the provider picker gets a search box.
+  var NEW_CLIENT_SEARCH_FROM = 6;
+
+  function ncLabel(text, required) {
+    return '<span class="tma-portal-field__label">' + esc(text) +
+      (required ? '<span class="tma-portal-field__required" aria-hidden="true">*</span>' : '') + '</span>';
+  }
+
+  function ncInput(key, label, required, opts) {
     opts = opts || {};
-    return '<label class="tma-portal-field">' +
-      '<span class="tma-portal-field__label">' + esc(label) +
-      (opts.required ? '<span class="tma-portal-field__required" aria-hidden="true">*</span>' : '') + '</span>' +
+    return '<label class="tma-portal-field" data-nc-field="' + esc(key) + '">' + ncLabel(label, required) +
       '<input class="tma-portal-input' + (opts.name ? ' tma-portal-input--name' : '') + '" type="' + (opts.type || 'text') + '"' +
-      ' data-nc-' + key + ' maxlength="' + (opts.max || 255) + '" autocomplete="off"' +
-      (opts.required ? ' aria-required="true"' : '') + '></label>';
+      ' data-nc="' + esc(key) + '" maxlength="' + (opts.max || 255) + '" autocomplete="off"' +
+      (opts.inputmode ? ' inputmode="' + opts.inputmode + '"' : '') +
+      (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '') +
+      (required ? ' aria-required="true"' : '') + '></label>';
+  }
+
+  function ncSelect(key, label, required, options, placeholder) {
+    return '<label class="tma-portal-field" data-nc-field="' + esc(key) + '">' + ncLabel(label, required) +
+      '<select class="tma-portal-select" data-nc="' + esc(key) + '"' + (required ? ' aria-required="true"' : '') + '>' +
+      '<option value="">' + esc(placeholder || 'Select') + '</option>' +
+      options.map(function (o) { return '<option value="' + esc(o.value) + '">' + esc(o.label) + '</option>'; }).join('') +
+      '</select></label>';
+  }
+
+  function ncPhoto(required) {
+    return '<div class="tma-dash__clients-photo tma-dash__clients-photo--passport" data-nc-field="passportPhoto">' +
+      ncLabel('Passport photo', required) +
+      '<input type="file" accept="image/jpeg,image/png,image/webp" class="tma-dash__clients-photo-input" data-nc-photo aria-hidden="true">' +
+      '<div class="tma-dash__clients-photo-wrap">' +
+      '<button type="button" class="tma-dash__clients-photo-btn" data-nc-photo-btn>' +
+      '<img src="' + ICON + 'User.svg" alt="" class="tma-dash__clients-photo-placeholder" width="120" height="120">' +
+      '<img alt="" class="tma-dash__clients-photo-preview" width="360" height="360">' +
+      '</button>' +
+      '<button type="button" class="tma-dash__clients-photo-remove" data-nc-photo-remove aria-label="Remove photo">' +
+      '<img src="' + ICON + 'Xcircle.svg" alt="" class="tma-dash__clients-photo-remove-icon" width="20" height="20">' +
+      '</button></div>' +
+      '<p class="tma-dash__clients-photo-hint">2×2 inches, square, 600×600 pixels or larger.</p></div>';
+  }
+
+  function ncCustomField(f) {
+    var key = 'custom.' + f.id;
+    if (f.type === 'select') {
+      return ncSelect(key, f.label, f.required, f.options.map(function (o) { return { value: o, label: o }; }));
+    }
+    return ncInput(key, f.label, f.required, { type: f.type === 'number' ? 'number' : (f.type === 'date' ? 'date' : 'text'), max: 1000 });
+  }
+
+  function ncSection(title, body) {
+    return '<section class="tma-portal-section"><h3 class="tma-portal-section__title">' + esc(title) + '</h3>' +
+      '<div class="tma-portal-section__card">' + body + '</div></section>';
+  }
+
+  function renderNewClientForm(settings, options) {
+    var req = {};
+    (settings.fields || []).forEach(function (f) { req[f.key] = !!f.required; });
+    var countries = options.countries || [];
+    var ui = window.TMAPortalUI;
+    var custom = settings.customFields || [];
+
+    var client = ncPhoto(req.passportPhoto) +
+      '<div class="tma-portal-form-grid tma-portal-form-grid--person">' +
+      ncInput('firstName', 'First name', true, { name: true, max: 120 }) +
+      ncInput('lastName', 'Last name', true, { name: true, max: 120 }) +
+      ncSelect('gender', 'Gender', req.gender, (options.genders || []).map(function (g) { return { value: g, label: g }; })) +
+      ncInput('dateOfBirth', 'Date of birth', req.dateOfBirth, { type: 'date' }) +
+      ncSelect('countryOfBirth', 'Country of birth', req.countryOfBirth, countries, 'Select a country') +
+      ncSelect('countryOfResidence', 'Country of residence', req.countryOfResidence, countries, 'Select a country') +
+      ncInput('occupation', 'Occupation', req.occupation, { max: 191 }) +
+      ncInput('passportNumber', 'Passport number', req.passportNumber, { max: 64, placeholder: 'As printed on the bio page' }) +
+      ncInput('netWorth', 'Net worth (USD)', req.netWorth, { inputmode: 'numeric', max: 20, placeholder: 'Whole US dollars' }) +
+      ncInput('email', 'Email address', req.email, { type: 'email' }) +
+      ncInput('phone', 'Phone', req.phone, { type: 'tel', max: 40 }) +
+      '<div class="tma-portal-field">' + ncLabel('Email notifications', false) +
+      (ui && ui.toggle ? ui.toggle(true, 'data-nc-toggle="emailNotifications"', 'Email the client about this file') : '') +
+      '</div>' +
+      '</div>';
+
+    var investment =
+      '<div class="tma-portal-field" role="group" aria-label="Service provider">' + ncLabel('Service provider', true) +
+      '<input type="search" class="tma-users-picker-search" data-nc-provider-search placeholder="Search service providers" autocomplete="off" hidden>' +
+      '<div class="tma-users-picker-list" data-nc-provider-list></div></div>' +
+      '<div class="tma-portal-form-grid tma-portal-form-grid--person">' +
+      ncSelect('investmentType', 'Investment type', req.investmentType, options.investmentTypes || [], 'Select an investment type') +
+      ncSelect('sponsored', 'Sponsored', req.sponsored, [{ value: '1', label: 'Yes' }, { value: '0', label: 'No' }]) +
+      '<div data-nc-other hidden>' + ncInput('investmentTypeOther', 'Specify investment type', false, { max: 191 }) + '</div>' +
+      '<div data-nc-enterprise hidden>' + ncSelect('investmentTypeCategory', 'Enterprise category', false, options.enterpriseCategories || []) + '</div>' +
+      (settings.canAssignCipNumber
+        ? ncInput('cipNumber', 'CIP application number', req.cipNumber, { max: 64, placeholder: 'If the Unit has issued one' })
+        : '') +
+      '</div>';
+
+    return '<div class="tma-dash__clients-cards tma-dash__clients-cards--intake">' +
+      ncSection('Client',
+        '<p class="tma-portal-note">Adds the client to the portal for messages, documents and status, without starting an application or its document checklist.</p>' +
+        client) +
+      ncSection('Investment', investment) +
+      (custom.length
+        ? ncSection('Additional details', '<div class="tma-portal-form-grid tma-portal-form-grid--person">' + custom.map(ncCustomField).join('') + '</div>')
+        : '') +
+      '</div>';
+  }
+
+  function wireNewClientPhoto(mount) {
+    var input = mount.querySelector('[data-nc-photo]');
+    var btn = mount.querySelector('[data-nc-photo-btn]');
+    var preview = mount.querySelector('.tma-dash__clients-photo-preview');
+    btn.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      if (mount._photoUrl) URL.revokeObjectURL(mount._photoUrl);
+      mount._photoUrl = URL.createObjectURL(file);
+      preview.src = mount._photoUrl;
+      btn.setAttribute('data-has-image', 'true');
+    });
+    mount.querySelector('[data-nc-photo-remove]').addEventListener('click', function () {
+      input.value = '';
+      preview.removeAttribute('src');
+      btn.removeAttribute('data-has-image');
+    });
+  }
+
+  function wireNewClientProviders(mount, providers) {
+    var list = mount.querySelector('[data-nc-provider-list]');
+    var search = mount.querySelector('[data-nc-provider-search]');
+    if (providers.length === 1) mount._providerId = providers[0].id;
+    search.hidden = providers.length <= NEW_CLIENT_SEARCH_FROM;
+    var paint = function () {
+      var q = search.value.toLowerCase().trim();
+      var shown = providers.filter(function (p) {
+        return !q || (p.name + ' ' + (p.code || '')).toLowerCase().indexOf(q) !== -1;
+      });
+      list.innerHTML = shown.length ? shown.map(function (p) {
+        var on = mount._providerId === p.id;
+        return '<button type="button" class="tma-users-picker-item"' + (on ? ' data-selected aria-pressed="true"' : ' aria-pressed="false"') +
+          ' data-nc-provider-id="' + esc(p.id) + '">' + providerLogoFace(p.logoUrl, 24) +
+          '<span class="tma-users-picker-item-copy"><strong>' + esc(p.name) + '</strong>' +
+          (p.code ? '<span>' + esc(p.code) + '</span>' : '') + '</span></button>';
+      }).join('') : '<p class="tma-user-info-panel__field-label">' +
+        (providers.length ? 'No service providers match.' : 'No service providers to file under.') + '</p>';
+    };
+    list.addEventListener('click', function (e) {
+      var row = e.target.closest('[data-nc-provider-id]');
+      if (!row) return;
+      mount._providerId = row.getAttribute('data-nc-provider-id');
+      paint();
+    });
+    search.addEventListener('input', paint);
+    paint();
+  }
+
+  // Other asks what it was; Enterprise Project asks which of its categories.
+  function wireNewClientInvestment(mount) {
+    var type = mount.querySelector('[data-nc="investmentType"]');
+    var sync = function () {
+      mount.querySelector('[data-nc-other]').hidden = type.value !== 'other';
+      mount.querySelector('[data-nc-enterprise]').hidden = type.value !== 'enterprise_project';
+    };
+    type.addEventListener('change', sync);
+    sync();
   }
 
   function mountNewClientPage(mount) {
     mount._mounted = true;
-    mount.innerHTML = '<div class="tma-dash__clients-cards tma-dash__clients-cards--intake">' +
-      '<section class="tma-portal-section">' +
-      '<h3 class="tma-portal-section__title">Client</h3>' +
-      '<div class="tma-portal-section__card">' +
-      '<p class="tma-portal-note">Adds the client to the portal for messages, documents and status, without starting an application or its document checklist.</p>' +
-      '<div class="tma-portal-form-grid tma-portal-form-grid--person">' +
-      newClientField('first', 'First name', { required: true, name: true, max: 120 }) +
-      newClientField('last', 'Last name', { required: true, name: true, max: 120 }) +
-      newClientField('email', 'Email', { type: 'email' }) +
-      newClientField('phone', 'Phone', { type: 'tel', max: 40 }) +
-      '<label class="tma-portal-field"><span class="tma-portal-field__label">Service provider' +
-      '<span class="tma-portal-field__required" aria-hidden="true">*</span></span>' +
-      '<select class="tma-portal-select" data-nc-provider aria-required="true"><option value="">Loading…</option></select></label>' +
-      '</div></div></section></div>';
-
-    var select = mount.querySelector('[data-nc-provider]');
-    // The firms this reader may file under: the same list the intake form offers.
-    clientsFetch('/portal/cip/applications/form?phase=pre_approval')
-      .then(function (form) {
-        var providers = (form && form.providers) || [];
-        select.innerHTML = (providers.length === 1 ? '' : '<option value="">Select a service provider</option>') +
-          providers.map(function (p) {
-            return '<option value="' + esc(p.id) + '">' + esc(p.name) + (p.code ? ' (' + esc(p.code) + ')' : '') + '</option>';
-          }).join('');
-      })
-      .catch(function () {
-        select.innerHTML = '<option value="">Could not load service providers</option>';
-      });
-    setTimeout(function () {
-      var first = mount.querySelector('[data-nc-first]');
+    mount.innerHTML = '<p class="tma-portal-note">Loading the form…</p>';
+    Promise.all([
+      clientsFetch('/portal/cip/new-client-form'),
+      clientsFetch('/portal/cip/applications/form?phase=pre_approval'),
+    ]).then(function (res) {
+      var settings = res[0] || {};
+      var options = res[1] || {};
+      mount._settings = settings;
+      mount.innerHTML = renderNewClientForm(settings, options);
+      wireNewClientPhoto(mount);
+      wireNewClientProviders(mount, options.providers || []);
+      wireNewClientInvestment(mount);
+      var first = mount.querySelector('[data-nc="firstName"]');
       if (first && !mount.contains(document.activeElement)) first.focus();
-    }, 50);
+    }).catch(function () {
+      mount._mounted = false;
+      mount.innerHTML = '<p class="tma-portal-note">Could not load the New Client form. Refresh to try again.</p>';
+    });
+  }
+
+  function newClientBody(mount) {
+    var form = new FormData();
+    mount.querySelectorAll('[data-nc]').forEach(function (el) {
+      var key = el.getAttribute('data-nc');
+      var value = String(el.value || '').trim();
+      if (key === 'investmentTypeCategory' || key === 'investmentTypeOther') return;
+      if (key === 'netWorth') value = value.replace(/[^\d]/g, '');
+      if (value === '') return;
+      var m = /^custom\.(.+)$/.exec(key);
+      form.append(m ? 'custom[' + m[1] + ']' : key, value);
+    });
+    var type = (mount.querySelector('[data-nc="investmentType"]') || {}).value;
+    var detail = type === 'other' ? '[data-nc="investmentTypeOther"]'
+      : (type === 'enterprise_project' ? '[data-nc="investmentTypeCategory"]' : null);
+    if (detail && mount.querySelector(detail).value) form.append('investmentTypeOther', mount.querySelector(detail).value);
+    var toggle = mount.querySelector('[data-nc-toggle="emailNotifications"]');
+    if (toggle) form.append('emailNotifications', toggle.checked ? '1' : '0');
+    if (mount._providerId) form.append('providerId', mount._providerId);
+    var photo = mount.querySelector('[data-nc-photo]');
+    if (photo && photo.files && photo.files[0]) form.append('passportPhoto', photo.files[0]);
+    return form;
+  }
+
+  function markNewClientErrors(mount, errors) {
+    mount.querySelectorAll('[data-nc-field].is-invalid').forEach(function (el) { el.classList.remove('is-invalid'); });
+    Object.keys(errors || {}).forEach(function (key) {
+      var field = mount.querySelector('[data-nc-field="' + key.replace(/"/g, '') + '"]');
+      if (field) field.classList.add('is-invalid');
+    });
   }
 
   function submitNewClientPage(mount, btn) {
-    var val = function (k) { var el = mount.querySelector('[data-nc-' + k + ']'); return el ? el.value.trim() : ''; };
-    var body = {
-      firstName: val('first'),
-      lastName: val('last'),
-      email: val('email') || null,
-      phone: val('phone') || null,
-      providerId: val('provider'),
-    };
-    if (!body.firstName || !body.lastName) { clientsToast('Enter the client’s first and last name.', 'negative'); return; }
-    if (!body.providerId) { clientsToast('Choose the client’s service provider.', 'negative'); return; }
+    if (!mount._settings) return;
+    var first = (mount.querySelector('[data-nc="firstName"]') || {}).value || '';
+    var last = (mount.querySelector('[data-nc="lastName"]') || {}).value || '';
+    if (!first.trim() || !last.trim()) { clientsToast('Enter the client’s first and last name.', 'negative'); return; }
+    if (!mount._providerId) { clientsToast('Choose the client’s service provider.', 'negative'); return; }
     if (btn) btn.disabled = true;
 
-    clientsFetch('/portal/cip/client-profiles', { method: 'POST', json: body })
+    clientsFetch('/portal/cip/client-profiles', { method: 'POST', body: newClientBody(mount) })
       .then(function (res) {
         var made = (res && res.application) || {};
         clientsToast('Client ' + (made.number || '') + ' added.', 'positive');
@@ -11475,6 +11644,8 @@
       })
       .catch(function (err) {
         if (btn) btn.disabled = false;
+        var errors = err && err.data && err.data.errors;
+        markNewClientErrors(mount, errors);
         clientsToast((err && err.message) || 'Could not add this client.', 'negative');
       });
   }
@@ -21052,6 +21223,7 @@
     'clienthub-access': { title: 'Access' },
     'service-teams': { title: 'Service Teams' },
     'custom-fields': { title: 'Custom Fields' },
+    'new-client-form': { title: 'New Client Form' },
     'cip-documents': { title: 'Document Requirements' },
     'cip-letters': { title: 'Granted And Denied Letters' },
     'cip-distribution': { title: 'Distribution Group' },

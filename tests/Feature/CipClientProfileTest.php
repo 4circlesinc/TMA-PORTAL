@@ -9,6 +9,8 @@ use App\Models\Company;
 use App\Models\User;
 use App\Support\Access\Role;
 use App\Support\Cip\Applications;
+use App\Support\Cip\NewClientForm;
+use App\Support\Clients\ClientCustomFields;
 use App\Support\Cip\Phase;
 use App\Support\Cip\Status;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -30,6 +32,8 @@ class CipClientProfileTest extends TestCase
     {
         parent::setUp();
         config(['services.cip.enabled' => true]);
+        // The definitions are memoised statically; one test's fields must not reach the next.
+        ClientCustomFields::flush();
     }
 
     private function user(string $type, string $email = 'ada@example.com'): User
@@ -164,5 +168,104 @@ class CipClientProfileTest extends TestCase
         $this->create($staff, ['firstName' => ''])->assertStatus(422)->assertJsonValidationErrors('firstName');
         $this->create($staff, ['providerId' => 'not-a-provider'])->assertStatus(422);
         $this->assertSame(0, CipApplication::count());
+    }
+    public function test_a_new_client_keeps_every_field_from_the_form(): void
+    {
+        $staff = $this->user(Role::ADMINISTRATOR);
+
+        $body = $this->create($staff, [
+            'gender' => 'Female',
+            'dateOfBirth' => '1990-04-12',
+            'countryOfBirth' => 'Jamaica',
+            'countryOfResidence' => 'Jamaica',
+            'occupation' => 'Engineer',
+            'passportNumber' => 'P1234567',
+            'netWorth' => 2500000,
+            'emailNotifications' => false,
+            'investmentType' => array_key_first(\App\Support\Cip\InvestmentType::ALL),
+            'sponsored' => 0,
+            'cipNumber' => 'CIP-0042',
+        ])->assertCreated()->json('application');
+
+        $application = CipApplication::where('uuid', $body['id'])->firstOrFail();
+        $person = $application->people()->firstOrFail();
+        $this->assertSame('Female', $person->gender);
+        $this->assertSame('1990-04-12', $person->date_of_birth->toDateString());
+        $this->assertSame('Jamaica', $person->country_of_residence);
+        $this->assertSame('Engineer', $person->occupation);
+        $this->assertSame('P1234567', $person->passport_number);
+        $this->assertSame('2500000', (string) $person->net_worth);
+        $this->assertFalse($person->email_notifications);
+        $this->assertNotNull($person->region);
+        $this->assertSame(array_key_first(\App\Support\Cip\InvestmentType::ALL), $application->investment_type);
+        $this->assertFalse((bool) $application->sponsored);
+        $this->assertSame('CIP-0042', $application->fresh()->cip_number);
+    }
+
+    public function test_an_administrator_decides_which_new_client_fields_are_required(): void
+    {
+        $admin = $this->user(Role::ADMINISTRATOR);
+
+        $this->actingAs($admin)->putJson('/portal/cip/new-client-form', ['required' => ['gender', 'occupation']])
+            ->assertOk()
+            ->assertJsonPath('fields.0.key', 'passportPhoto');
+        $this->assertSame(['gender', 'occupation'], NewClientForm::required());
+
+        $this->create($admin)->assertStatus(422)->assertJsonValidationErrors(['gender', 'occupation']);
+        $this->create($admin, ['gender' => 'Male', 'occupation' => 'Pilot'])->assertCreated();
+    }
+
+    public function test_only_an_administrator_changes_the_new_client_form(): void
+    {
+        $officer = $this->user(Role::REVIEWING_OFFICER);
+
+        $this->actingAs($officer)->getJson('/portal/cip/new-client-form')->assertOk()
+            ->assertJsonPath('canEdit', false);
+        $this->actingAs($officer)->putJson('/portal/cip/new-client-form', ['required' => ['gender']])
+            ->assertForbidden();
+        $this->assertSame([], NewClientForm::required());
+    }
+
+    public function test_unknown_fields_cannot_be_made_required(): void
+    {
+        $admin = $this->user(Role::ADMINISTRATOR);
+
+        $this->actingAs($admin)->putJson('/portal/cip/new-client-form', ['required' => ['gender', 'firstName', 'nope']])
+            ->assertOk();
+        $this->assertSame(['gender'], NewClientForm::required());
+    }
+
+    public function test_custom_client_fields_are_saved_and_required_ones_enforced(): void
+    {
+        $admin = $this->user(Role::ADMINISTRATOR);
+        $field = ClientCustomFields::create('Referral source', 'select', ['Website', 'Agent'], true);
+
+        $this->create($admin)->assertStatus(422)->assertJsonValidationErrors('custom.'.$field['id']);
+
+        $body = $this->create($admin, ['custom' => [$field['id'] => 'Agent']])->assertCreated()->json('application');
+
+        $client = CipApplication::where('uuid', $body['id'])->firstOrFail()->client;
+        $this->assertSame('Agent', $client->data[ClientCustomFields::VALUE_KEY][$field['id']] ?? null);
+    }
+    public function test_a_passport_photo_becomes_the_new_clients_face(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake(config('filesystems.avatar_disk', 'public'));
+        $admin = $this->user(Role::ADMINISTRATOR);
+
+        $img = imagecreatetruecolor(600, 600);
+        imagefill($img, 0, 0, imagecolorallocate($img, 200, 210, 220));
+        $path = tempnam(sys_get_temp_dir(), 'cip').'.jpg';
+        imagejpeg($img, $path, 90);
+        $photo = new \Illuminate\Http\UploadedFile($path, 'photo.jpg', 'image/jpeg', null, true);
+
+        $this->create($admin);
+        $body = $this->actingAs($admin)->post('/portal/cip/client-profiles', [
+            'firstName' => 'Lena', 'lastName' => 'Park', 'providerId' => $this->provider->uuid,
+            'passportPhoto' => $photo,
+        ], ['Accept' => 'application/json'])->assertCreated()->json('application');
+
+        $application = CipApplication::where('uuid', $body['id'])->firstOrFail();
+        $this->assertNotNull($application->people()->first()?->photo_url, 'the person wears the photo');
+        $this->assertNotNull($application->client?->photo_url, 'the hub client wears the photo');
     }
 }

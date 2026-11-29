@@ -115,6 +115,7 @@
     'clienthub-access': 'settings.clientHub',
     'service-teams': 'settings.clientHub',
     'custom-fields': 'settings.clientHub',
+    'new-client-form': 'settings.clientHub',
     'cip-documents': 'settings.clientHub',
     'cip-letters': 'settings.clientHub',
     'cip-distribution': 'settings.clientHub',

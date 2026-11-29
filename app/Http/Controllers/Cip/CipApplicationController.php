@@ -9,6 +9,7 @@ use App\Models\CipPerson;
 use App\Models\CipProvider;
 use App\Models\Client;
 use App\Models\ClientAssignment;
+use App\Models\Company;
 use App\Models\FileItem;
 use App\Models\User;
 use App\Support\Access\Role;
@@ -145,8 +146,19 @@ class CipApplicationController extends Controller
             $phase = $requested;
         }
 
-        $providers = Intake::providersFor($user)
-            ->map(fn (CipProvider $p) => ['id' => $p->uuid, 'name' => $p->name, 'code' => $p->code])
+        $firms = Intake::providersFor($user);
+        // Each firm's company logo, in one query, for the provider picker's faces.
+        $logos = Company::query()
+            ->whereIn('id', $firms->pluck('company_id')->filter()->unique()->values())
+            ->whereNotNull('logo_url')
+            ->pluck('logo_url', 'id');
+        $providers = $firms
+            ->map(fn (CipProvider $p) => [
+                'id' => $p->uuid,
+                'name' => $p->name,
+                'code' => $p->code,
+                'logoUrl' => $p->company_id ? ($logos[$p->company_id] ?? null) : null,
+            ])
             ->values();
 
         return response()->json([

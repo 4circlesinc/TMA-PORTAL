@@ -678,6 +678,8 @@ Route::middleware(['auth', 'verified', 'profile.complete', 'account.approved', '
         Route::post('/applications/{uuid}/qr-submitted', [CipTransitionController::class, 'qrSubmitted'])
             ->name('applications.qr-submitted');
         // New Client: a client profile, not an application.
+        Route::get('/new-client-form', [CipClientProfileController::class, 'form'])->name('new-client-form');
+        Route::put('/new-client-form', [CipClientProfileController::class, 'saveForm'])->name('new-client-form.save');
         Route::post('/client-profiles', [CipClientProfileController::class, 'store'])->name('client-profiles.store');
         Route::patch('/client-profiles/{uuid}', [CipClientProfileController::class, 'update'])->name('client-profiles.update');
         // Document corrections after approval: a flag beside the status, never a move.

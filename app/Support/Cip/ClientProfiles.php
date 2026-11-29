@@ -7,7 +7,10 @@ use App\Models\CipEvent;
 use App\Models\CipPerson;
 use App\Models\CipProvider;
 use App\Models\User;
+use App\Support\Clients\ClientCustomFields;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * New Client: a person brought into the portal without a full application.
@@ -23,38 +26,87 @@ use Illuminate\Support\Facades\DB;
 class ClientProfiles
 {
     /**
-     * @param  array{firstName: string, lastName: string, email?: ?string, phone?: ?string}  $data
+     * The person fields the New Client form shares with the application's
+     * main applicant, written to the same columns.
+     */
+    private const PERSON_FIELDS = [
+        'gender', 'dateOfBirth', 'countryOfBirth', 'countryOfResidence',
+        'occupation', 'passportNumber', 'netWorth',
+    ];
+
+    /**
+     * @param  array<string, mixed>  $data  validated by {@see NewClientForm::rules()}
      */
     public static function create(CipProvider $provider, User $creator, array $data): CipApplication
     {
         return DB::transaction(function () use ($provider, $creator, $data) {
+            $type = $data['investmentType'] ?? null;
             $application = Applications::create($provider, $creator, [
                 'client_profile' => true,
-                'sponsored' => false,
+                'sponsored' => (bool) ($data['sponsored'] ?? false),
+                'investment_type' => $type,
+                'investment_type_other' => InvestmentType::otherFor($type, $data['investmentTypeOther'] ?? null),
             ]);
 
-            CipPerson::create([
+            $person = CipPerson::create(array_merge([
                 'application_id' => $application->id,
                 'role' => CipPerson::ROLE_MAIN_APPLICANT,
                 'first_name' => trim($data['firstName']),
                 'last_name' => trim($data['lastName']),
                 'email' => $data['email'] ?? null,
-            ]);
+                'email_notifications' => (bool) ($data['emailNotifications'] ?? true),
+            ], self::personColumns($data)));
+
+            if (filled($data['countryOfResidence'] ?? null)) {
+                $person->forceFill(['region' => Countries::region($data['countryOfResidence'])])->save();
+            }
+
+            if (filled($data['cipNumber'] ?? null) && CipAccess::canAssignCipNumber($creator)) {
+                Submission::adopt($application, $creator, (string) $data['cipNumber']);
+            }
 
             $application->load('people');
             Tree::provision($application, $creator);
 
-            // The hub client record carries the contact details.
+            // The hub client record carries the contact details and the custom fields.
             $client = $application->refresh()->client;
             if ($client) {
                 $client->forceFill(array_filter([
                     'email' => $data['email'] ?? null,
                     'phone' => $data['phone'] ?? null,
                 ]))->save();
+
+                if (is_array($data['custom'] ?? null)) {
+                    $blob = is_array($client->data) ? $client->data : [];
+                    $blob[ClientCustomFields::VALUE_KEY] = $data['custom'];
+                    $client->forceFill(['data' => ClientCustomFields::sanitise($blob)])->save();
+                }
+            }
+
+            // A face for the client, the same likeness an applicant's photo gives.
+            if (($data['passportPhoto'] ?? null) instanceof UploadedFile) {
+                PassportPhoto::applyToPerson($person, (string) file_get_contents($data['passportPhoto']->getRealPath()));
+                // applyToPerson reaches the client through a relation loaded
+                // before the client was provisioned, so set it here too.
+                $client?->forceFill(['photo_url' => $person->photo_url])->save();
             }
 
             return $application->refresh();
         });
+    }
+
+    /** @return array<string, mixed> */
+    private static function personColumns(array $data): array
+    {
+        $columns = [];
+        foreach (self::PERSON_FIELDS as $field) {
+            $value = $data[$field] ?? null;
+            if ($value !== null && $value !== '') {
+                $columns[Str::snake($field)] = is_string($value) ? trim($value) : $value;
+            }
+        }
+
+        return $columns;
     }
 
     /**

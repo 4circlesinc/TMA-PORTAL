@@ -524,6 +524,20 @@ class CipIntakeTest extends TestCase
             ->assertStatus(422);
     }
 
+    public function test_the_form_offers_each_provider_with_its_logo(): void
+    {
+        $logo = Company::create(['uid' => 'galaxy', 'name' => 'Galaxy', 'logo_url' => 'https://example.test/galaxy.png']);
+        $this->provider('GAL', $logo);
+        $this->provider('BLU');
+
+        $providers = collect($this->actingAs($this->user(Role::ADMINISTRATOR))
+            ->getJson('/portal/cip/applications/form')->assertOk()->json('providers'))
+            ->keyBy('code');
+
+        $this->assertSame('https://example.test/galaxy.png', $providers['GAL']['logoUrl']);
+        $this->assertNull($providers['BLU']['logoUrl']);
+    }
+
     public function test_a_provider_contact_can_file_a_post_approval_application(): void
     {
         $company = Company::create(['uid' => 'galaxy', 'name' => 'Galaxy']);
