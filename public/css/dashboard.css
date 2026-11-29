@@ -20455,11 +20455,22 @@ body:has(.tma-dash__messages-select-bar) .tma-bespoke:not(.is-open) {
   color: var(--color-text-primary);
 }
 
+/* A name too long to share its line pushes the status chips onto the line
+   below, then ends in an ellipsis rather than breaking. */
 .tma-dash__clients-profile-name-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-8);
+  gap: var(--space-4) var(--space-8);
   min-width: 0;
+}
+
+.tma-dash__clients-profile-name-row .tma-dash__clients-profile-name {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tma-dash__clients-profile-name-row .tma-portal-status--inline {

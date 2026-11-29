@@ -2329,9 +2329,19 @@
         return show.comments !== false && canReach('workflows.view') ? renderComments() : '';
       },
     };
-    return tileOrder().map(function (id) {
-      return renderers[id] ? renderers[id]() : '';
-    }).join('');
+    var drawn = tileOrder().map(function (id) {
+      return { id: id, html: renderers[id] ? renderers[id]() : '' };
+    }).filter(function (t) { return t.html; });
+    return pinCipSecond(drawn).map(function (t) { return t.html; }).join('');
+  }
+
+  // The Pre-Approval Applications card is always the second tile shown,
+  // whatever order the board was saved in.
+  function pinCipSecond(drawn) {
+    var cip = drawn.filter(function (t) { return t.id === 'cipStatus'; })[0];
+    if (!cip) return drawn;
+    var rest = drawn.filter(function (t) { return t !== cip; });
+    return rest.slice(0, 1).concat([cip], rest.slice(1));
   }
 
   /*

@@ -7695,74 +7695,11 @@
           '<img src="' + ICONS.PencilSimple + '" alt=""><span>Edit</span></button>'
         : '<button type="button" class="tma-dash__clients-edit-btn" data-clients-edit>' +
           '<img src="' + ICONS.PencilSimple + '" alt=""><span>Edit</span></button>') +
-      '<div class="tma-dash__clients-message-wrap" data-clients-message-wrap>' +
-      '<button type="button" class="tma-dash__clients-message-btn" data-clients-message aria-haspopup="menu" aria-expanded="' +
-      (state && state.messageMenuOpen ? 'true' : 'false') + '">' +
-      '<img src="' + ICONS.ChatTeardropDots + '" alt=""><span>Message</span>' +
-      '<img class="tma-dash__clients-message-caret" src="' + ICONS.CaretDown + '" alt="" width="12" height="12" aria-hidden="true">' +
-      '</button>' +
-      '<div class="tma-dash__menu tma-dash__clients-message-menu" data-clients-message-menu' +
-      (state && state.messageMenuOpen ? '' : ' hidden') +
-      ' role="menu" aria-label="Message">' +
-      renderMessageChooser(c, state) +
-      '</div></div>' +
+      // One press straight into the chat, no chooser: see messageFromToolbar.
+      '<button type="button" class="tma-dash__clients-message-btn" data-clients-message>' +
+      '<img src="' + ICONS.ChatTeardropDots + '" alt=""><span>Message</span></button>' +
       '</div></div>'
     );
-  }
-
-  /*
-   * Who the Message button can reach from this applicant.
-   *
-   * The provider thread is the usual destination, staff talk to the firm
-   * about the file. Messaging the person themselves is offered only when
-   * they have a portal login.
-   */
-  function renderMessageChooser(c, state) {
-    var opts = (state && state.conversationOptions) || null;
-    // A retry after a failed load keeps the last (failed) options around, so
-    // ask whether a fetch is in flight rather than only whether we have none:
-    // otherwise reopening the menu shows the stale error while it reloads.
-    if (!opts || (state && state.conversationsLoading)) {
-      return '<div class="tma-dash__menu-item tma-dash__menu-item--muted" role="menuitem" aria-disabled="true">Loading…</div>';
-    }
-
-    var items = [];
-    var provider = opts.provider || {};
-    var person = opts.person || {};
-    /* On the provider's own side of the thread, the firm is who they reach —
-       "the service provider" would be them describing themselves. */
-    var providerLabel = provider.viewerIsProvider
-      ? 'Message about ' + (c.name || 'this applicant')
-      : (provider.companyName
-        ? 'Message ' + provider.companyName + ' about ' + (c.name || 'this applicant')
-        : 'Message the service provider about ' + (c.name || 'this applicant'));
-    /* Nobody at the firm signs in yet: what staff write still reaches them,
-       as the email every message on the application sends. */
-    var providerMeta = provider.available
-      ? (provider.byEmail ? 'No one there has a portal login yet, so they’ll get it by email.' : '')
-      : provider.reason;
-    items.push(messageChooserItem('provider', providerLabel, provider.available, providerMeta));
-
-    if (person.available) {
-      items.push(messageChooserItem('person', 'Message ' + (person.name || c.name) + ' privately', true, ''));
-    }
-
-    return items.join('');
-  }
-
-  function messageChooserItem(kind, label, available, meta) {
-    var metaHtml = meta ? '<span class="tma-dash__clients-message-choice-meta">' + esc(meta) + '</span>' : '';
-
-    if (!available) {
-      return '<div class="tma-dash__menu-item tma-dash__menu-item--muted" role="menuitem" aria-disabled="true">' +
-        '<span class="tma-dash__clients-message-choice-label">' + esc(label) + '</span>' +
-        metaHtml +
-        '</div>';
-    }
-
-    return '<button type="button" class="tma-dash__menu-item" role="menuitem" data-clients-message-with="' +
-      esc(kind) + '">' +
-      '<span class="tma-dash__clients-message-choice-label">' + esc(label) + '</span>' + metaHtml + '</button>';
   }
 
   /* Invite / resend, right next to Edit and Message.
@@ -10303,8 +10240,8 @@
           }]
         : []);
     if (window.TMAPersonCard && window.TMAPersonCard.faces) {
-      // One person keeps their name; several are just the overlapping faces, named on hover.
-      return window.TMAPersonCard.faces(people, { emptyLabel: 'Unassigned', names: 'single' });
+      // The picture only. The name is on the card that opens from the face.
+      return window.TMAPersonCard.faces(people, { emptyLabel: 'Unassigned', names: 'none' });
     }
     return esc(people.map(function (p) { return p.first || p.name; }).join(', ') || 'Unassigned');
   }
@@ -21658,21 +21595,9 @@
       messageBtn.addEventListener('click', function (e) {
         e.preventDefault();
         e.stopPropagation();
-        state.messageMenuOpen = !state.messageMenuOpen;
-        if (state.messageMenuOpen) ensureConversationsLoaded(state, render, { quiet: true });
-        if (usesPagedClientsFlow(state)) render();
-        else render({ detailOnly: true });
+        messageFromToolbar(state, render);
       });
     }
-
-    unwiredAllClientsChrome(root, '[data-clients-message-with]').forEach(function (item) {
-      item.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        closeClientMessageMenu(root);
-        openApplicantConversation(state, render, item.getAttribute('data-clients-message-with'));
-      });
-    });
 
     wireClientMessageMenuCloser();
 
@@ -23649,6 +23574,36 @@
       state.conversationsLoading = false;
       if (usesPagedClientsFlow(state)) render();
       else render({ detailOnly: true });
+    });
+  }
+
+  /*
+   * Message, one press: the service provider's conversation about this file,
+   * or, where there is no provider to reach, the private one with the person.
+   * The options are fetched first when this file's are not already loaded.
+   */
+  function messageFromToolbar(state, render) {
+    if (!state.selectedId) return;
+    var pick = function (o) {
+      o = o || {};
+      var kind = o.provider && o.provider.available ? 'provider'
+        : (o.person && o.person.available ? 'person' : null);
+      if (!kind) {
+        clientsToast((o.provider && o.provider.reason) || 'There is no one to message on this file yet.', 'negative');
+        return;
+      }
+      openApplicantConversation(state, render, kind);
+    };
+    if (state.conversationOptions && state.conversationsLoadedFor === state.selectedId && !state.conversationsLoading) {
+      pick(state.conversationOptions);
+      return;
+    }
+    var id = state.selectedId;
+    ClientsAPI.conversations(id).then(function (data) {
+      if (state.selectedId !== id) return;
+      pick(data && data.options);
+    }).catch(function () {
+      clientsToast('Conversation could not be opened', 'negative');
     });
   }
 
