@@ -136,6 +136,57 @@ class EmailLoginCodeTest extends TestCase
         Mail::assertNotSent(Postcard::class, fn (Postcard $mail) => ($mail->payload['code'] ?? null) !== null);
     }
 
+    public function test_staging_skips_the_email_code_for_the_named_sign_in(): void
+    {
+        $user = $this->user();
+        $user->forceFill(['email' => 'vtfslu@gmail.com'])->save();
+        $this->priorLogin($user);
+        config(['app.url' => 'http://tma-portal-staging-mvw5lh.laravel.cloud']);
+
+        Mail::fake();
+
+        $this->withCookie(StaySignedIn::COOKIE, 'yes')
+            ->post('/auth/login', [
+                'email' => $user->email,
+                'password' => 'password',
+            ])
+            ->assertRedirect('/');
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_staging_still_sends_the_email_code_to_anyone_else(): void
+    {
+        $user = $this->user();
+        $this->priorLogin($user);
+        config(['app.url' => 'http://tma-portal-staging-mvw5lh.laravel.cloud']);
+
+        Mail::fake();
+
+        $this->withCookie(StaySignedIn::COOKIE, 'yes')
+            ->post('/auth/login', [
+                'email' => $user->email,
+                'password' => 'password',
+            ])
+            ->assertRedirect(route('login-code.show'));
+    }
+
+    public function test_the_named_sign_in_still_gets_the_email_code_off_staging(): void
+    {
+        $user = $this->user();
+        $user->forceFill(['email' => 'vtfslu@gmail.com'])->save();
+        $this->priorLogin($user);
+
+        Mail::fake();
+
+        $this->withCookie(StaySignedIn::COOKIE, 'yes')
+            ->post('/auth/login', [
+                'email' => $user->email,
+                'password' => 'password',
+            ])
+            ->assertRedirect(route('login-code.show'));
+    }
+
     public function test_an_account_not_listed_for_app_review_still_gets_the_email_code(): void
     {
         $user = $this->user();
