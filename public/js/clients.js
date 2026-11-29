@@ -2659,9 +2659,9 @@
     // VoiceOver and as the hover title.
     return '<button type="button" class="tma-dash__filter-drop tma-dash__unread-first" data-cip-unread-first' +
       ' role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '"' +
-      ' aria-label="Unread messages first" title="Unread messages first">' +
+      ' aria-label="Unread first" title="Show files with unread messages first">' +
       '<span class="tma-filter-popover__check" aria-hidden="true"></span>' +
-      '<span class="tma-dash__unread-first-label">Unread messages</span></button>';
+      '<span class="tma-dash__unread-first-label">Unread first</span></button>';
   }
 
   /*
@@ -2674,9 +2674,9 @@
 
     return '<button type="button" class="tma-dash__filter-drop tma-dash__unread-first tma-dash__only-mine" data-cip-only-mine' +
       ' role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '"' +
-      ' aria-label="Only My Applications" title="Only My Applications">' +
+      ' aria-label="Mine" title="Only applications assigned to me">' +
       '<span class="tma-filter-popover__check" aria-hidden="true"></span>' +
-      '<span class="tma-dash__unread-first-label">Only My Applications</span>' +
+      '<span class="tma-dash__unread-first-label">Mine</span>' +
       '<span class="tma-dash__only-mine-short" aria-hidden="true">Mine</span></button>';
   }
 
@@ -7687,6 +7687,7 @@
           '<img src="' + ICONS.FolderNotch + '" alt=""><span>Open folder</span></button>'
         : '') +
       inviteToolbarBtn(c, state) +
+      renderCorrectionRequestButton(app) +
       // Edit opens the application in the form it was filed with, not the
       // hub's contact record, the applicant IS the application here.
       (applicationFor(c.id)
@@ -10479,10 +10480,7 @@
   function renderCorrectionActions(app) {
     var html = '';
     var open = openCorrectionRows(app);
-    if (app.canRequestCorrection) {
-      html += '<button type="button" class="tma-dash__clients-appbar-action" data-cip-correction="request">' +
-        'Correction Required</button>';
-    }
+    // Correction Required sits in the header toolbar, see renderCorrectionRequestButton.
     if (app.canReceiveCorrection) {
       var filed = open.filter(function (c) { return c.fileName; });
       if (filed.length) {
@@ -10788,6 +10786,14 @@
    * An icon and a <span> like its neighbours, so it folds to a glyph with
    * them on a narrow screen. The label then lives on in the title.
    */
+  // Light pill like Edit, so it reads as a detour, not the step forward.
+  function renderCorrectionRequestButton(app) {
+    if (!app || !app.canRequestCorrection) return '';
+    return '<button type="button" class="tma-dash__clients-edit-btn" data-cip-correction="request"' +
+      ' title="Correction Required" aria-label="Correction Required">' +
+      '<img src="' + ICON + 'ArrowBendUpLeft.svg" alt=""><span>Correction Required</span></button>';
+  }
+
   function renderPostApprovalAction(app) {
     if (!canEnterPostApproval()) return '';
     if (app.phase === 'post_approval') return '';

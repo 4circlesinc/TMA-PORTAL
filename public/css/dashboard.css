@@ -22420,6 +22420,13 @@ a.tma-dash__clients-edit-btn--accent:visited {
   background: #166534;
 }
 
+/* The file header's pills, a touch taller and wider than the shared 4px/12px.
+   The phone rule (icon-only, 36px square) outranks this one. */
+.tma-dash__clients-profile-actions .tma-dash__clients-message-btn,
+.tma-dash__clients-profile-actions .tma-dash__clients-edit-btn {
+  padding: calc(var(--space-4) + 3px) calc(var(--space-12) + 3px);
+}
+
 .tma-dash__clients-message-wrap {
   position: relative;
   display: inline-flex;
