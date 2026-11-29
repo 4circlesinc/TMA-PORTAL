@@ -11463,8 +11463,10 @@
     var ui = window.TMAPortalUI;
     var custom = settings.customFields || [];
 
+    // Three to a row (two, then one, as the window narrows): no document
+    // column sits beside these, so the person grid's two would only stretch.
     var client = ncPhoto(req.passportPhoto) +
-      '<div class="tma-portal-form-grid tma-portal-form-grid--person">' +
+      '<div class="tma-portal-form-grid">' +
       ncInput('firstName', 'First name', true, { name: true, max: 120 }) +
       ncInput('lastName', 'Last name', true, { name: true, max: 120 }) +
       ncSelect('gender', 'Gender', req.gender, (options.genders || []).map(function (g) { return { value: g, label: g }; })) +
@@ -11481,11 +11483,12 @@
       '</div>' +
       '</div>';
 
+    // The application's Investment row: provider first, the rest beside it.
     var investment =
+      '<div class="tma-portal-form-grid tma-portal-form-grid--investment">' +
       '<div class="tma-portal-field" role="group" aria-label="Service provider">' + ncLabel('Service provider', true) +
       '<input type="search" class="tma-users-picker-search" data-nc-provider-search placeholder="Search service providers" autocomplete="off" hidden>' +
       '<div class="tma-users-picker-list" data-nc-provider-list></div></div>' +
-      '<div class="tma-portal-form-grid tma-portal-form-grid--person">' +
       ncSelect('investmentType', 'Investment type', req.investmentType, options.investmentTypes || [], 'Select an investment type') +
       ncSelect('sponsored', 'Sponsored', req.sponsored, [{ value: '1', label: 'Yes' }, { value: '0', label: 'No' }]) +
       '<div data-nc-other hidden>' + ncInput('investmentTypeOther', 'Specify investment type', false, { max: 191 }) + '</div>' +
@@ -11501,7 +11504,7 @@
         client) +
       ncSection('Investment', investment) +
       (custom.length
-        ? ncSection('Additional details', '<div class="tma-portal-form-grid tma-portal-form-grid--person">' + custom.map(ncCustomField).join('') + '</div>')
+        ? ncSection('Additional details', '<div class="tma-portal-form-grid">' + custom.map(ncCustomField).join('') + '</div>')
         : '') +
       '</div>';
   }

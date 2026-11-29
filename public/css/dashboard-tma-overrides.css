@@ -4097,3 +4097,6 @@ body::-webkit-scrollbar,
 .tma-dash__toolbar-bulk.is-icons .tma-dash__clients-folders-add {
   padding: var(--space-4);
 }
+
+/* New Client: the provider picker sits in the Investment row, level with the selects beside it. */
+.tma-portal-form-grid--investment .tma-users-picker-list { margin: 0; }
