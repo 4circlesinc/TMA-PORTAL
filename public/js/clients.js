@@ -7112,6 +7112,7 @@
   function cipCorrectionBadge(app) {
     var c = app && app.correction;
     if (!c || !c.label || c.state === 'pending') return '';
+    if (app.phase === 'post_approval' || app.status === 'post_approval') return '';
     var docs = (c.documents || []).join(', ');
     var text = c.label + (docs ? ' \u00b7 ' + docs : '');
 
@@ -7124,15 +7125,17 @@
     var pending = pendingCorrectionLabel(app);
     var label = esc(pending || app.statusLabel);
     var tone = esc(pending ? 'amber' : (app.statusTone || 'neutral'));
+    var fit = pending ? ' tma-cip-status-chip--correction' : '';
+    var tip = pending ? ' title="' + label + '"' : '';
     if (!canChangeCipStatus(app)) {
       return '<span class="tma-portal-status tma-portal-status--' +
-        tone +
-        ' tma-portal-status--inline">' + label + '</span>';
+        tone + fit +
+        ' tma-portal-status--inline"' + tip + '>' + label + '</span>';
     }
 
     return '<button type="button" class="tma-portal-status tma-portal-status--' +
-      tone +
-      ' tma-portal-status--inline tma-cip-status-chip" data-cip-status-chip' +
+      tone + fit +
+      ' tma-portal-status--inline tma-cip-status-chip"' + tip + ' data-cip-status-chip' +
       ' data-cip-app="' + esc(app.id || '') + '"' +
       ' data-cip-client="' + esc(app.clientUid || '') + '"' +
       ' aria-haspopup="menu" aria-label="Change status, currently ' +
@@ -10515,11 +10518,11 @@
         '<label class="tma-dash__clients-field-label" for="cip-correction-notes">Additional notes (optional)</label>' +
         '<textarea id="cip-correction-notes" class="tma-dash__clients-field-textarea" data-cip-correction-notes rows="2" maxlength="2000"></textarea>' +
         '</div>' +
-        (receiving ? cipStatusAttachmentHtml(cipAttachmentPlace(app)) : '') +
+        cipStatusAttachmentHtml(cipAttachmentPlace(app)) +
         '<p class="tma-portal-modal__text">' +
         (receiving
           ? 'The corrected document is saved in ' + cipAttachmentPlace(app) + '. The file keeps its current status.'
-          : 'Pending Correction replaces the status until the corrected document is received. The file stays in its place in the queue.') +
+          : 'An attachment is saved in ' + cipAttachmentPlace(app) + '. Pending Correction replaces the status until the corrected document is received.') +
         '</p>' +
         '<div class="tma-portal-modal__foot">' +
         '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-cip-correction-cancel>Cancel</button>' +
@@ -10527,7 +10530,7 @@
         (receiving ? 'Record received' : 'Request correction') + '</button>' +
         '</div>',
       onMount: function (el) {
-        if (receiving) wireCipStatusAttachment(el);
+        wireCipStatusAttachment(el);
         var cancel = el.querySelector('[data-cip-correction-cancel]');
         if (cancel) cancel.addEventListener('click', function () { ui.closeModal(); });
         var save = el.querySelector('[data-cip-correction-save]');
@@ -10541,7 +10544,7 @@
           if (!document_) { clientsToast('Choose the document.', 'negative'); return; }
           if (!date) { clientsToast('Enter the date.', 'negative'); return; }
           if (!text) { clientsToast('Enter the ' + textLabel.toLowerCase() + '.', 'negative'); return; }
-          var file = receiving ? cipStatusFile(el) : null;
+          var file = cipStatusFile(el);
           if (file && !cipStatusFileAllowed(file)) {
             clientsToast('Upload a PDF or an image.', 'negative');
             return;

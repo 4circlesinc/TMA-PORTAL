@@ -66,10 +66,11 @@ class Corrections
         Carbon $requestedAt,
         string $reason,
         ?string $notes = null,
+        ?UploadedFile $attachment = null,
     ): CipCorrection {
         self::guard($actor, $application, $document);
 
-        return DB::transaction(function () use ($application, $actor, $document, $requestedAt, $reason, $notes) {
+        return DB::transaction(function () use ($application, $actor, $document, $requestedAt, $reason, $notes, $attachment) {
             $correction = CipCorrection::create([
                 'application_id' => $application->id,
                 'document' => $document,
@@ -78,6 +79,11 @@ class Corrections
                 'notes' => $notes,
                 'requested_by' => $actor->id,
             ]);
+
+            if ($attachment !== null) {
+                $file = StatusAttachment::keep($application, $attachment, $actor);
+                $correction->forceFill(['file_id' => $file->id])->save();
+            }
 
             Engine::record($application, CipEvent::ACTION_CORRECTION_REQUESTED, $actor, [
                 'correctionId' => $correction->id,

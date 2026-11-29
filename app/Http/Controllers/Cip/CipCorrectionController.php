@@ -27,6 +27,7 @@ class CipCorrectionController extends Controller
     {
         $user = $request->user();
         $application = ApplicationScope::findOrFail($user, $uuid);
+        StatusAttachment::accept($request);
 
         $data = $request->validate([
             'document' => ['required', Rule::in(array_keys(Corrections::DOCUMENTS))],
@@ -43,6 +44,7 @@ class CipCorrectionController extends Controller
             Corrections::request(
                 $application, $user, $data['document'], Carbon::parse($data['requestedAt']),
                 trim($data['reason']), $this->blankToNull($data['notes'] ?? null),
+                $request->file('attachment'),
             );
         } catch (\InvalidArgumentException $e) {
             throw ValidationException::withMessages(['document' => $e->getMessage()]);

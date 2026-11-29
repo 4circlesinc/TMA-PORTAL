@@ -1381,6 +1381,17 @@ body::-webkit-scrollbar,
   }
 }
 
+/* Pending Correction is longer than a status the column was built for.
+   It wraps in the cell instead of running into Assigned. */
+.tma-cip-table__status-cell .tma-cip-status-chip--correction,
+.tma-cip-table__inline-status .tma-cip-status-chip--correction {
+  max-width: 10rem;
+  white-space: normal;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+}
+
 /* ── CIP applications table → cards (the grid needs 1148px, so tablet and
  *    phone both get the card form). Labels come from data-label, stamped by
  *    portal-views.js from the column headers. ── */

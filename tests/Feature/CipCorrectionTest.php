@@ -268,4 +268,24 @@ class CipCorrectionTest extends TestCase
         $this->assertSame($file->id, CipCorrection::first()->file_id);
         $this->assertSame(Status::GRANTED, $application->refresh()->status);
     }
+
+    public function test_requesting_a_correction_files_the_attachment_in_the_applicants_folder(): void
+    {
+        $staff = $this->user(Role::ADMINISTRATOR);
+        $application = $this->application($staff, Status::GRANTED);
+
+        $this->actingAs($staff)->post('/portal/cip/applications/'.$application->uuid.'/corrections', [
+            'document' => 'nic',
+            'requestedAt' => '2026-11-20',
+            'reason' => 'Name misspelt',
+            'attachment' => UploadedFile::fake()->createWithContent('nic-to-correct.pdf', '%PDF-1.4 nic'),
+        ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('application.corrections.0.fileName', 'nic-to-correct.pdf');
+
+        $file = FileItem::query()->where('name', 'nic-to-correct.pdf')->first();
+        $this->assertNotNull($file);
+        $this->assertSame('Main Applicant', Folder::find($file->folder_id)?->name);
+        $this->assertSame($file->id, CipCorrection::first()->file_id);
+    }
 }
