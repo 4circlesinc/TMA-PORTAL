@@ -3280,8 +3280,15 @@ class CipPostApprovalTest extends TestCase
             $this->assertSame($to, $application->fresh()->status);
 
             if ($to === Status::COR_RECEIVED) {
+                $parked = Stages::payload($application->fresh(), $staff);
+                $this->assertSame('start_nic', $parked['key'] ?? null);
+                $this->assertSame(Status::APPLY_FOR_NIC, $parked['to'] ?? null);
+                $this->assertFalse($parked['dated'] ?? true);
                 Engine::apply($application->fresh(), Status::APPLY_FOR_NIC, $staff);
             } elseif ($to === Status::NIC_RECEIVED) {
+                $parked = Stages::payload($application->fresh(), $staff);
+                $this->assertSame('start_passport', $parked['key'] ?? null);
+                $this->assertSame(Status::APPLY_FOR_PASSPORT, $parked['to'] ?? null);
                 Engine::apply($application->fresh(), Status::APPLY_FOR_PASSPORT, $staff);
             }
         }

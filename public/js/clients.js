@@ -10796,8 +10796,15 @@
   function renderStageAction(app) {
     if (!app || !app.stageAction || !canRecordSubmission()) return '';
 
+    var action = app.stageAction;
+    // A receipt parks the file. The next pack is a move, not another date.
+    if (action.dated === false) {
+      return '<button type="button" class="tma-dash__clients-appbar-action tma-dash__clients-appbar-action--primary" data-cip-advance="' +
+        esc(action.to) + '">' + esc(action.label) + '</button>';
+    }
+
     return '<button type="button" class="tma-dash__clients-appbar-action tma-dash__clients-appbar-action--primary" data-cip-stage="' +
-      esc(app.stageAction.key) + '">' + esc(app.stageAction.label) + '</button>';
+      esc(action.key) + '">' + esc(action.label) + '</button>';
   }
 
   function renderCipPersonProfileColumns(person) {
@@ -12387,18 +12394,18 @@
           '<label class="tma-dash__clients-folders-selectall" data-clients-folder-selectall-wrap hidden>' +
           '<input type="checkbox" class="tma-dash__check" data-clients-folder-selectall aria-label="Select all">' +
           '<span>Select all</span></label>' +
-          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-new>' +
+          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-new title="New folder">' +
           '<img src="' + ICONS.Plus + '" alt=""><span>New folder</span></button>' +
-          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-upload>' +
+          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-upload title="Upload">' +
           '<img src="images/icons/phosphor/ArrowLineUp.svg" alt=""><span>Upload</span></button>' +
-          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-download>' +
+          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-download title="Download">' +
           '<img src="images/icons/phosphor/ArrowLineDown.svg" alt=""><span>Download</span></button>' +
           // Collecting documents from the client is the other half of uploading
           // them on the client's behalf, so it sits beside it and targets the
           // same folder the panel is currently showing.
-          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-request>' +
+          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-request title="Request files">' +
           '<img src="images/icons/phosphor/DownloadSimple.svg" alt=""><span>Request files</span></button>' +
-          '<button type="button" class="tma-dash__clients-folders-add" data-clients-open-library>' +
+          '<button type="button" class="tma-dash__clients-folders-add" data-clients-open-library title="Open in File Library">' +
           '<img src="' + ICONS.FolderNotch + '" alt=""><span>Open in File Library</span></button>' +
           /*
            * What is picked, and what can be done to it, in one place.
@@ -12412,13 +12419,13 @@
            */
           '<div class="tma-dash__toolbar-bulk" data-clients-folder-bulk hidden>' +
           '<span class="tma-dash__toolbar-selection" data-clients-folder-bulk-count>0 Selected</span>' +
-          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-bulk-download>' +
+          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-bulk-download title="Download">' +
           '<img src="images/icons/phosphor/ArrowLineDown.svg" alt=""><span>Download</span></button>' +
-          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-bulk-status>' +
+          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-bulk-status title="Change status">' +
           '<img src="images/icons/phosphor/Flag.svg" alt=""><span>Change status</span></button>' +
-          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-bulk-actions aria-haspopup="menu">' +
+          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-bulk-actions title="Bulk actions" aria-haspopup="menu">' +
           '<img src="images/icons/phosphor/DotsThree.svg" alt=""><span>Bulk actions</span></button>' +
-          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-bulk-clear>' +
+          '<button type="button" class="tma-dash__clients-folders-add" data-clients-folder-bulk-clear title="Deselect all">' +
           '<img src="images/icons/phosphor/X.svg" alt=""><span>Deselect all</span></button>' +
           '</div>' +
           '<input type="file" multiple hidden data-clients-folder-fileinput>' +
@@ -12636,6 +12643,51 @@
       '</span>';
   }
 
+  // Labels stay until the actions row would overflow. The selection cluster
+  // (the right side) drops to icons first; the left buttons follow only if
+  // the row is still too tight.
+  function clientFolderBarOverflows(actions) {
+    var box = actions.getBoundingClientRect();
+    if (box.width === 0) return false;
+    var first = null;
+    var last = null;
+    Array.prototype.forEach.call(actions.children, function (el) {
+      if (el.hidden) return;
+      if (!first) first = el;
+      last = el;
+    });
+    if (!first) return false;
+    return first.getBoundingClientRect().left < box.left - 1 || last.getBoundingClientRect().right > box.right + 1;
+  }
+
+  function fitClientFolderBar(root) {
+    var head = root.querySelector('.tma-dash__clients-folders-head');
+    var actions = root.querySelector('.tma-dash__clients-folders-actions');
+    if (!head || !actions || head.clientWidth === 0) return;
+    var bar = actions.querySelector('[data-clients-folder-bulk]');
+    if (bar) bar.classList.remove('is-icons');
+    actions.classList.remove('is-icons');
+    if (!clientFolderBarOverflows(actions)) return;
+    if (bar && !bar.hidden) bar.classList.add('is-icons');
+    if (!clientFolderBarOverflows(actions)) return;
+    actions.classList.add('is-icons');
+  }
+
+  function watchClientFolderBar(root) {
+    var head = root.querySelector('.tma-dash__clients-folders-head');
+    if (!head || head.getAttribute('data-bar-watched') === '1' || typeof ResizeObserver === 'undefined') return;
+    head.setAttribute('data-bar-watched', '1');
+    if (!watchClientFolderBar.observer) {
+      watchClientFolderBar.observer = new ResizeObserver(function (entries) {
+        entries.forEach(function (entry) {
+          var panel = entry.target.closest('[data-clients-panel="folders"]');
+          if (panel) fitClientFolderBar(panel);
+        });
+      });
+    }
+    watchClientFolderBar.observer.observe(head);
+  }
+
   function paintClientFolderBulk(root) {
     var bar = root.querySelector('[data-clients-folder-bulk]');
     if (!bar) return;
@@ -12662,6 +12714,8 @@
         folderDownload.hidden = folderDownload.getAttribute('data-download-allowed') === '0';
       }
     }
+    fitClientFolderBar(root);
+    watchClientFolderBar(root);
   }
 
   function clientFolderCanvas(root) {
@@ -12917,6 +12971,7 @@
       return '<button type="button" class="tma-dash__clients-crumb" data-clients-crumb="' + i + '">' + esc(node.name) + '</button>' +
         '<span class="tma-dash__clients-crumb-sep" aria-hidden="true">›</span>';
     }).join('');
+    fitClientFolderBar(root);
   }
 
   // Point the drop zone at the deepest folder in the path, then repaint.
@@ -16450,8 +16505,9 @@
    */
   function cipStageOnOffer(source) {
     var action = source && source.stageAction;
+    if (!action || action.dated === false || !action.to || !canRecordSubmission()) return null;
 
-    return (action && action.to && canRecordSubmission()) ? action.to : null;
+    return action.to;
   }
 
   /*
@@ -22865,6 +22921,15 @@
         var app = applicationFor(state.selectedId);
         if (!app) return;
         openStageDialog(app.id, app.clientUid, btn.getAttribute('data-cip-stage'));
+      });
+    });
+
+    MORPH.unwired(root, '[data-cip-advance]').forEach(function (btn) {
+      MORPH.on(btn, 'click', function () {
+        var app = applicationFor(state.selectedId);
+        if (!app) return;
+        var to = btn.getAttribute('data-cip-advance');
+        changeCipStatus(to, { applicationId: app.id }, app.clientUid, btn.textContent);
       });
     });
 

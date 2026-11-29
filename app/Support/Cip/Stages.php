@@ -253,7 +253,43 @@ class Stages
             ];
         }
 
-        return null;
+        // A receipt has no date of its own left. The next stage is the
+        // pack that starts from it, and nothing in the bar offered that move.
+        return self::advance($application, $actor);
+    }
+
+    /**
+     * The pack that starts once a receipt is sitting there, or null.
+     *
+     * @return array{key:string, to:string, label:string, dateLabel:string, note:string, dated:bool}|null
+     */
+    private static function advance(CipApplication $application, User $actor): ?array
+    {
+        $onward = [
+            Status::COR_RECEIVED => [Status::APPLY_FOR_NIC, 'start_nic', 'Apply for NIC', 'The application will move to Apply for NIC.'],
+            Status::NIC_RECEIVED => [Status::APPLY_FOR_PASSPORT, 'start_passport', 'Apply for passport', 'The application will move to Apply for passport.'],
+        ];
+
+        $step = $onward[$application->status] ?? null;
+
+        if ($step === null) {
+            return null;
+        }
+
+        [$to, $key, $label, $note] = $step;
+
+        if (! Engine::canTransition($application, $to) || ! Engine::allows($actor, $application, $to)) {
+            return null;
+        }
+
+        return [
+            'key' => $key,
+            'to' => $to,
+            'label' => $label,
+            'dateLabel' => '',
+            'note' => $note,
+            'dated' => false,
+        ];
     }
 
     /**
