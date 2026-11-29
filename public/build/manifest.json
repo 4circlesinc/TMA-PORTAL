@@ -1,6 +1,6 @@
 {
-  "css": "app-872f00b129c2.css",
-  "js": "app-3df6ed0bf119.js",
+  "css": "app-e2cd1887da9a.css",
+  "js": "app-537813c07a71.js",
   "sources": {
     "css": [
       "tokens.css",
@@ -66,6 +66,8 @@
       "overview-employees.js",
       "overview-activity.js",
       "overview-recycle.js",
+      "overview-feedback.js",
+      "feedback.js",
       "overview-requests.js",
       "overview-notifications.js",
       "overview.js",

@@ -45,6 +45,7 @@ use App\Http\Controllers\ClientOnboardingController;
 use App\Http\Controllers\ClientsController;
 use App\Http\Controllers\CompaniesController;
 use App\Http\Controllers\CompanyLogoController;
+use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\CompanyLocationController;
 use App\Http\Controllers\CompanyMemberController;
 use App\Http\Controllers\CompanyStaffController;
@@ -1123,6 +1124,14 @@ Route::middleware(['auth', 'verified', 'profile.complete', 'account.approved', '
         Route::post('/{uuid}/cancel', [InvitationController::class, 'cancel'])->name('cancel');
         Route::patch('/{uuid}/recipient', [InvitationController::class, 'updateRecipient'])->name('recipient');
         Route::delete('/{uuid}', [InvitationController::class, 'destroy'])->name('destroy');
+    });
+
+    // Send feedback (everyone) and its review in Overview > Feedback (administrators).
+    Route::prefix('portal/feedback')->name('feedback.')->group(function () {
+        Route::post('/', [FeedbackController::class, 'store'])->middleware('throttle:10,1')->name('store');
+        Route::get('/', [FeedbackController::class, 'index'])->name('index');
+        Route::patch('/{uuid}', [FeedbackController::class, 'update'])->name('update');
+        Route::get('/{uuid}/attachment', [FeedbackController::class, 'attachment'])->name('attachment');
     });
 
     Route::prefix('portal/companies')->name('companies.')->group(function () {

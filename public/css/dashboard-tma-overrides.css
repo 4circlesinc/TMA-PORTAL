@@ -3860,3 +3860,73 @@ body::-webkit-scrollbar,
     gap: 14px 16px;
   }
 }
+
+/* Send feedback: the attachment picker. */
+.tma-feedback-attach {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px dashed var(--color-border-medium, #d0d5dd);
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--color-text-secondary, #555);
+  cursor: pointer;
+}
+
+.tma-feedback-attach img { opacity: 0.6; }
+
+/* Overview > Feedback: the administrators' inbox. */
+.tma-feedback-admin__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 16px;
+}
+
+.tma-feedback-admin__bar select { width: auto; min-width: 170px; }
+.tma-feedback-admin__counts { margin-left: auto; font-size: 13px; color: var(--color-text-secondary, #666); }
+.tma-feedback-admin__note { color: var(--color-text-secondary, #666); padding: 24px 0; }
+
+.tma-feedback-list { display: flex; flex-direction: column; gap: 8px; }
+
+.tma-feedback-row {
+  border-radius: 14px;
+  background: var(--color-bg-card, #f7f7f7);
+}
+
+.tma-feedback-row__head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "subject status" "meta status";
+  align-items: center;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 14px 18px;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tma-feedback-row__subject { grid-area: subject; font-weight: var(--font-weight-semibold, 600); }
+.tma-feedback-row__meta { grid-area: meta; font-size: 13px; color: var(--color-text-secondary, #666); }
+.tma-feedback-row__head .tma-portal-status { grid-area: status; }
+
+.tma-feedback-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 18px 18px;
+}
+
+.tma-feedback-row__desc { margin: 0; white-space: pre-line; line-height: 1.5; }
+.tma-feedback-row__facts { margin: 0; font-size: 13px; color: var(--color-text-secondary, #666); }
+
+.tma-feedback-row__controls { display: flex; flex-wrap: wrap; gap: 12px; }
+.tma-feedback-row__controls label,
+.tma-feedback-row__notes { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--color-text-secondary, #666); }
+.tma-feedback-row__controls select { min-width: 190px; }
+.tma-feedback-row__body > .tma-no-data__btn { align-self: flex-start; }

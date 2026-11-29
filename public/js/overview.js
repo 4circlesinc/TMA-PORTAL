@@ -25,7 +25,7 @@
      would be an empty board or a table of 403s. The server enforces each one
      separately; hiding them here just keeps the offer honest. */
   var BASE_TABS = ['Overview', 'Files', 'Notifications', 'Activity'];
-  var ADMIN_TABS = ['Overview', 'Employees', 'Users', 'Files', 'Notifications', 'Activity', 'Recycle Bin'];
+  var ADMIN_TABS = ['Overview', 'Employees', 'Users', 'Files', 'Notifications', 'Activity', 'Feedback', 'Recycle Bin'];
 
   function isAdminUser() {
     var me = window.TMACurrentUser && window.TMACurrentUser.get && window.TMACurrentUser.get();
@@ -368,6 +368,7 @@
     Files: '.tma-dash__overview-files-tab',
     Notifications: '.tma-dash__overview-notifications-tab',
     Activity: '.tma-dash__overview-activity-tab',
+    Feedback: '.tma-dash__overview-feedback-tab',
     'Recycle Bin': '.tma-dash__overview-recycle-tab',
   };
 
@@ -662,6 +663,20 @@
       '<div class="tma-dash__activity" data-activity-overview></div></div>';
   }
 
+  /* Send feedback's inbox: administrators only, like the Recycle Bin. */
+  function renderFeedbackTab(activeTab) {
+    if (!isAdminUser()) return '';
+    return '<div class="tma-dash__overview-feedback-tab"' + (activeTab !== 'Feedback' ? ' hidden' : '') + '>' +
+      '<div data-feedback-overview></div></div>';
+  }
+
+  function mountFeedbackTab(container) {
+    if (!isAdminUser()) return;
+    var mountEl = container.querySelector('[data-feedback-overview]');
+    if (!mountEl || !window.TMAOverviewFeedback) return;
+    window.TMAOverviewFeedback.mount(mountEl);
+  }
+
   function renderRecycleTab(activeTab) {
     if (!isAdminUser()) return '';
     return '<div class="tma-dash__overview-recycle-tab"' + (activeTab !== 'Recycle Bin' ? ' hidden' : '') + '>' +
@@ -727,6 +742,7 @@
       renderFilesTab(tab) +
       renderNotificationsTab(tab) +
       renderActivityTab(tab) +
+      renderFeedbackTab(tab) +
       renderRecycleTab(tab) +
       '</div>';
   }
@@ -753,6 +769,7 @@
     if (tab === 'Files') mountFilesTab(container);
     if (tab === 'Notifications') mountNotificationsTab(container);
     if (tab === 'Activity') mountActivityTab(container);
+    if (tab === 'Feedback') mountFeedbackTab(container);
     if (tab === 'Recycle Bin') mountRecycleTab(container);
     syncOverviewChrome(tab);
 
@@ -792,6 +809,7 @@
       notification: 'Notifications',
       activity: 'Activity',
       activities: 'Activity',
+      feedback: 'Feedback',
       recycle: 'Recycle Bin',
       'recycle-bin': 'Recycle Bin',
       recyclebin: 'Recycle Bin',
@@ -1097,6 +1115,7 @@
       overview.insertAdjacentHTML('beforeend', renderUsers(tab));
     }
     if (!overview.querySelector('.tma-dash__overview-recycle-tab')) {
+      overview.insertAdjacentHTML('beforeend', renderFeedbackTab(tab));
       overview.insertAdjacentHTML('beforeend', renderRecycleTab(tab));
     }
     // A deep link to an admin tab that arrived before /me resolved was parked
@@ -1124,6 +1143,7 @@
     if (activeTab === 'Files') mountFilesTab(container);
     if (activeTab === 'Notifications') mountNotificationsTab(container);
     if (activeTab === 'Activity') mountActivityTab(container);
+    if (activeTab === 'Feedback') mountFeedbackTab(container);
     if (activeTab === 'Recycle Bin') mountRecycleTab(container);
     setActiveTab(container, activeTab);
 

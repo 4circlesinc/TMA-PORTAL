@@ -4128,6 +4128,7 @@
       '</div></div>' +
       '<div class="tma-portal-hello__actions">' +
       ui().btn({ label: 'Edit Dashboard', icon: 'SquaresFour', variant: 'ghost', small: true, attrs: 'data-home-edit' }) +
+      ui().btn({ label: 'Send feedback', icon: 'Megaphone', variant: 'ghost', small: true, attrs: 'data-send-feedback' }) +
       (wfStripToggleVisible()
         ? ui().btn({
             label: workflowStripVisible() ? 'Hide workflows' : 'Show workflows',
