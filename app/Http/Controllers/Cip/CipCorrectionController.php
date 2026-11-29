@@ -9,6 +9,7 @@ use App\Support\Cip\ApplicationScope;
 use App\Support\Cip\Contacts;
 use App\Support\Cip\Corrections;
 use App\Support\Cip\Intake;
+use App\Support\Cip\StatusAttachment;
 use App\Support\Realtime\Live;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -54,6 +55,7 @@ class CipCorrectionController extends Controller
     {
         $user = $request->user();
         $application = ApplicationScope::findOrFail($user, $uuid);
+        StatusAttachment::accept($request);
 
         $data = $request->validate([
             'document' => ['required', Rule::in(array_keys(Corrections::DOCUMENTS))],
@@ -70,6 +72,7 @@ class CipCorrectionController extends Controller
             Corrections::receive(
                 $application, $user, $data['document'], Carbon::parse($data['receivedAt']),
                 trim($data['details']), $this->blankToNull($data['notes'] ?? null),
+                $request->file('attachment'),
             );
         } catch (\InvalidArgumentException $e) {
             throw ValidationException::withMessages(['document' => $e->getMessage()]);

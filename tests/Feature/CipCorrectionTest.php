@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\CipApplication;
+use App\Models\FileItem;
+use App\Models\Folder;
 use App\Models\CipCorrection;
 use App\Models\CipEvent;
 use App\Models\CipPerson;
@@ -243,5 +245,27 @@ class CipCorrectionTest extends TestCase
         $this->assertDatabaseHas('cip_events', [
             'application_id' => $application->id, 'action' => CipEvent::ACTION_CORRECTION_FILED,
         ]);
+    }
+
+    public function test_recording_receipt_files_the_attachment_in_the_applicants_folder(): void
+    {
+        $staff = $this->user(Role::ADMINISTRATOR);
+        $application = $this->application($staff, Status::GRANTED);
+        $this->request($staff, $application, ['document' => 'nic'])->assertOk();
+
+        $this->actingAs($staff)->post('/portal/cip/applications/'.$application->uuid.'/corrections/received', [
+            'document' => 'nic',
+            'receivedAt' => '2026-11-29',
+            'details' => 'Corrected certificate',
+            'attachment' => UploadedFile::fake()->createWithContent('nic-corrected.pdf', '%PDF-1.4 nic'),
+        ], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('application.corrections.0.fileName', 'nic-corrected.pdf');
+
+        $file = FileItem::query()->where('name', 'nic-corrected.pdf')->first();
+        $this->assertNotNull($file);
+        $this->assertSame('Main Applicant', Folder::find($file->folder_id)?->name);
+        $this->assertSame($file->id, CipCorrection::first()->file_id);
+        $this->assertSame(Status::GRANTED, $application->refresh()->status);
     }
 }

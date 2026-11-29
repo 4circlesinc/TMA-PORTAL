@@ -106,10 +106,11 @@ class Corrections
         Carbon $receivedAt,
         string $details,
         ?string $notes = null,
+        ?UploadedFile $attachment = null,
     ): CipCorrection {
         self::guard($actor, $application, $document);
 
-        return DB::transaction(function () use ($application, $actor, $document, $receivedAt, $details, $notes) {
+        return DB::transaction(function () use ($application, $actor, $document, $receivedAt, $details, $notes, $attachment) {
             $correction = CipCorrection::where('application_id', $application->id)
                 ->where('document', $document)
                 ->whereNull('received_at')
@@ -129,6 +130,11 @@ class Corrections
                 'received_notes' => $notes,
                 'received_by' => $actor->id,
             ])->save();
+
+            if ($attachment !== null) {
+                $file = StatusAttachment::keep($application, $attachment, $actor);
+                $correction->forceFill(['file_id' => $file->id])->save();
+            }
 
             Engine::record($application, CipEvent::ACTION_CORRECTION_RECEIVED, $actor, [
                 'correctionId' => $correction->id,

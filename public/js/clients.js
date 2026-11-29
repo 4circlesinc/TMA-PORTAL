@@ -10515,9 +10515,10 @@
         '<label class="tma-dash__clients-field-label" for="cip-correction-notes">Additional notes (optional)</label>' +
         '<textarea id="cip-correction-notes" class="tma-dash__clients-field-textarea" data-cip-correction-notes rows="2" maxlength="2000"></textarea>' +
         '</div>' +
+        (receiving ? cipStatusAttachmentHtml(cipAttachmentPlace(app)) : '') +
         '<p class="tma-portal-modal__text">' +
         (receiving
-          ? 'The file keeps its current status. The correction is recorded in its history.'
+          ? 'The corrected document is saved in ' + cipAttachmentPlace(app) + '. The file keeps its current status.'
           : 'Pending Correction replaces the status until the corrected document is received. The file stays in its place in the queue.') +
         '</p>' +
         '<div class="tma-portal-modal__foot">' +
@@ -10526,6 +10527,7 @@
         (receiving ? 'Record received' : 'Request correction') + '</button>' +
         '</div>',
       onMount: function (el) {
+        if (receiving) wireCipStatusAttachment(el);
         var cancel = el.querySelector('[data-cip-correction-cancel]');
         if (cancel) cancel.addEventListener('click', function () { ui.closeModal(); });
         var save = el.querySelector('[data-cip-correction-save]');
@@ -10539,6 +10541,11 @@
           if (!document_) { clientsToast('Choose the document.', 'negative'); return; }
           if (!date) { clientsToast('Enter the date.', 'negative'); return; }
           if (!text) { clientsToast('Enter the ' + textLabel.toLowerCase() + '.', 'negative'); return; }
+          var file = receiving ? cipStatusFile(el) : null;
+          if (file && !cipStatusFileAllowed(file)) {
+            clientsToast('Upload a PDF or an image.', 'negative');
+            return;
+          }
 
           var body = { document: document_, notes: notes || null };
           if (receiving) { body.receivedAt = date; body.details = text; } else { body.requestedAt = date; body.reason = text; }
@@ -10546,7 +10553,19 @@
           save.disabled = true;
           save.textContent = 'Saving…';
           var url = '/portal/cip/applications/' + encodeURIComponent(app.id) + '/corrections' + (receiving ? '/received' : '');
-          clientsFetch(url, { method: 'POST', json: body })
+          var send;
+          if (file) {
+            var form = new FormData();
+            Object.keys(body).forEach(function (key) {
+              if (body[key] == null || body[key] === '') return;
+              form.append(key, String(body[key]));
+            });
+            form.append('attachment', file);
+            send = clientsFetch(url, { method: 'POST', body: form });
+          } else {
+            send = clientsFetch(url, { method: 'POST', json: body });
+          }
+          send
             .then(function () {
               ui.closeModal();
               clientsToast(receiving ? 'Correction received recorded.' : 'Correction requested.', 'positive');
