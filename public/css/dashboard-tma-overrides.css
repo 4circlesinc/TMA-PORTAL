@@ -1382,14 +1382,15 @@ body::-webkit-scrollbar,
 }
 
 /* Pending Correction is longer than a status the column was built for.
-   It wraps in the cell instead of running into Assigned. */
+   One line, cut off at the column, so it never stacks or runs into Assigned. */
 .tma-cip-table__status-cell .tma-cip-status-chip--correction,
 .tma-cip-table__inline-status .tma-cip-status-chip--correction {
+  display: inline-block;
   max-width: 10rem;
-  white-space: normal;
-  justify-content: center;
-  text-align: center;
-  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 /* ── CIP applications table → cards (the grid needs 1148px, so tablet and
@@ -1930,15 +1931,11 @@ body::-webkit-scrollbar,
     white-space: nowrap;
   }
 
-  /* Documents tab: crumbs and the action buttons share the row politely. */
-  .tma-dash__clients-folders-head {
-    flex-wrap: wrap;
-    row-gap: var(--space-8);
-  }
-
+  /* Documents tab stays one line. Labels drop to icons when the row is tight. */
+  .tma-dash__clients-folders-head,
   .tma-dash__clients-folders-actions {
-    flex-wrap: wrap;
-    row-gap: var(--space-8);
+    flex-wrap: nowrap;
+    min-width: 0;
   }
 
   /* Checklist rows stay one line: the name gives way, the status chip
@@ -4069,6 +4066,7 @@ body::-webkit-scrollbar,
 .tma-dash__toolbar-bulk > .tma-dash__clients-folders-add,
 .tma-dash__toolbar-bulk > .tma-dash__toolbar-selection {
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .tma-dash__clients-folders-actions.is-icons .tma-dash__clients-folders-add span,

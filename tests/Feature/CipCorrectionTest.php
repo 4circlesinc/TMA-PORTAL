@@ -110,6 +110,38 @@ class CipCorrectionTest extends TestCase
         ]);
     }
 
+    public function test_pending_corrections_are_a_tab_only_while_one_is_open(): void
+    {
+        $staff = $this->user(Role::ADMINISTRATOR);
+        $application = $this->application($staff, Status::GRANTED);
+
+        $this->actingAs($staff)
+            ->getJson('/portal/cip/applications?facets=1')
+            ->assertOk()
+            ->assertJsonPath('phaseCounts.pending_correction', 0);
+
+        $this->request($staff, $application)->assertOk();
+
+        $open = $this->actingAs($staff)
+            ->getJson('/portal/cip/applications?phase=pending_correction&facets=1')
+            ->assertOk()
+            ->assertJsonPath('phaseCounts.pending_correction', 1)
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('applications.0.id', $application->uuid);
+
+        $this->actingAs($staff)
+            ->postJson('/portal/cip/applications/'.$application->uuid.'/corrections/received', [
+                'document' => 'cor', 'receivedAt' => '2026-11-25', 'details' => 'Reissued',
+            ])
+            ->assertOk();
+
+        $this->actingAs($staff)
+            ->getJson('/portal/cip/applications?phase=pending_correction&facets=1')
+            ->assertOk()
+            ->assertJsonPath('phaseCounts.pending_correction', 0)
+            ->assertJsonPath('total', 0);
+    }
+
     public function test_receiving_closes_the_request_and_the_file_still_progresses(): void
     {
         $staff = $this->user(Role::ADMINISTRATOR);

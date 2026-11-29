@@ -1035,6 +1035,10 @@ class CipApplicationController extends Controller
                  * status it is standing on.
                  */
                 $query->whereIn('status', Status::APPEAL_LANE);
+            } elseif ($data['phase'] === 'pending_correction') {
+                // A file keeps its place in the lane. This tab is every file
+                // with a correction still open, whichever lane it stands in.
+                $query->whereHas('corrections', fn ($q) => $q->whereNull('received_at'));
             } elseif (Phase::isValid($data['phase'])) {
                 $query->where('phase', $data['phase']);
 
@@ -1185,7 +1189,7 @@ class CipApplicationController extends Controller
      * Measured over the whole scoped set, not the current page or phase filter,
      * so tab badges stay honest while the table narrows.
      *
-     * @return array{all: int, pre_approval: int, post_approval: int, add_on: int, closed: int, appeal: int}
+     * @return array{all: int, pre_approval: int, post_approval: int, add_on: int, closed: int, appeal: int, pending_correction: int}
      */
     private function phaseCounts(User $user): array
     {
@@ -1237,6 +1241,10 @@ class CipApplicationController extends Controller
             };
         }
 
+        $pending = (int) ApplicationScope::query($user)
+            ->whereHas('corrections', fn ($q) => $q->whereNull('received_at'))
+            ->count();
+
         return [
             'all' => $pre + $post + $addon + $closed + $appeal,
             'pre_approval' => $pre,
@@ -1244,6 +1252,7 @@ class CipApplicationController extends Controller
             'add_on' => $addon,
             'closed' => $closed,
             'appeal' => $appeal,
+            'pending_correction' => $pending,
         ];
     }
 

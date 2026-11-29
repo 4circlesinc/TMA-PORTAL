@@ -186,6 +186,8 @@
     // Appeals sit between the lanes and the archive: a file being appealed
     // is still in flight, but it is no longer in the lane it was in.
     { id: 'appeal', label: 'Appeals', shortLabel: 'Appeals' },
+    // Shown only while some file has a correction still open. See listTabsForViewer.
+    { id: 'pending_correction', label: 'Pending Correction', shortLabel: 'Pending' },
     { id: 'closed', label: 'Closed' },
     { id: 'providers', label: 'Service providers', shortLabel: 'Providers' },
     { id: 'people', label: 'Provider contacts', shortLabel: 'Contacts' },
@@ -213,14 +215,25 @@
    * Add-On — but not the firm's registry of providers and contacts. A private
    * client has no list tabs; they only have their own files.
    */
+  function pendingCorrectionTabCount() {
+    var counts = APP_TABLE && APP_TABLE.phaseCounts;
+    return counts && counts.pending_correction ? counts.pending_correction : 0;
+  }
+
+  function withoutEmptyPendingTab(tabs) {
+    if (pendingCorrectionTabCount() > 0) return tabs;
+    return tabs.filter(function (tab) { return tab.id !== 'pending_correction'; });
+  }
+
   function listTabsForViewer() {
     if (isProviderCipUser()) {
-      return LIST_TABS.filter(function (tab) {
+      return withoutEmptyPendingTab(LIST_TABS.filter(function (tab) {
         if (tab.id === 'all_applications'
           || tab.id === 'pre_approval'
           || tab.id === 'post_approval'
           || tab.id === 'add_on'
           || tab.id === 'appeal'
+          || tab.id === 'pending_correction'
           || tab.id === 'closed') {
           return true;
         }
@@ -233,14 +246,14 @@
       }).filter(function (tab) {
         // Their firm and Provider users are on their Company Profile now.
         return PROVIDER_TAB_IDS.indexOf(tab.id) === -1;
-      });
+      }));
     }
 
     if (isExternalCipUser()) return [];
 
-    return LIST_TABS.filter(function (tab) {
+    return withoutEmptyPendingTab(LIST_TABS.filter(function (tab) {
       return (PROVIDER_TAB_IDS.indexOf(tab.id) !== -1) === PROVIDERS_PAGE;
-    });
+    }));
   }
 
   /*
@@ -290,7 +303,7 @@
     if (!state || state.screen !== 'list') return false;
     var tab = listTabOf(state);
     return tab === 'all_applications' || tab === 'pre_approval' || tab === 'post_approval'
-      || tab === 'add_on' || tab === 'appeal' || tab === 'closed';
+      || tab === 'add_on' || tab === 'appeal' || tab === 'pending_correction' || tab === 'closed';
   }
 
   /** Which workflow lane the current application tab filters to, if any. */
@@ -306,6 +319,7 @@
     // closed, and 'appeal' as any of the three appeal statuses.
     if (tab === 'closed') return 'closed';
     if (tab === 'appeal') return 'appeal';
+    if (tab === 'pending_correction') return 'pending_correction';
     return null;
   }
 
@@ -336,6 +350,7 @@
     if (tab.id === 'add_on') return 'add_on';
     if (tab.id === 'closed') return 'closed';
     if (tab.id === 'appeal') return 'appeal';
+    if (tab.id === 'pending_correction') return 'pending_correction';
     return null;
   }
 
@@ -5580,7 +5595,7 @@
   function queuedApplicationsFor(state) {
     if (APP_TABLE.page > 1) return [];
     var tab = listTabOf(state);
-    if (tab === 'closed' || tab === 'appeal') return [];
+    if (tab === 'closed' || tab === 'appeal' || tab === 'pending_correction') return [];
     var lane = applicationPhaseForTab(state);
 
     return QUEUED_APPS.filter(function (a) { return !lane || a.phase === lane; });
