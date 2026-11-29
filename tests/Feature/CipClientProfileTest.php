@@ -268,4 +268,29 @@ class CipClientProfileTest extends TestCase
         $this->assertNotNull($application->people()->first()?->photo_url, 'the person wears the photo');
         $this->assertNotNull($application->client?->photo_url, 'the hub client wears the photo');
     }
+    public function test_a_new_client_can_start_at_any_stage_and_status(): void
+    {
+        $admin = $this->user(Role::ADMINISTRATOR);
+
+        $post = $this->create($admin, ['stage' => Phase::POST_APPROVAL, 'status' => Status::PENDING_NIC])
+            ->assertCreated()->json('application');
+        $file = CipApplication::where('uuid', $post['id'])->firstOrFail();
+        $this->assertSame(Phase::POST_APPROVAL, $file->phase);
+        $this->assertSame(Status::PENDING_NIC, $file->status);
+        $this->assertTrue($file->isClientProfile());
+
+        $pre = $this->create($admin, ['firstName' => 'Ana', 'stage' => Phase::PRE_APPROVAL, 'status' => Status::BACKGROUND_CHECK])
+            ->assertCreated()->json('application');
+        $file = CipApplication::where('uuid', $pre['id'])->firstOrFail();
+        $this->assertSame(Phase::PRE_APPROVAL, $file->phase);
+        $this->assertSame(Status::BACKGROUND_CHECK, $file->status);
+
+        // A status from the other stage is refused rather than landing in the wrong lane.
+        $this->create($admin, ['stage' => Phase::PRE_APPROVAL, 'status' => Status::PENDING_NIC])
+            ->assertStatus(422)->assertJsonValidationErrors('status');
+
+        // Statuses shared by both stages are allowed in either.
+        $this->create($admin, ['firstName' => 'Bo', 'stage' => Phase::POST_APPROVAL, 'status' => Status::UPDATE_REQUIRED])
+            ->assertCreated();
+    }
 }

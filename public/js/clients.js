@@ -11486,6 +11486,13 @@
     // The application's Investment row: provider first, the rest beside it.
     var investment =
       '<div class="tma-portal-form-grid tma-portal-form-grid--investment">' +
+      // Where the client starts: either stage, at any of its statuses.
+      '<label class="tma-portal-field" data-nc-field="stage">' + ncLabel('Stage', false) +
+      '<select class="tma-portal-select" data-nc="stage">' +
+      '<option value="pre_approval">Pre-approval</option><option value="post_approval">Post-approval</option>' +
+      '</select></label>' +
+      '<label class="tma-portal-field" data-nc-field="status">' + ncLabel('Status', false) +
+      '<select class="tma-portal-select" data-nc="status"></select></label>' +
       '<div class="tma-portal-field" role="group" aria-label="Service provider">' + ncLabel('Service provider', true) +
       '<input type="search" class="tma-users-picker-search" data-nc-provider-search placeholder="Search service providers" autocomplete="off" hidden>' +
       '<div class="tma-users-picker-list" data-nc-provider-list></div></div>' +
@@ -11499,10 +11506,11 @@
       '</div>';
 
     return '<div class="tma-dash__clients-cards tma-dash__clients-cards--intake">' +
-      ncSection('Client',
+      // Investment first, as on the application form: the firm comes before the person.
+      ncSection('Investment',
         '<p class="tma-portal-note">Adds the client to the portal for messages, documents and status, without starting an application or its document checklist.</p>' +
-        client) +
-      ncSection('Investment', investment) +
+        investment) +
+      ncSection('Client', client) +
       (custom.length
         ? ncSection('Additional details', '<div class="tma-portal-form-grid">' + custom.map(ncCustomField).join('') + '</div>')
         : '') +
@@ -11569,6 +11577,24 @@
     sync();
   }
 
+  // Status follows Stage: each stage offers its own statuses and the shared ones.
+  function wireNewClientStage(mount, statuses) {
+    var stage = mount.querySelector('[data-nc="stage"]');
+    var status = mount.querySelector('[data-nc="status"]');
+    var fill = function () {
+      var list = (statuses && statuses[stage.value]) || [];
+      var keep = status.value;
+      status.innerHTML = list.map(function (o) {
+        return '<option value="' + esc(o.value) + '">' + esc(o.label) + '</option>';
+      }).join('');
+      var start = list.some(function (o) { return o.value === keep; }) ? keep
+        : (stage.value === 'post_approval' ? 'post_approval' : 'new');
+      if (list.some(function (o) { return o.value === start; })) status.value = start;
+    };
+    stage.addEventListener('change', fill);
+    fill();
+  }
+
   function mountNewClientPage(mount) {
     mount._mounted = true;
     mount.innerHTML = '<p class="tma-portal-note">Loading the form…</p>';
@@ -11583,6 +11609,7 @@
       wireNewClientPhoto(mount);
       wireNewClientProviders(mount, options.providers || []);
       wireNewClientInvestment(mount);
+      wireNewClientStage(mount, settings.statuses);
       var first = mount.querySelector('[data-nc="firstName"]');
       if (first && !mount.contains(document.activeElement)) first.focus();
     }).catch(function () {

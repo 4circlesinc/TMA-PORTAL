@@ -41,12 +41,18 @@ class ClientProfiles
     {
         return DB::transaction(function () use ($provider, $creator, $data) {
             $type = $data['investmentType'] ?? null;
+            $stage = ($data['stage'] ?? null) === Phase::POST_APPROVAL ? Phase::POST_APPROVAL : Phase::PRE_APPROVAL;
             $application = Applications::create($provider, $creator, [
                 'client_profile' => true,
                 'sponsored' => (bool) ($data['sponsored'] ?? false),
                 'investment_type' => $type,
                 'investment_type_other' => InvestmentType::otherFor($type, $data['investmentTypeOther'] ?? null),
-            ]);
+            ], $data['status'] ?? Status::NEW);
+
+            // A client profile may start anywhere; post-approval is its own phase.
+            if ($stage === Phase::POST_APPROVAL) {
+                $application->forceFill(['phase' => Phase::POST_APPROVAL])->save();
+            }
 
             $person = CipPerson::create(array_merge([
                 'application_id' => $application->id,

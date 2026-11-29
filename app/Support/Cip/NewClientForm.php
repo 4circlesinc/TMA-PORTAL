@@ -111,6 +111,9 @@ class NewClientForm
                 ? [$need('cipNumber'), 'string', 'max:'.Submission::MAX_LENGTH]
                 : ['prohibited'],
             'custom' => ['nullable', 'array'],
+            // Where the client starts: either stage, at any status of it.
+            'stage' => ['nullable', Rule::in([Phase::PRE_APPROVAL, Phase::POST_APPROVAL])],
+            'status' => ['nullable', Rule::in(self::statusesFor(request()->input('stage') ?: Phase::PRE_APPROVAL))],
         ];
 
         foreach (ClientCustomFields::all() as $field) {
@@ -118,6 +121,35 @@ class NewClientForm
         }
 
         return $rules;
+    }
+
+    /**
+     * The statuses a client may start at in a stage: that stage's own, and
+     * the ones both stages share (Updates Required, the appeal steps).
+     *
+     * @return list<string>
+     */
+    public static function statusesFor(string $stage): array
+    {
+        return array_values(array_filter(Status::listed(), function (string $status) use ($stage) {
+            $lane = Status::laneOf($status);
+
+            return $lane === null || $lane === $stage;
+        }));
+    }
+
+    /** @return array<string, list<array{value: string, label: string}>> keyed by stage */
+    public static function statusOptions(): array
+    {
+        $out = [];
+        foreach ([Phase::PRE_APPROVAL, Phase::POST_APPROVAL] as $stage) {
+            $out[$stage] = array_map(
+                fn (string $status) => ['value' => $status, 'label' => Status::label($status)],
+                self::statusesFor($stage),
+            );
+        }
+
+        return $out;
     }
 
     /** @return array<string, string> */
@@ -129,6 +161,7 @@ class NewClientForm
             'providerId.required' => 'Choose the client’s service provider.',
             'passportPhoto.required' => 'Upload a square passport photo.',
             'sponsored.present' => 'Choose whether the client is sponsored.',
+            'status.in' => 'Choose a status from that stage.',
         ];
 
         foreach (self::FIELDS as $key => $label) {

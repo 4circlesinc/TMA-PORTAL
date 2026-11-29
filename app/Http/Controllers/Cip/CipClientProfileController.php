@@ -86,6 +86,7 @@ class CipClientProfileController extends Controller
             'fields' => NewClientForm::fields(),
             'customFields' => ClientCustomFields::all(),
             'canAssignCipNumber' => CipAccess::canAssignCipNumber($request->user()),
+            'statuses' => NewClientForm::statusOptions(),
         ]);
     }
 
