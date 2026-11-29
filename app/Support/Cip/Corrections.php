@@ -81,7 +81,7 @@ class Corrections
             ]);
 
             if ($attachment !== null) {
-                $file = StatusAttachment::keep($application, $attachment, $actor);
+                $file = StatusAttachment::keep($application, $attachment, $actor, name: self::markedName($attachment));
                 $correction->forceFill(['file_id' => $file->id])->save();
             }
 
@@ -138,7 +138,7 @@ class Corrections
             ])->save();
 
             if ($attachment !== null) {
-                $file = StatusAttachment::keep($application, $attachment, $actor);
+                $file = StatusAttachment::keep($application, $attachment, $actor, name: self::markedName($attachment));
                 $correction->forceFill(['file_id' => $file->id])->save();
             }
 
@@ -201,7 +201,7 @@ class Corrections
                 throw new \InvalidArgumentException('This application has no main applicant to file the document under.');
             }
 
-            $file = StatusAttachment::store($application, $person, $upload, $actor);
+            $file = StatusAttachment::store($application, $person, $upload, $actor, self::markedName($upload));
             $correction->forceFill(['file_id' => $file->id])->save();
 
             Engine::record($application, CipEvent::ACTION_CORRECTION_FILED, $actor, [
@@ -296,5 +296,26 @@ class Corrections
         if (! self::applies($application)) {
             throw new \InvalidArgumentException('Corrections can be recorded once the application is approved.');
         }
+    }
+
+    /** "scan.pdf" becomes "scan (Correction).pdf", so the folder says what the copy is. */
+    private static function markedName(UploadedFile $upload): string
+    {
+        $name = $upload->getClientOriginalName();
+        $dot = strrpos($name, '.');
+        $base = ($dot !== false && $dot > 0) ? substr($name, 0, $dot) : $name;
+        $ext = ($dot !== false && $dot > 0) ? substr($name, $dot) : '';
+        if (preg_match('/\(Correction\)$/i', rtrim($base)) === 1) {
+            return $name;
+        }
+
+        $marked = $base.' (Correction)'.$ext;
+        if (mb_strlen($marked) <= 255) {
+            return $marked;
+        }
+
+        $room = 255 - mb_strlen(' (Correction)'.$ext);
+
+        return mb_substr($base, 0, max(1, $room)).' (Correction)'.$ext;
     }
 }

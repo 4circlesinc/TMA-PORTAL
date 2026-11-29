@@ -180,9 +180,10 @@ class StatusAttachment
         UploadedFile $upload,
         User $actor,
         ?CipPerson $person = null,
+        ?string $name = null,
     ): FileItem {
         $person = self::subject($application, $person);
-        $file = self::store($application, $person, $upload, $actor);
+        $file = self::store($application, $person, $upload, $actor, $name);
 
         Engine::record($application, CipEvent::ACTION_STATUS_ATTACHMENT, $actor, [
             'file_id' => $file->uuid,
@@ -200,12 +201,13 @@ class StatusAttachment
         CipPerson $person,
         UploadedFile $upload,
         User $actor,
+        ?string $name = null,
     ): FileItem {
         $folder = self::folder($application, $person, $actor);
         $meta = FileType::inspect($upload->getRealPath(), $upload->getClientOriginalName());
         $stored = Vault::store($upload->getRealPath(), $meta['extension']);
         $name = Naming::nextAvailable(
-            Naming::assertValid($upload->getClientOriginalName()),
+            Naming::assertValid($name ?? $upload->getClientOriginalName()),
             fn (string $candidate) => FileItem::query()
                 ->where('folder_id', $folder->id)
                 ->where('name', $candidate)

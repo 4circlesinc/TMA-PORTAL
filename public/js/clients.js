@@ -10171,6 +10171,29 @@
    * under them. Nothing here is a full-width band just because it is the
    * first tab.
    */
+
+  function renderOverviewCorrections(app) {
+    var rows = (app && app.corrections) || [];
+    if (!rows.length) return '';
+    var body = rows.map(function (c) {
+      var name = c.documentLabel || 'Document';
+      var requested = c.requestedAt ? fmtShortDate(c.requestedAt) : '';
+      if (requested && c.requestedBy) requested += ' · ' + c.requestedBy;
+      var received = c.receivedAt ? fmtShortDate(c.receivedAt) : '';
+      if (received && c.receivedBy) received += ' · ' + c.receivedBy;
+      return overviewRow(name, c.receivedAt ? 'Received' : 'Requested') +
+        (requested ? overviewRow('Requested', requested) : '') +
+        (c.reason ? overviewRow('Reason', c.reason) : '') +
+        (c.notes ? overviewRow('Notes', c.notes) : '') +
+        (received ? overviewRow('Received', received) : '') +
+        (c.receivedDetails ? overviewRow('Details', c.receivedDetails) : '') +
+        (c.receivedNotes ? overviewRow('Received notes', c.receivedNotes) : '') +
+        (c.fileName ? overviewRow('File', c.fileName) : '');
+    }).join('');
+
+    return companyCard('Corrections', overviewList(body), { half: true, count: rows.length });
+  }
+
   function renderOverviewPanel(app, hidden) {
     if (!app) return '';
 
@@ -10183,6 +10206,7 @@
     var cards =
       companyCard('Application', renderOverviewApplication(app), { half: true }) +
       companyCard('Timeline', renderMilestones(app), { half: true }) +
+      renderOverviewCorrections(app) +
       companyCard('Family', renderOverviewFamily(app), {
         half: true, count: app.familyLabel || family.length || '',
       }) +

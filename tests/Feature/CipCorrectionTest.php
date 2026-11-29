@@ -235,7 +235,7 @@ class CipCorrectionTest extends TestCase
             ->assertOk()
             ->assertJsonPath('application.correction.state', 'pending')
             ->assertJsonPath('application.canUploadCorrection', true)
-            ->assertJsonPath('application.corrections.0.fileName', 'cor-corrected.pdf');
+            ->assertJsonPath('application.corrections.0.fileName', 'cor-corrected (Correction).pdf');
 
         $this->assertSame(Status::GRANTED, $application->refresh()->status);
         $this->assertNotNull(CipCorrection::first()->file_id);
@@ -260,9 +260,9 @@ class CipCorrectionTest extends TestCase
             'attachment' => UploadedFile::fake()->createWithContent('nic-corrected.pdf', '%PDF-1.4 nic'),
         ], ['Accept' => 'application/json'])
             ->assertOk()
-            ->assertJsonPath('application.corrections.0.fileName', 'nic-corrected.pdf');
+            ->assertJsonPath('application.corrections.0.fileName', 'nic-corrected (Correction).pdf');
 
-        $file = FileItem::query()->where('name', 'nic-corrected.pdf')->first();
+        $file = FileItem::query()->where('name', 'nic-corrected (Correction).pdf')->first();
         $this->assertNotNull($file);
         $this->assertSame('Main Applicant', Folder::find($file->folder_id)?->name);
         $this->assertSame($file->id, CipCorrection::first()->file_id);
@@ -281,9 +281,9 @@ class CipCorrectionTest extends TestCase
             'attachment' => UploadedFile::fake()->createWithContent('nic-to-correct.pdf', '%PDF-1.4 nic'),
         ], ['Accept' => 'application/json'])
             ->assertOk()
-            ->assertJsonPath('application.corrections.0.fileName', 'nic-to-correct.pdf');
+            ->assertJsonPath('application.corrections.0.fileName', 'nic-to-correct (Correction).pdf');
 
-        $file = FileItem::query()->where('name', 'nic-to-correct.pdf')->first();
+        $file = FileItem::query()->where('name', 'nic-to-correct (Correction).pdf')->first();
         $this->assertNotNull($file);
         $this->assertSame('Main Applicant', Folder::find($file->folder_id)?->name);
         $this->assertSame($file->id, CipCorrection::first()->file_id);
