@@ -2047,13 +2047,6 @@
     return ((homeWork && homeWork.feed) || []).filter(feedItemStillNew);
   }
 
-  function wfStripToggleVisible() {
-    if (!canReach('workflows.view')) return false;
-    if (!workflowStripVisible()) return true;
-    if (!workListReady('feed')) return true;
-    return wfStripItems().length > 0;
-  }
-
   function feedItemStillNew(entry) {
     var kind = entry && entry.kind;
     var item = (entry && entry.item) || {};
@@ -2092,16 +2085,16 @@
     }).join('');
 
     var arrows = '<div class="tma-portal-wf-strip__nav">' +
-        '<button type="button" class="tma-portal-wf-strip__arrow" data-home-wf-prev aria-label="Previous workflows">' +
+        '<button type="button" class="tma-portal-wf-strip__arrow" data-home-wf-prev aria-label="Previous requests">' +
         '<img src="images/icons/phosphor/CaretLeft.svg" alt="" width="16" height="16">' +
         '</button>' +
-        '<button type="button" class="tma-portal-wf-strip__arrow" data-home-wf-next aria-label="Next workflows">' +
+        '<button type="button" class="tma-portal-wf-strip__arrow" data-home-wf-next aria-label="Next requests">' +
         '<img src="images/icons/phosphor/CaretRight.svg" alt="" width="16" height="16">' +
         '</button>' +
         '</div>';
 
     return '<section class="tma-portal-wf-strip" data-key="wf-strip" data-home-wf-strip-root' +
-      ' aria-label="Workflows">' +
+      ' aria-label="Requests">' +
       '<div class="tma-portal-wf-strip__head">' +
       '<div class="tma-portal-wf-strip__tools">' +
       '<button type="button" class="tma-portal-link" data-home-wf-all>See all</button>' +
@@ -2772,7 +2765,12 @@
       }
 
       var preferX = null;
-      var stackUnder = TILE_STACK_UNDER[item.id];
+      // A column the reader dragged this widget into wins over the defaults.
+      if (item.prefX != null && item.prefX + w <= containerWidth + 0.5) {
+        preferX = item.prefX;
+        if (candidates.indexOf(preferX) === -1) candidates.unshift(preferX);
+      }
+      var stackUnder = preferX == null && TILE_STACK_UNDER[item.id];
       if (stackUnder) {
         for (var r = 0; r < placed.length; r++) {
           if (placed[r].id === stackUnder) {
@@ -3076,13 +3074,17 @@
 
     // Read every card before writing any of them. Dropping is-packed to
     // measure would paint a frame of the CSS grid and shift the board.
+    var chosenCols = data().state().dashboardTileColumns || {};
     var items = nodes.map(function (node) {
       var id = node.getAttribute('data-tile-id');
       var span = node.getAttribute('data-tile-span') || 'third';
       var frac = tileWidthFrac(span, cols);
       var wPx = fractionToPx(frac, width, gap, cols);
       var measured = measureTile(grid, node, packed);
-      return { id: id, wPx: wPx, h: measured.height, listSpace: measured.listSpace, node: node };
+      var col = chosenCols[id];
+      var prefX = cols > 1 && span !== 'full' && typeof col === 'number' && col < cols
+        ? col * ((width - gap * (cols - 1)) / cols + gap) : null;
+      return { id: id, wPx: wPx, h: measured.height, listSpace: measured.listSpace, node: node, prefX: prefX };
     });
 
     var placed = packHomeTiles(items, width, gap);
@@ -3160,9 +3162,159 @@
     return false;
   }
 
+  /*
+   * Press and hold a widget (TILE_HOLD_MS) to drag it, across columns too.
+   * Dropped on a widget it goes above or below it, by which half it is over;
+   * dropped in empty space it goes last in that column. The board repacks as
+   * it moves, still masonry with level feet, and the order and columns are
+   * saved like the editor's. A quick press, a press on a link or button, or
+   * moving before the hold (a scroll) does nothing. The CIP widget stays
+   * pinned second, so it does not lift.
+   */
+  var TILE_HOLD_MS = 250;
+  var TILE_HOLD_SLOP = 6;
+
+  function wireTileDrag(grid) {
+    if (!grid || grid._tileDragWired) return;
+    grid._tileDragWired = true;
+    var hold = null;
+    var drag = null;
+    var frame = 0;
+
+    var cancelHold = function () {
+      if (hold) clearTimeout(hold.timer);
+      hold = null;
+      grid.classList.remove('is-holding');
+    };
+
+    var columnsOf = function () {
+      var width = grid.clientWidth || grid.offsetWidth;
+      var cols = homeGridCols(width);
+      return { cols: cols, colW: (width - TILE_GAP * (cols - 1)) / cols };
+    };
+
+    var colAt = function (x, c) {
+      return Math.max(0, Math.min(c.cols - 1, Math.floor(x / (c.colW + TILE_GAP))));
+    };
+
+    var follow = function () {
+      var g = grid.getBoundingClientRect();
+      var left = drag.x - drag.gx - g.left;
+      var top = drag.y - drag.gy - g.top;
+      drag.tile.style.transform = 'translate3d(' + (left - parseFloat(drag.tile.style.left || 0)) + 'px,' +
+        (top - parseFloat(drag.tile.style.top || 0)) + 'px,0) scale(1.02)';
+    };
+
+    var target = function () {
+      var g = grid.getBoundingClientRect();
+      var px = drag.x - g.left;
+      var py = drag.y - g.top;
+      var c = columnsOf();
+      var tiles = Array.prototype.slice.call(grid.querySelectorAll(':scope > [data-tile-id]'));
+      var over = null;
+      tiles.forEach(function (t) {
+        if (t === drag.tile) return;
+        var l = parseFloat(t.style.left), tp = parseFloat(t.style.top);
+        if (px >= l && px <= l + t.offsetWidth && py >= tp && py <= tp + t.offsetHeight) over = t;
+      });
+      if (over) {
+        return { col: colAt(parseFloat(over.style.left) + 4, c), ref: over, before: py < parseFloat(over.style.top) + over.offsetHeight / 2 };
+      }
+      var col = colAt(px, c);
+      var inCol = tiles.filter(function (t) { return t !== drag.tile && colAt(parseFloat(t.style.left) + 4, c) === col; });
+      return { col: col, ref: inCol[inCol.length - 1] || null, before: false };
+    };
+
+    var step = function () {
+      frame = 0;
+      if (!drag) return;
+      var t = target();
+      var key = t.col + ':' + (t.ref ? t.ref.getAttribute('data-tile-id') : '-') + ':' + t.before;
+      if (key !== drag.key) {
+        drag.key = key;
+        var s = data().state();
+        var span = drag.tile.getAttribute('data-tile-span') || 'third';
+        if (span !== 'full' && columnsOf().cols > 1) {
+          s.dashboardTileColumns = Object.assign({}, s.dashboardTileColumns || {});
+          s.dashboardTileColumns[drag.tile.getAttribute('data-tile-id')] = t.col;
+        }
+        if (t.ref) grid.insertBefore(drag.tile, t.before ? t.ref : t.ref.nextSibling);
+        // The CIP widget holds second place, as pinCipSecond draws it.
+        var cip = grid.querySelector(':scope > [data-tile-id="cipStatus"]');
+        var rest = grid.querySelectorAll(':scope > [data-tile-id]:not([data-tile-id="cipStatus"])');
+        if (cip && rest.length) grid.insertBefore(cip, rest[1] || null);
+        layoutHomeMasonry(grid);
+      }
+      follow();
+    };
+
+    var lift = function () {
+      var tile = hold.tile;
+      var r = tile.getBoundingClientRect();
+      drag = { tile: tile, gx: hold.x - r.left, gy: hold.y - r.top, pointerId: hold.pointerId, x: hold.x, y: hold.y, key: '' };
+      hold = null;
+      if (window.getSelection) window.getSelection().removeAllRanges();
+      tile.classList.add('is-lifted');
+      grid.classList.add('is-dragging');
+      try { tile.setPointerCapture(drag.pointerId); } catch (e) { /* not capturable */ }
+      follow();
+    };
+
+    grid.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || drag) return;
+      var tile = e.target.closest('[data-tile-id]');
+      if (!tile || !grid.classList.contains('is-packed') || tile.getAttribute('data-tile-id') === 'cipStatus') return;
+      if (e.target.closest('a, button, input, select, textarea, [role="button"], [contenteditable]')) return;
+      cancelHold();
+      // No text gets selected while the press might become a drag.
+      grid.classList.add('is-holding');
+      hold = { tile: tile, x: e.clientX, y: e.clientY, pointerId: e.pointerId };
+      hold.timer = setTimeout(lift, TILE_HOLD_MS);
+    });
+
+    grid.addEventListener('pointermove', function (e) {
+      if (hold) {
+        if (Math.abs(e.clientX - hold.x) > TILE_HOLD_SLOP || Math.abs(e.clientY - hold.y) > TILE_HOLD_SLOP) cancelHold();
+        return;
+      }
+      if (!drag) return;
+      e.preventDefault();
+      drag.x = e.clientX;
+      drag.y = e.clientY;
+      // Once a frame, however fast the pointer reports.
+      if (!frame) frame = requestAnimationFrame(step);
+    });
+
+    var drop = function () {
+      cancelHold();
+      if (!drag) return;
+      if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      var tile = drag.tile;
+      drag = null;
+      // Glides into its place rather than snapping there.
+      tile.classList.add('is-settling');
+      tile.classList.remove('is-lifted');
+      tile.style.transform = '';
+      setTimeout(function () { tile.classList.remove('is-settling'); grid.classList.remove('is-dragging'); }, 320);
+      var s = data().state();
+      var shown = Array.prototype.map.call(grid.querySelectorAll(':scope > [data-tile-id]'), function (n) {
+        return n.getAttribute('data-tile-id');
+      });
+      // The hidden tiles keep their places after the ones on the board.
+      s.dashboardTileOrder = shown.concat(tileOrder().filter(function (id) { return shown.indexOf(id) === -1; }));
+      data().save();
+      queueLayoutServerSave();
+    };
+    grid.addEventListener('pointerup', drop);
+    grid.addEventListener('pointercancel', drop);
+    grid.addEventListener('contextmenu', function (e) { if (drag || hold) e.preventDefault(); });
+    grid.addEventListener('selectstart', function (e) { if (drag || hold) e.preventDefault(); });
+  }
+
   function packHome(root) {
     var grid = root.querySelector('.tma-portal-home-grid');
     if (!grid) return;
+    wireTileDrag(grid);
     var width = grid.clientWidth || 0;
     if (width < 40) return;
     var packed = grid.classList.contains('is-packed');
@@ -3250,6 +3402,7 @@
       dashboardTiles: tilesVisibilityPayload(),
       dashboardLayout: {
         order: tileOrder(),
+        columns: data().state().dashboardTileColumns || {},
       },
       dashboardWorkflowStrip: data().state().dashboardWorkflowStrip !== false,
       dashboardCipView: cipViewMode(),
@@ -3290,6 +3443,7 @@
     return JSON.stringify({
       tiles: s.dashboardTiles || {},
       order: s.dashboardTileOrder || [],
+      columns: s.dashboardTileColumns || {},
       workflowStrip: s.dashboardWorkflowStrip !== false,
       cipView: s.dashboardCipView === 'list' ? 'list' : 'chart',
     });
@@ -3361,6 +3515,8 @@
           queueLayoutServerSave();
         } else if (serverOrder) {
           s.dashboardTileOrder = serverOrder.slice();
+          var cols = prefs.dashboardLayout.columns;
+          s.dashboardTileColumns = cols && typeof cols === 'object' && !Array.isArray(cols) ? Object.assign({}, cols) : {};
         }
 
         // Sizes are no longer used (fixed 2-column grid).
@@ -3521,9 +3677,12 @@
    * account preference Settings → Theme saves, applied as it is made.
    */
   var customizePanel = null;
+  // The order and columns from before Reset layout, while Undo is offered.
+  var customizeUndo = null;
 
   function closeCustomize() {
     if (!customizePanel) return;
+    customizeUndo = null;
     var trigger = customizePanel._trigger;
     customizePanel.remove();
     customizePanel = null;
@@ -3566,6 +3725,17 @@
       '<span><strong>Dashboard widgets</strong><span>Choose and arrange the cards</span></span></button>' +
       '<button type="button" class="tma-customize__row" data-cz-photos>' + icon('Image') +
       '<span><strong>Background photos</strong><span>Pick the photos behind your pages</span></span></button>' +
+      (customizeUndo
+        ? '<div class="tma-customize__row tma-customize__row--static">' + icon('ArrowCounterClockwise') +
+          '<span><strong>Layout reset</strong><span>Widgets are back in their default places</span></span>' +
+          '<button type="button" class="tma-portal-link tma-customize__reset" data-cz-undo>Undo</button></div>'
+        : '<button type="button" class="tma-customize__row" data-cz-reset-layout>' + icon('ArrowCounterClockwise') +
+          '<span><strong>Reset layout</strong><span>Put the widgets back in their default order</span></span></button>') +
+      (canReach('workflows.view') && ui().toggle
+        ? '<div class="tma-customize__group tma-customize__switch-row"><span><strong>Requests</strong>' +
+          '<span class="tma-customize__label">The strip of open requests and comments on your Dashboard</span></span>' +
+          ui().toggle(workflowStripVisible(), 'data-cz-requests', 'Show requests on the Dashboard') + '</div>'
+        : '') +
       '<div class="tma-customize__group"><span class="tma-customize__label-row"><span class="tma-customize__label">Background</span>' +
       (prefs.backgroundWashOwn && floating
         ? '<button type="button" class="tma-portal-link tma-customize__reset" data-cz-wash-reset>Reset to default</button>'
@@ -3618,6 +3788,28 @@
         openBackgroundPicker();
         return;
       }
+      if (e.target.closest('[data-cz-reset-layout]')) {
+        var st = data().state();
+        customizeUndo = { order: tileOrder(), columns: Object.assign({}, st.dashboardTileColumns || {}) };
+        st.dashboardTileOrder = DEFAULT_TILE_ORDER.slice();
+        st.dashboardTileColumns = {};
+        data().save();
+        queueLayoutServerSave();
+        rerender();
+        paintCustomize();
+        return;
+      }
+      if (e.target.closest('[data-cz-undo]') && customizeUndo) {
+        var su = data().state();
+        su.dashboardTileOrder = customizeUndo.order;
+        su.dashboardTileColumns = customizeUndo.columns;
+        customizeUndo = null;
+        data().save();
+        queueLayoutServerSave();
+        rerender();
+        paintCustomize();
+        return;
+      }
       if (e.target.closest('[data-cz-wash-reset]') && api && api.setBackgroundWash) {
         // Back to the firm's default, which then follows any change to it.
         api.setBackgroundWash(null, true);
@@ -3643,6 +3835,15 @@
       if (e.target.matches('[data-cz-wash]') && api && api.setBackgroundWash) api.setBackgroundWash(e.target.value, false);
     });
     customizePanel.addEventListener('change', function (e) {
+      if (e.target.matches('[data-cz-requests]')) {
+        var st = data().state();
+        st.dashboardWorkflowStrip = e.target.checked;
+        data().save();
+        queueLayoutServerSave();
+        refreshWorkForTiles();
+        rerender();
+        return;
+      }
       if (!e.target.matches('[data-cz-wash]') || !api || !api.setBackgroundWash) return;
       api.setBackgroundWash(e.target.value, true);
       // Shows or hides "Reset to default" for the new value.
@@ -4425,15 +4626,6 @@
       '<div class="tma-portal-hello__actions">' +
       ui().btn({ label: 'Customize', icon: 'SlidersHorizontal', variant: 'ghost', small: true, attrs: 'data-home-customize aria-haspopup="dialog" aria-expanded="false"' }) +
       ui().btn({ label: 'Send feedback', icon: 'Megaphone', variant: 'ghost', small: true, attrs: 'data-send-feedback' }) +
-      (wfStripToggleVisible()
-        ? ui().btn({
-            label: workflowStripVisible() ? 'Hide workflows' : 'Show workflows',
-            icon: workflowStripVisible() ? 'EyeSlash' : 'Eye',
-            variant: 'ghost',
-            small: true,
-            attrs: 'data-home-wf-strip',
-          })
-        : '') +
       '</div></div>') +
       renderLogoPrompt() +
       renderKpis() +
@@ -4722,14 +4914,6 @@
       // The profile opens the logo dialog for this firm as it paints.
       window.__tmaOpenLogoFor = firm.id;
       navigate({ navId: 'cip-providers', view: 'clients', title: 'Company Profile', crumb: 'CIP Applications / Company Profile' });
-    });
-    bind(el.querySelector('[data-home-wf-strip]'), 'click', function () {
-      var s = data().state();
-      s.dashboardWorkflowStrip = !workflowStripVisible();
-      data().save();
-      queueLayoutServerSave();
-      refreshWorkForTiles();
-      rerender();
     });
     wireWfStrip(el, bind);
 

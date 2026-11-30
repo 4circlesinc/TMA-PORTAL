@@ -392,8 +392,17 @@ class PreferencesController extends Controller
             }
         }
 
+        // The column each widget was dragged into, where the reader chose one.
+        $columns = [];
+        foreach ((is_array($layout['columns'] ?? null) ? $layout['columns'] : []) as $id => $col) {
+            if (in_array($id, self::TILE_IDS, true) && is_numeric($col) && (int) $col >= 0 && (int) $col <= 2) {
+                $columns[$id] = (int) $col;
+            }
+        }
+
         return [
             'order' => $order,
+            'columns' => (object) $columns,
         ];
     }
 }
