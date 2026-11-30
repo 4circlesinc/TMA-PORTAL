@@ -4794,3 +4794,88 @@ body::-webkit-scrollbar,
 .tma-customize__row--static { cursor: default; }
 .tma-customize__row--static:hover { background: none; }
 .tma-customize__row--static > span { flex: 1 1 auto; }
+
+/* The header's Dashboard options button: only on the Dashboard. */
+.tma-dash__icon-btn--dash-actions { display: none !important; }
+.tma-dash:has(.tma-dash__view[data-view="dashboard"]:not([hidden])) .tma-dash__icon-btn--dash-actions { display: inline-flex !important; }
+/* Its panel pops up from the button: a small rise and scale, springing in. */
+.tma-dash-actions {
+  width: 320px;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.94);
+  transition: opacity 180ms ease, transform 260ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+.tma-dash-actions.is-open { opacity: 1; transform: none; }
+.tma-dash-actions .tma-customize__segment-btn { font-size: var(--text-size-12); padding: var(--space-4) var(--space-4); }
+@media (prefers-reduced-motion: reduce) {
+  .tma-dash-actions { transition: opacity 120ms ease; transform: none; }
+}
+
+/* Dashboard, wide screens: the greeting takes the header's left side (the
+   sidebar button and page name stand aside), and the row it used to fill on
+   the page goes, so the board starts higher. */
+.tma-dash__header-hello { display: none; align-items: center; gap: var(--space-12); min-width: 0; }
+@media (min-width: 1025px) {
+  .tma-dash:has(.tma-dash__view[data-view="dashboard"]:not([hidden])) .tma-dash__header-left > [data-action="toggle-sidebar"],
+  .tma-dash:has(.tma-dash__view[data-view="dashboard"]:not([hidden])) .tma-dash__header-left > .tma-dash__breadcrumb {
+    display: none !important;
+  }
+  .tma-dash:has(.tma-dash__view[data-view="dashboard"]:not([hidden])) .tma-dash__header-hello { display: flex; }
+  .tma-dash__view[data-view="dashboard"] .tma-portal-hero > .tma-portal-hello { display: none; }
+  /* With the greeting gone from the page, its empty row and the top padding
+     shrink: the KPI cards sit 12px under the header. The row stays in the
+     page (hidden) as the marker the backdrop rules look for. */
+  .tma-dash__view[data-view="dashboard"] .tma-portal-hero { display: none; }
+  .tma-dash:has(.tma-dash__view[data-view="dashboard"]:not([hidden]) .tma-portal-hero) > .tma-dash__main { padding-top: var(--space-12); }
+}
+.tma-dash__header-hello-face {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.tma-dash__header-hello-face img.tma-portal-hello__avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.tma-dash__header-hello-sidebar {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-white, #fff) 75%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 160ms ease, transform 200ms cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+/* Standard sidebar only: the face becomes the sidebar button on hover. */
+.tma-dash--sidebar-standard .tma-dash__header-hello-face:hover .tma-dash__header-hello-sidebar,
+.tma-dash--sidebar-standard .tma-dash__header-hello-face:focus-visible .tma-dash__header-hello-sidebar {
+  opacity: 1;
+  transform: none;
+}
+.tma-dash--sidebar-standard .tma-dash__header-hello-face:hover img.tma-portal-hello__avatar { opacity: 0.2; transform: scale(0.92); }
+.tma-dash[data-theme="dark"] .tma-dash__header-hello-sidebar { background: color-mix(in srgb, #1c1c1c 75%, transparent); }
+.tma-dash[data-theme="dark"] .tma-dash__header-hello-sidebar img { filter: invert(1); }
+.tma-dash__header-hello-title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

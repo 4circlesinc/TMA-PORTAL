@@ -3929,6 +3929,155 @@
       });
   }
 
+  /*
+   * The header's Dashboard button: one icon that opens the period, Customize
+   * and Send feedback in a panel over everything, popping up from the icon.
+   */
+  var homeRerender = function () {};
+  var dashActions = null;
+  var DASH_PERIODS = ['Today', 'This week', 'This month', 'This year'];
+
+  function closeDashActions(refocus) {
+    if (!dashActions) return;
+    var panel = dashActions;
+    dashActions = null;
+    var trigger = panel._trigger;
+    trigger.setAttribute('aria-expanded', 'false');
+    panel.classList.remove('is-open');
+    setTimeout(function () { panel.remove(); }, 180);
+    document.removeEventListener('mousedown', onDashActionsOutside, true);
+    document.removeEventListener('keydown', onDashActionsKey, true);
+    if (refocus) trigger.focus();
+  }
+
+  function onDashActionsOutside(e) {
+    if (dashActions && !dashActions.contains(e.target) && !dashActions._trigger.contains(e.target)) closeDashActions(false);
+  }
+
+  function onDashActionsKey(e) {
+    if (e.key === 'Escape' && dashActions) { e.stopPropagation(); closeDashActions(true); }
+  }
+
+  function currentPeriod() {
+    var label = document.querySelector('[data-today-label]');
+    return (label && label.textContent.trim()) || 'This month';
+  }
+
+  // Chosen the way the old dropdown chose: its own select event, so the
+  // label, the stored choice and the KPI numbers all follow.
+  function choosePeriod(value) {
+    var wrap = document.querySelector('[data-today-dropdown]');
+    var item = wrap && wrap.querySelector('[data-today="' + value + '"]');
+    if (!item) return;
+    wrap.dispatchEvent(new CustomEvent('head-dropdown:select', { bubbles: true, detail: { item: item, wrap: wrap, action: value } }));
+  }
+
+  function openDashActions(trigger) {
+    if (dashActions) { closeDashActions(false); return; }
+    var period = currentPeriod();
+    var icon = function (name) { return '<img src="images/icons/phosphor/' + name + '.svg" alt="" width="18" height="18" aria-hidden="true">'; };
+    var panel = document.createElement('div');
+    panel.className = 'tma-portal-context-menu tma-customize tma-dash-actions';
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-label', 'Dashboard');
+    panel._trigger = trigger;
+    panel.innerHTML =
+      '<p class="tma-customize__title">Dashboard</p>' +
+      '<div class="tma-customize__group tma-dash-actions__period"><span class="tma-customize__label">Period</span>' +
+      '<div class="tma-customize__segment" role="radiogroup" aria-label="Period">' +
+      DASH_PERIODS.map(function (p) {
+        var on = p === period;
+        return '<button type="button" role="radio" aria-checked="' + on + '" class="tma-customize__segment-btn' + (on ? ' is-active' : '') + '" data-da-period="' + p + '">' +
+          ui().esc(p === 'Today' ? 'Today' : p.charAt(5).toUpperCase() + p.slice(6)) + '</button>';
+      }).join('') + '</div></div>' +
+      '<button type="button" class="tma-customize__row" data-da-customize>' + icon('SlidersHorizontal') +
+      '<span><strong>Customize</strong><span>Widgets, background, layout and sidebar</span></span></button>' +
+      '<button type="button" class="tma-customize__row" data-send-feedback>' + icon('Megaphone') +
+      '<span><strong>Send feedback</strong><span>Tell us what to fix or add</span></span></button>';
+    document.body.appendChild(panel);
+    var r = trigger.getBoundingClientRect();
+    panel.style.top = (r.bottom + 8) + 'px';
+    panel.style.left = Math.max(8, Math.min(r.right - panel.offsetWidth, window.innerWidth - panel.offsetWidth - 8)) + 'px';
+    panel.style.transformOrigin = (r.right - parseFloat(panel.style.left) - r.width / 2) + 'px -8px';
+    dashActions = panel;
+    trigger.setAttribute('aria-expanded', 'true');
+    requestAnimationFrame(function () { panel.classList.add('is-open'); });
+
+    panel.addEventListener('click', function (e) {
+      var p = e.target.closest('[data-da-period]');
+      if (p) {
+        choosePeriod(p.getAttribute('data-da-period'));
+        panel.querySelectorAll('[data-da-period]').forEach(function (b) {
+          var on = b === p;
+          b.classList.toggle('is-active', on);
+          b.setAttribute('aria-checked', String(on));
+        });
+        return;
+      }
+      if (e.target.closest('[data-da-customize]')) {
+        closeDashActions(false);
+        toggleCustomize(trigger, homeRerender);
+        return;
+      }
+      // Send feedback opens its own dialog (feedback.js); this panel steps aside.
+      if (e.target.closest('[data-send-feedback]')) closeDashActions(false);
+    });
+    document.addEventListener('mousedown', onDashActionsOutside, true);
+    document.addEventListener('keydown', onDashActionsKey, true);
+    var first = panel.querySelector('.is-active') || panel.querySelector('button');
+    if (first) first.focus();
+  }
+
+  document.addEventListener('click', function (e) {
+    var trigger = e.target.closest('[data-action="dash-actions"]');
+    if (!trigger) return;
+    e.preventDefault();
+    if (customizePanel) closeCustomize();
+    openDashActions(trigger);
+  });
+
+  /*
+   * On a wide screen the Dashboard's greeting sits in the header, where the
+   * sidebar button and the page name are on other pages (CSS swaps them). It
+   * uses the hello classes, so current-user.js keeps the face and name fresh.
+   * With the standard sidebar the face turns into the sidebar button on hover
+   * and toggles it; otherwise it changes the profile picture.
+   */
+  function paintHeaderHello(src, me) {
+    var left = document.querySelector('.tma-dash__header-left');
+    if (!left) return;
+    var host = left.querySelector('[data-header-hello]');
+    if (!host) {
+      host = document.createElement('div');
+      host.className = 'tma-dash__header-hello';
+      host.setAttribute('data-header-hello', '');
+      host.innerHTML =
+        '<button type="button" class="tma-dash__header-hello-face" data-header-hello-face>' +
+        '<img class="tma-portal-hello__avatar" alt="" width="40" height="40">' +
+        '<span class="tma-dash__header-hello-sidebar" aria-hidden="true">' +
+        '<img src="images/icons/phosphor/Sidebar.svg" alt="" width="22" height="22"></span></button>' +
+        '<span class="tma-portal-hello__title tma-dash__header-hello-title"></span>';
+      left.appendChild(host);
+      host.querySelector('[data-header-hello-face]').addEventListener('click', function () {
+        var dash = document.querySelector('.tma-dash');
+        if (dash && dash.classList.contains('tma-dash--sidebar-standard')) {
+          var toggle = document.querySelector('.tma-dash__header-left [data-action="toggle-sidebar"]');
+          if (toggle) toggle.click();
+        } else if (window.TMACurrentUser && window.TMACurrentUser.openAvatarPicker) {
+          window.TMACurrentUser.openAvatarPicker();
+        }
+      });
+    }
+    var face = host.querySelector('[data-header-hello-face]');
+    var standard = !!document.querySelector('.tma-dash.tma-dash--sidebar-standard');
+    face.setAttribute('aria-label', standard ? 'Toggle sidebar' : 'Change profile picture');
+    var img = host.querySelector('img.tma-portal-hello__avatar');
+    if (src && img.getAttribute('src') !== src) img.setAttribute('src', src);
+    var title = host.querySelector('.tma-dash__header-hello-title');
+    var text = me ? 'Hello ' + me.firstName : '';
+    if (title.textContent !== text) title.textContent = text;
+  }
+
   function editDashboardModal(rerender) {
     var current = tiles();
     var available = availableTiles();
@@ -4535,18 +4684,6 @@
    * Morph of the hello actions only knows about Edit Dashboard, so Today must
    * be moved back to the shell before any patch, or the reconciler deletes it.
    */
-  function parkTodayInHello(el) {
-    var actions = el && el.querySelector('.tma-portal-hello__actions');
-    var today = document.querySelector('.tma-dash [data-today-dropdown]');
-    if (!actions || !today) return;
-    if (today.parentElement !== actions) {
-      actions.insertBefore(today, actions.firstChild);
-    }
-    today.style.display = '';
-    today.hidden = false;
-    today.removeAttribute('hidden');
-  }
-
   function restoreTodayToShell() {
     var today = document.querySelector('[data-today-dropdown]');
     var slot = document.querySelector('.tma-dash__main-head-right');
@@ -4622,10 +4759,9 @@
       heroTitleHtml +
       // No "Change profile picture" link: the face itself opens the picker.
       '</div></div>' +
-      '<div class="tma-portal-hello__actions">' +
-      ui().btn({ label: 'Customize', icon: 'SlidersHorizontal', variant: 'ghost', small: true, attrs: 'data-home-customize aria-haspopup="dialog" aria-expanded="false"' }) +
-      ui().btn({ label: 'Send feedback', icon: 'Megaphone', variant: 'ghost', small: true, attrs: 'data-send-feedback' }) +
-      '</div></div>') +
+      // The period, Customize and Send feedback live behind the header's
+      // Dashboard button now (openDashActions).
+      '</div>') +
       renderLogoPrompt() +
       renderKpis() +
       renderWfStrip() +
@@ -4670,10 +4806,8 @@
     }
     if (window.TMAOfflineDownload && window.TMAOfflineDownload.paint) window.TMAOfflineDownload.paint();
 
-    // Shell hides .tma-dash__main-head on Dashboard, so park the Today control
-    // in the hello actions. Hello / Change picture / Today / Edit Dashboard
-    // stay one row instead of Today stacking above Edit Dashboard.
-    parkTodayInHello(el);
+    homeRerender = rerender;
+    paintHeaderHello(heroSrc, me);
 
     // Wiring runs after every render, but the nodes it walks now survive across
     // renders, so each binding is registered once per element rather than once
@@ -4898,10 +5032,6 @@
      * post-render patching of the DOM is needed here.
      * The picture picker itself is owned by current-user.js (delegated click). */
 
-    bind(el.querySelector('[data-home-customize]'), 'click', function (e) {
-      e.stopPropagation();
-      toggleCustomize(e.currentTarget, rerender);
-    });
     bind(el.querySelector('[data-home-logo-later]'), 'click', function () {
       var firm = providerFirm();
       try { if (firm) localStorage.setItem(LOGO_PROMPT_KEY + firm.id, String(Date.now())); } catch (e) { /* session only */ }
