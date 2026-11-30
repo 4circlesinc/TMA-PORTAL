@@ -4186,14 +4186,19 @@ body::-webkit-scrollbar,
 .tma-dash.tma-dash--floating > .tma-dash-backdrop {
   display: block;
 }
-.tma-dash.tma-dash--floating > .tma-dash__header,
+/* The page sits above the photo. The header too on a wide screen, where it
+   is a row of the grid; a phone keeps its own floating header bar. */
 .tma-dash.tma-dash--floating > .tma-dash__main {
   position: relative;
   z-index: 1;
 }
-.tma-dash.tma-dash--floating > .tma-dash__header {
-  /* Over the branding's header colour, which is white unless set. */
-  background: transparent !important;
+@media (min-width: 1025px) {
+  .tma-dash.tma-dash--floating > .tma-dash__header {
+    position: relative;
+    z-index: 1;
+    /* Over the branding's header colour, which is white unless set. */
+    background: transparent !important;
+  }
 }
 .tma-dash-backdrop::after {
   content: "";
@@ -4223,7 +4228,7 @@ body::-webkit-scrollbar,
 }
 @media (max-width: 1024px) {
   .tma-dash:not(.tma-dash--desktop-bar) > .tma-dash-backdrop { grid-column: 1 / -1; }
-  .tma-dash.tma-dash--floating:not(:has(.tma-dash__view[data-view="dashboard"]:not([hidden]))) > .tma-dash-backdrop { display: none; }
+
 }
 /* No photos uploaded: the panels still float, on the page's own grey. */
 .tma-dash.tma-dash--floating { background: var(--color-bg-page); }
@@ -4878,4 +4883,43 @@ body::-webkit-scrollbar,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Floating layout on a phone. The photo sits behind every page and the
+   phone keeps its own floating header and tab bar; the page's sections are
+   white cards on the photo, 12px apart, rather than one grey sheet. */
+@media (max-width: 1024px) {
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]) .tma-portal-section__card,
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]) .tma-dash__clients-card,
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]) .tma-dash__cip-strip,
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]) .tma-portal-panel,
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]) .tma-dash__settings-panel,
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) [data-view="admin"]:not([hidden]) .tma-portal-admin__nav,
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) [data-view="admin"]:not([hidden]) .tma-portal-admin__content {
+    background: var(--color-white, #fff);
+    box-shadow: 0 10px 28px rgba(15, 40, 80, 0.10);
+  }
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) [data-view="admin"]:not([hidden]) .tma-portal-admin__nav,
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) [data-view="admin"]:not([hidden]) .tma-portal-admin__content {
+    border-radius: var(--radius-20);
+  }
+  /* Headings that sit on the photo between cards get a frosted pill. */
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]) .tma-portal-section__title,
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]) .tma-portal-section__desc {
+    align-self: flex-start;
+    padding: 2px var(--space-8);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-white, #fff) 70%, transparent);
+  }
+  /* The plain page backgrounds a phone paints step aside for the photo. */
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__main,
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]),
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]) .tma-portal-page,
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) [data-view="admin"]:not([hidden]) .tma-portal-admin {
+    background: transparent !important;
+  }
+  .tma-dash.tma-dash--floating[data-theme="dark"]:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]) .tma-portal-section__title,
+  .tma-dash.tma-dash--floating[data-theme="dark"]:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]) .tma-portal-section__desc {
+    background: color-mix(in srgb, #1c1c1c 70%, transparent);
+  }
 }
