@@ -7959,20 +7959,16 @@ body:has(.tma-dash.is-sidebar-collapsed) .tma-sync-pill {
 .tma-dash__messages-open-app {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 32px;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
   margin: 0;
-  padding: 0 10px 0 8px;
+  padding: 0;
   border: 0;
   border-radius: var(--radius-pill);
   background: transparent;
   color: inherit;
-  font: inherit;
-  font-size: var(--text-size-12);
-  font-weight: 600;
-  line-height: 16px;
   cursor: pointer;
-  white-space: nowrap;
 }
 
 .tma-dash__messages-open-app:hover {
@@ -7985,24 +7981,6 @@ body:has(.tma-dash.is-sidebar-collapsed) .tma-sync-pill {
   opacity: 0.75;
 }
 
-.tma-dash--messages-mobile-reading .tma-dash__messages-open-app {
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  justify-content: center;
-}
-
-.tma-dash--messages-mobile-reading .tma-dash__messages-open-app span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
 
 /*
  * Settings menu on a phone (portal-admin.js). Last in the file and one class

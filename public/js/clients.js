@@ -1733,7 +1733,8 @@
       }
       var companySettingsMatch = rest.match(/^\/companies\/([^/]+)\/settings$/);
       if (companySettingsMatch) {
-        return { screen: 'company-settings', companyId: decodeURIComponent(companySettingsMatch[1]), legacyRedirect: legacy };
+        // Settings and Edit are one page now.
+        return { screen: 'edit-company', companyId: decodeURIComponent(companySettingsMatch[1]), legacyRedirect: true };
       }
       var companyEditMatch = rest.match(/^\/companies\/([^/]+)\/edit$/);
       if (companyEditMatch) {
@@ -2424,6 +2425,9 @@
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="admin:cip-letters">Manage decision letters</button>' +
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="admin:cip-distribution">Manage distribution group</button>' +
           '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="admin:cip-investment-copies">Manage investment copies</button>' +
+          (canMergeCompanies()
+            ? '<button type="button" class="tma-dash__menu-item" role="menuitem" data-head-dropdown-item="merge-duplicates">Merge duplicates</button>'
+            : '') +
           '</div></div>';
   }
 
@@ -6761,9 +6765,6 @@
     if (state.screen === 'company') {
       return renderCompanyProfile(state, opts);
     }
-    if (state.screen === 'company-settings') {
-      return renderCompanySettingsPage(state, opts);
-    }
     if (state.screen === 'new-application' && state.applicationPhase === 'client') {
       return '<div class="tma-dash__clients-detail">' +
         '<div class="tma-dash__clients-profile tma-dash__clients-profile--cards">' +
@@ -7758,15 +7759,9 @@
     var staffActions = '';
     if (canManageCompanyAccess()) {
       staffActions +=
-        '<button type="button" class="tma-dash__clients-edit-btn" data-clients-edit-company>' +
-        '<img src="' + ICONS.PencilSimple + '" alt=""><span>Edit</span></button>' +
-        '<button type="button" class="tma-dash__clients-message-btn" data-clients-add-person>' +
-        '<img src="' + ICONS.Plus + '" alt=""><span>Add person</span></button>';
-      if (canMergeCompanies()) {
-        staffActions +=
-          '<button type="button" class="tma-dash__clients-edit-btn" data-clients-merge-company>' +
-          '<img src="images/icons/phosphor/ArrowsLeftRight.svg" alt=""><span>Merge</span></button>';
-      }
+        '<button type="button" class="tma-dash__clients-message-btn" data-clients-create-client>' +
+        '<img src="' + ICONS.Plus + '" alt=""><span>Create new Client</span></button>';
+      // Settings is the one place for the firm: its details and its settings.
       var gear = '<button type="button" class="tma-dash__clients-edit-btn" data-clients-company-settings' +
         ' aria-label="Service provider settings" title="Settings">' +
         '<img src="' + ICONS.Gear + '" alt=""></button>';
@@ -7823,7 +7818,7 @@
 
   function renderCompanyFormToolbar(state) {
     var isNew = state.screen === 'add-company';
-    var title = isNew ? 'New service provider' : 'Edit service provider';
+    var title = isNew ? 'New service provider' : 'Settings';
     return (
       // No avatar, for the same reason the new application head has none: a
       // form is not a record, and the circle stood in for a provider that
@@ -7850,8 +7845,6 @@
       toolbar = renderContactProfileToolbar(contactFor(state.selectedId), state);
     } else if (state.screen === 'company' && state.companyId) {
       toolbar = renderCompanyProfileToolbar(companyFor(state.companyId));
-    } else if (state.screen === 'company-settings' && state.companyId) {
-      toolbar = renderCompanySettingsToolbar(companyFor(state.companyId));
     } else if (state.screen === 'new-application' || state.screen === 'edit-application') {
       // No avatar. A profile head carries one because it depicts somebody; a
       // blank application depicts nobody, and the applicant's actual face is
@@ -7926,7 +7919,7 @@
         '</div></div>';
     } else if (state.screen === 'add' || state.screen === 'edit') {
       toolbar = renderContactFormToolbar(state);
-    } else if (state.screen === 'add-company' || state.screen === 'edit-company') {
+    } else if (state.screen === 'add-company') {
       toolbar = renderCompanyFormToolbar(state);
     }
     return toolbar || '';
@@ -8033,7 +8026,9 @@
     if (!left) return;
     var titleEl = left.querySelector('[data-page-title]');
     var host = left.querySelector('[data-clients-detail-head]');
-    var show = usesPagedClientsFlow(state) && state.screen !== 'list';
+    // Settings has no head of its own (Cancel and Save are on each page), so
+    // the page title and breadcrumb show instead of an empty strip.
+    var show = usesPagedClientsFlow(state) && state.screen !== 'list' && state.screen !== 'edit-company';
     if (show) revealClientsMainHead(left);
 
     /*
@@ -8437,13 +8432,8 @@
   function renderCompanyFormPanel(state, opts) {
     opts = opts || {};
     var draft = state.companyDraft || emptyCompanyDraft();
-    var toolbar = opts.elevateToolbar ? '' : renderCompanyFormToolbar(state);
-    return (
-      '<div class="tma-dash__clients-detail">' +
-      '<div class="tma-dash__clients-profile tma-dash__clients-profile--form' +
-      (opts.elevateToolbar ? ' tma-dash__clients-profile--elevated' : '') + '">' +
-      toolbar +
-      '<form class="tma-dash__clients-form" data-clients-company-form novalidate>' +
+    var toolbar = opts.elevateToolbar || state.screen === 'edit-company' ? '' : renderCompanyFormToolbar(state);
+    var form = '<form class="tma-dash__clients-form" data-clients-company-form novalidate>' +
       renderFormSection(
         'Service provider',
         renderCompanyFormLogo(state) +
@@ -8460,7 +8450,15 @@
         esc(draft.notes || '') +
         '</textarea></label>'
       ) +
-      '</form></div></div>'
+      '</form>';
+    return (
+      '<div class="tma-dash__clients-detail">' +
+      '<div class="tma-dash__clients-profile tma-dash__clients-profile--form' +
+      (state.screen === 'edit-company' ? ' tma-dash__clients-profile--settings' : '') +
+      (opts.elevateToolbar ? ' tma-dash__clients-profile--elevated' : '') + '">' +
+      toolbar +
+      (state.screen === 'edit-company' ? companySettingsLayout(state) : form) +
+      '</div></div>'
     );
   }
 
@@ -8491,9 +8489,7 @@
       (opts.elevateToolbar ? ' tma-dash__clients-profile--elevated' : '') + '">' +
       (opts.elevateToolbar ? '' : renderCompanyProfileToolbar(company)) +
       '<div class="tma-dash__clients-cards">' +
-      // A profile: the firm's banner first (who they are, at a glance), then
-      // About, then the things you do with the firm, paired on a wide screen.
-      companyCard('Details', renderCompanyDetails(company, state), {}) +
+      // The things you do with the firm, paired on a wide screen.
       companyCard('Offices', renderCompanyOffices(state, company), {
         count: (state.companyLocations || []).length,
       }) +
@@ -8533,7 +8529,8 @@
       '<section class="tma-dash__clients-card' + (opts.half ? ' tma-dash__clients-card--half' : '') + '">' +
       '<header class="tma-dash__clients-card-head">' +
       '<h3 class="tma-dash__clients-card-title">' + esc(title) + '</h3>' +
-      (opts.count ? '<span class="tma-dash__clients-card-count">' + opts.count.toLocaleString() + '</span>' : '') +
+      // Zero too: the count lives here, not in Details.
+      (opts.count != null ? '<span class="tma-dash__clients-card-count">' + Number(opts.count).toLocaleString() + '</span>' : '') +
       (opts.action ? '<span class="tma-dash__clients-card-action">' + opts.action + '</span>' : '') +
       '</header>' + body + '</section>'
     );
@@ -8877,39 +8874,6 @@
     }
   }
 
-  /*
-   * Everything that identifies the firm, as the hub's usual fact list: what
-   * it is, its code, how many people and offices, and how to reach it.
-   */
-  function renderCompanyDetails(company, state) {
-    state = state || {};
-    var website = company.website
-      ? { icon: ICONS.Globe, label: 'Website', value: String(company.website).replace(/^https?:\/\//i, ''), href: /^https?:/i.test(company.website) ? company.website : 'https://' + company.website, linkLabel: String(company.website).replace(/^https?:\/\//i, '') }
-      : null;
-
-    var rows = [
-      { icon: ICONS.Buildings, label: 'Type', value: company.companyTypeLabel || 'Referral partner' },
-      { icon: ICONS.Briefcase, label: 'CIP code', value: company.cipCode },
-      holdsClientDirectory() ? { icon: ICONS.ShareNetwork, label: 'Clients referred', value: (company.referredCount || 0).toLocaleString() } : null,
-      { icon: ICONS.User, label: 'Contacts', value: String(visibleCompanyPeople(company).length) },
-      { icon: ICONS.UserCircle, label: 'Portal access', value: String(company.memberCount || 0) },
-      { icon: ICONS.MapPin, label: 'Offices', value: String((state.companyLocations || []).length) },
-      { icon: ICONS.IdentificationCard, label: 'Assigned staff', value: String((state.companyStaff || []).length) },
-      website,
-      { icon: ICONS.EnvelopeSimple, label: 'Email', value: company.email },
-      { icon: ICONS.Phone, label: 'Phone', value: company.phone },
-      { icon: ICONS.Briefcase, label: 'Industry', value: company.industry },
-      { icon: ICONS.User, label: 'Registration', value: company.registrationNumber },
-    ].filter(function (r) { return r && !!r.value; });
-    var notes = String(company.notes || '').trim();
-
-    return '<div class="tma-dash__clients-profile-body">' +
-      '<ul class="tma-dash__clients-list tma-dash__clients-list--profile tma-dash__clients-list--facts" role="list">' +
-      rows.map(function (r) { return renderListItem(r); }).join('') + '</ul>' +
-      (notes ? '<p class="tma-dash__company-about-notes">' + esc(notes) + '</p>' : '') +
-      '</div>';
-  }
-
   /* The address an invitation would go to.
      The contact object carries `emails: [{type, value}]`, never a top-level
      `email`, reading `c.email` silently yields undefined and makes every
@@ -9076,55 +9040,34 @@
   }
 
   /* `body` is the whole choice; `stack` lays it out top to bottom instead of as a grid. */
+  // The main Settings page's card: title, a line under it, then the choices.
   function settingsSection(title, lead, label, attr, body, stack) {
-    return '<section class="tma-dash__clients-card">' +
-      '<header class="tma-dash__clients-card-head"><h3 class="tma-dash__clients-card-title">' + esc(title) + '</h3></header>' +
-      '<p class="tma-provider-settings__lead">' + esc(lead) + '</p>' +
+    return '<div class="tma-security"><section class="tma-security__card">' +
+      '<div class="tma-security__head"><h2 class="tma-security__title">' + esc(title) + '</h2></div>' +
+      '<p class="tma-security__desc">' + esc(lead) + '</p>' +
       '<div class="tma-provider-settings__' + (stack ? 'stack' : 'options') + '" role="radiogroup" aria-label="' +
-      esc(label) + '" ' + attr + '>' + body + '</div></section>';
-  }
-
-  function renderCompanySettingsToolbar(company) {
-    if (!company) return '';
-    return (
-      '<div class="tma-dash__clients-profile-toolbar">' +
-      '<div class="tma-dash__clients-profile-head">' +
-      renderClientsBackArrow(null) +
-      '<span class="tma-dash__clients-avatar tma-dash__clients-avatar--initial tma-dash__clients-avatar--blue" style="width:40px;height:40px">' +
-      '<img src="' + ICONS.Gear + '" alt="" width="20" height="20"></span>' +
-      '<div class="tma-dash__clients-profile-ident">' +
-      '<span class="tma-dash__clients-profile-name">Settings</span>' +
-      '<span class="tma-dash__clients-profile-subtitle">' + esc(company.name) + '</span>' +
-      '</div></div></div>'
-    );
+      esc(label) + '" ' + attr + '>' + body + '</div></section></div>';
   }
 
   /*
-   * A service provider's own settings page. Administrators and the firm's
-   * Service Provider admin reach it from the gear; new per-provider settings
-   * go here as another section.
+   * A service provider's settings, each a page of the Settings side menu after
+   * Details. Administrators and the firm's Service Provider admin reach it
+   * from the gear; a new per-provider setting goes here as another entry.
+   *
+   * @return {Array<{id: string, label: string, html: string}>}
    */
-  function renderCompanySettingsPage(state, opts) {
-    opts = opts || {};
+  function companySettingsSections(state) {
     var company = companyFor(state.companyId);
-    var shell = function (body) {
-      return '<div class="tma-dash__clients-detail">' +
-        '<div class="tma-dash__clients-profile tma-dash__clients-profile--company' +
-        (opts.elevateToolbar ? ' tma-dash__clients-profile--elevated' : '') + '">' +
-        (opts.elevateToolbar ? '' : renderCompanySettingsToolbar(company)) +
-        '<div class="tma-dash__clients-cards tma-provider-settings">' + body + '</div></div></div>';
-    };
-    if (!company) return shell(clientsEmpty(state.companyLoadError || 'Loading…', 'Illustration07'));
-    if (!canManageCompanyAccess()) return shell(clientsEmpty('Only administrators can change these settings.', 'Illustration07'));
+    if (!company || !canManageCompanyAccess()) return [];
 
     var members = (state.companyMembers || []).filter(function (m) {
       return m && !memberMovedAway(m, company.id);
     });
-    var sections = '';
+    var sections = [];
 
     // Which CIP applications the firm's contacts see. Only on a firm that files.
     if (company.cipCode) {
-      sections += settingsSection(
+      sections.push({ id: 'visibility', label: 'Application visibility', html: settingsSection(
         'Application visibility',
         'Choose which CIP applications your staff can see. Service provider admins always see every application.',
         'Application visibility',
@@ -9133,7 +9076,7 @@
           'All applications', 'Everyone at the firm sees every application the firm has filed.') +
         settingsOption('cip-visibility', 'assigned', !!company.cipAssignedOnly, ICONS.User,
           'Assigned applications only', 'Staff see only the applications assigned to them, and the ones they filed.')
-      );
+      ) });
     }
 
     /*
@@ -9148,7 +9091,7 @@
         ? state.companyNotifyPending : null;
       var picked = pending ? pending.member : (saved ? saved.id : '');
       var busy = !!pending || !!state.companyMembersLoading;
-      sections += settingsSection(
+      sections.push({ id: 'notifications', label: 'Email notifications', html: settingsSection(
         'Email notifications',
         'Choose who receives the firm’s CIP emails. Everyone keeps their portal notifications either way.',
         'Email notifications',
@@ -9167,13 +9110,103 @@
         }).join('') +
         '</div>',
         true
-      );
+      ) });
     } else if (state.companyMembersLoading) {
-      sections += '<section class="tma-dash__clients-card"><div class="tma-dash__clients-assigned-empty">Loading…</div></section>';
+      sections.push({ id: 'notifications', label: 'Email notifications',
+        html: '<div class="tma-security"><section class="tma-security__card">' +
+          '<div class="tma-security__head"><h2 class="tma-security__title">Email notifications</h2></div>' +
+          '<p class="tma-security__desc">Loading…</p></section></div>' });
     }
 
-    return shell(sections || clientsEmpty('No settings for this service provider yet', 'Illustration09'));
+    return sections;
   }
+
+  /*
+   * Settings as a side menu: Details (the form, so Save still reads it), then
+   * each setting. Panes are hidden rather than dropped, so the form keeps
+   * what was typed while another page is open.
+   */
+  // The main Settings page's card styles; it loads them itself on open, so
+  // a visit straight to a provider's Settings would otherwise have none.
+  function ensureSettingsStyles() {
+    ['css/auth.css', 'css/auth-flow.css'].forEach(function (href) {
+      if (document.querySelector('link[href*="' + href + '"]')) return;
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = href;
+      document.head.appendChild(link);
+    });
+  }
+
+  function companySettingsLayout(state) {
+    ensureSettingsStyles();
+    var pages = [{ id: 'details', label: 'Details', html: companySettingsDetails(state) }].concat(companySettingsSections(state));
+    var current = pages.some(function (p) { return p.id === state.companySettingsPage; }) ? state.companySettingsPage : 'details';
+    return '<div class="tma-portal-admin tma-provider-settings-layout" data-company-settings-layout>' +
+      '<nav class="tma-portal-admin__nav" aria-label="Service provider settings">' +
+      pages.map(function (p) {
+        var on = p.id === current;
+        return '<button type="button" class="tma-portal-admin__nav-item' + (on ? ' is-active' : '') + '"' +
+          ' data-company-settings-nav="' + p.id + '"' + (on ? ' aria-current="page"' : '') + '>' + esc(p.label) + '</button>';
+      }).join('') +
+      '</nav>' +
+      '<div class="tma-portal-admin__content">' +
+      pages.map(function (p) {
+        return '<div class="tma-provider-settings-pane" data-company-settings-pane="' + p.id + '"' +
+          (p.id === current ? '' : ' hidden') + '>' + p.html + companySettingsActions() + '</div>';
+      }).join('') +
+      '</div></div>';
+  }
+
+  // Cancel and Save on every page of Settings, held at the foot of the pane.
+  function companySettingsActions() {
+    var ui = window.TMAPortalUI;
+    return '<div class="tma-portal-form-actions tma-portal-form-actions--sticky">' +
+      ui.btn({ label: 'Cancel', variant: 'ghost', attrs: 'data-clients-cancel' }) +
+      ui.btn({ label: 'Save', attrs: 'data-clients-save-company' }) +
+      '</div>';
+  }
+
+  /*
+   * Details as the main Settings profile page draws it: the logo card, then
+   * the fields card. Save reads the fields by data-clients-field.
+   */
+  function companySettingsDetails(state) {
+    var draft = state.companyDraft || emptyCompanyDraft();
+    var company = companyFor(state.companyId);
+    var field = function (label, key, value, placeholder, type) {
+      return '<label class="tma-pf__field"><span class="tma-pf__label">' + esc(label) + '</span>' +
+        '<input class="tma-pf__input" type="' + (type || 'text') + '" data-clients-field="' + key + '" value="' + esc(value || '') + '"' +
+        (placeholder ? ' placeholder="' + esc(placeholder) + '"' : '') + '></label>';
+    };
+    var logo = company && canManageCompanyAccess()
+      ? '<section class="tma-security__card" aria-label="Company logo">' +
+        '<div class="tma-pf__current">' +
+        '<button type="button" class="tma-company-head-logo" data-company-logo="' + esc(company.id) + '" aria-label="' +
+        (company.logoUrl ? 'Change logo' : 'Add your company logo') + '">' + providerLogoFace(company.logoUrl, 72) + '</button>' +
+        '<span class="tma-security__row-copy">' +
+        '<span class="tma-security__row-name">' + esc(company.name || 'Service provider') + '</span>' +
+        '<span class="tma-security__row-sub">' + esc(company.companyTypeLabel || 'Service provider') + '</span></span>' +
+        '</div>' +
+        '<button type="button" class="tma-auth__chip-btn tma-pf__upload" data-company-logo="' + esc(company.id) + '">' +
+        '<img src="images/icons/tma/UploadCloud.svg" alt="" width="14" height="14" aria-hidden="true">' +
+        '<span>' + (company.logoUrl ? 'Change logo' : 'Upload a logo') + '</span></button>' +
+        '</section>'
+      : '';
+    return '<form class="tma-security" data-clients-company-form novalidate>' +
+      logo +
+      '<section class="tma-security__card" aria-label="Service provider details">' +
+      '<div class="tma-pf__grid">' +
+      field('Service provider name', 'companyName', draft.name) +
+      field('Website', 'companyWebsite', draft.website, 'https://', 'url') +
+      (isProviderAdminViewer() ? '' : field('CIP code', 'companyCipCode', draft.cipCode, 'From the name')) +
+      '<label class="tma-pf__field tma-pf__field--wide"><span class="tma-pf__label">Notes</span>' +
+      '<textarea class="tma-pf__input tma-pf__input--area" data-clients-field="companyNotes" rows="4" placeholder="Notes about this company">' +
+      esc(draft.notes || '') + '</textarea></label>' +
+      '</div></section></form>';
+  }
+
+
 
   /*
    * Six members, then the Access list scrolls.
@@ -11402,8 +11435,6 @@
    * from Client hub management → Custom fields. The page head's Cancel and
    * Add drive it; editing a client profile still uses the dialog above.
    */
-  // Past this many firms the provider picker gets a search box.
-  var NEW_CLIENT_SEARCH_FROM = 6;
 
   function ncLabel(text, required) {
     return '<span class="tma-portal-field__label">' + esc(text) +
@@ -11483,19 +11514,29 @@
       '</div>' +
       '</div>';
 
+    // Where the client starts: either stage, at any of its statuses.
+    var startAt =
+      '<div class="tma-portal-form-grid">' +
+      '<label class="tma-portal-field" data-nc-field="stage">' + ncLabel('Stage', false) +
+      '<select class="tma-portal-select" data-nc="stage">' +
+      '<option value="">Select a stage</option><option value="pre_approval">Pre-approval</option><option value="post_approval">Post-approval</option>' +
+      '</select></label>' +
+      '<label class="tma-portal-field" data-nc-field="status" style="display:none">' + ncLabel('Status to start at', false) +
+      '<select class="tma-portal-select" data-nc="status"></select></label>' +
+      '</div>';
+
     // The application's Investment row: provider first, the rest beside it.
     var investment =
       '<div class="tma-portal-form-grid tma-portal-form-grid--investment">' +
-      // Where the client starts: either stage, at any of its statuses.
-      '<label class="tma-portal-field" data-nc-field="stage">' + ncLabel('Stage', false) +
-      '<select class="tma-portal-select" data-nc="stage">' +
-      '<option value="pre_approval">Pre-approval</option><option value="post_approval">Post-approval</option>' +
-      '</select></label>' +
-      '<label class="tma-portal-field" data-nc-field="status">' + ncLabel('Status', false) +
-      '<select class="tma-portal-select" data-nc="status"></select></label>' +
-      '<div class="tma-portal-field" role="group" aria-label="Service provider">' + ncLabel('Service provider', true) +
-      '<input type="search" class="tma-users-picker-search" data-nc-provider-search placeholder="Search service providers" autocomplete="off" hidden>' +
-      '<div class="tma-users-picker-list" data-nc-provider-list></div></div>' +
+      // The staff picker's dropdown, with each provider's logo in place of a face.
+      '<div class="tma-portal-field" data-nc-field="providerId">' + ncLabel('Service provider', true) +
+      '<div class="tma-dash__clients-staff-picker" data-nc-provider>' +
+      '<button type="button" class="tma-portal-select tma-nc-provider-btn"' +
+      ' data-nc-provider-toggle aria-haspopup="listbox" aria-expanded="false" aria-label="Service provider"></button>' +
+      '<div class="tma-portal-context-menu tma-dash__clients-staff-picker__menu" data-nc-provider-menu hidden>' +
+      '<input type="search" class="tma-users-picker-search" data-nc-provider-search placeholder="Search service providers" autocomplete="off">' +
+      '<div role="listbox" aria-label="Service providers" data-nc-provider-list></div></div>' +
+      '</div></div>' +
       ncSelect('investmentType', 'Investment type', req.investmentType, options.investmentTypes || [], 'Select an investment type') +
       ncSelect('sponsored', 'Sponsored', req.sponsored, [{ value: '1', label: 'Yes' }, { value: '0', label: 'No' }]) +
       '<div data-nc-other hidden>' + ncInput('investmentTypeOther', 'Specify investment type', false, { max: 191 }) + '</div>' +
@@ -11506,7 +11547,8 @@
       '</div>';
 
     return '<div class="tma-dash__clients-cards tma-dash__clients-cards--intake">' +
-      // Investment first, as on the application form: the firm comes before the person.
+      // Where the file starts, then Investment, as on the application form.
+      ncSection('Stage', startAt) +
       ncSection('Investment',
         '<p class="tma-portal-note">Adds the client to the portal for messages, documents and status, without starting an application or its document checklist.</p>' +
         investment) +
@@ -11537,33 +11579,78 @@
     });
   }
 
+  // Set by a provider's Create new Client, so the form opens with that firm chosen.
+  var newClientPrefillCode = '';
+
   function wireNewClientProviders(mount, providers) {
+    var toggle = mount.querySelector('[data-nc-provider-toggle]');
+    var menu = mount.querySelector('[data-nc-provider-menu]');
     var list = mount.querySelector('[data-nc-provider-list]');
     var search = mount.querySelector('[data-nc-provider-search]');
-    if (providers.length === 1) mount._providerId = providers[0].id;
-    search.hidden = providers.length <= NEW_CLIENT_SEARCH_FROM;
-    var paint = function () {
+    var prefill = providers.filter(function (p) { return newClientPrefillCode && p.code === newClientPrefillCode; })[0];
+    newClientPrefillCode = '';
+    if (prefill) mount._providerId = prefill.id;
+    else if (providers.length === 1) mount._providerId = providers[0].id;
+
+    var face = function (p) {
+      return providerLogoFace(p.logoUrl, 20) + '<span class="tma-portal-context-menu__label">' + esc(p.name) + '</span>' +
+        (p.code ? '<span class="tma-portal-context-menu__meta">' + esc(p.code) + '</span>' : '');
+    };
+    var paintButton = function () {
+      var chosen = providers.filter(function (p) { return p.id === mount._providerId; })[0];
+      toggle.innerHTML = chosen
+        ? face(chosen).replace('tma-portal-context-menu__label', 'tma-dash__clients-staff-picker__name')
+        : '<span class="tma-dash__clients-staff-picker__placeholder">' +
+          (providers.length ? 'Select a service provider' : 'No service providers to file under') + '</span>';
+    };
+    var paintList = function () {
       var q = search.value.toLowerCase().trim();
       var shown = providers.filter(function (p) {
         return !q || (p.name + ' ' + (p.code || '')).toLowerCase().indexOf(q) !== -1;
       });
       list.innerHTML = shown.length ? shown.map(function (p) {
         var on = mount._providerId === p.id;
-        return '<button type="button" class="tma-users-picker-item"' + (on ? ' data-selected aria-pressed="true"' : ' aria-pressed="false"') +
-          ' data-nc-provider-id="' + esc(p.id) + '">' + providerLogoFace(p.logoUrl, 24) +
-          '<span class="tma-users-picker-item-copy"><strong>' + esc(p.name) + '</strong>' +
-          (p.code ? '<span>' + esc(p.code) + '</span>' : '') + '</span></button>';
-      }).join('') : '<p class="tma-user-info-panel__field-label">' +
-        (providers.length ? 'No service providers match.' : 'No service providers to file under.') + '</p>';
+        return '<button type="button" role="option" aria-selected="' + on + '"' +
+          ' class="tma-portal-context-menu__item' + (on ? ' is-active' : '') + '" data-nc-provider-id="' + esc(p.id) + '">' +
+          face(p) + '</button>';
+      }).join('') : '<div class="tma-portal-context-menu__item tma-portal-context-menu__item--static">' +
+        '<span class="tma-portal-context-menu__label">No service providers match.</span></div>';
     };
-    list.addEventListener('click', function (e) {
+    var close = function () {
+      menu.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
+    };
+
+    toggle.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (!providers.length) return;
+      var opening = menu.hidden;
+      menu.hidden = !opening;
+      toggle.setAttribute('aria-expanded', String(opening));
+      if (opening) search.focus();
+    });
+    menu.addEventListener('click', function (e) {
+      e.stopPropagation();
       var row = e.target.closest('[data-nc-provider-id]');
       if (!row) return;
       mount._providerId = row.getAttribute('data-nc-provider-id');
-      paint();
+      mount.querySelector('[data-nc-field="providerId"]').classList.remove('is-invalid');
+      paintButton();
+      paintList();
+      close();
+      toggle.focus();
     });
-    search.addEventListener('input', paint);
-    paint();
+    search.addEventListener('input', paintList);
+    // Bound once per document, so it finds whichever form is open now.
+    var closeAll = function () {
+      document.querySelectorAll('[data-nc-provider-menu]').forEach(function (m) { m.hidden = true; });
+      document.querySelectorAll('[data-nc-provider-toggle]').forEach(function (t) { t.setAttribute('aria-expanded', 'false'); });
+    };
+    MORPH.on(document, 'click', closeAll, 'nc-provider-dismiss');
+    MORPH.on(document, 'keydown', function (e) { if (e.key === 'Escape') closeAll(); }, 'nc-provider-escape');
+
+    paintButton();
+    paintList();
   }
 
   // Other asks what it was; Enterprise Project asks which of its categories.
@@ -11581,7 +11668,10 @@
   function wireNewClientStage(mount, statuses) {
     var stage = mount.querySelector('[data-nc="stage"]');
     var status = mount.querySelector('[data-nc="status"]');
+    var field = status.closest('[data-nc-field]');
     var fill = function () {
+      // The status asks only once a stage says which statuses there are.
+      if (field) field.style.display = stage.value ? '' : 'none';
       var list = (statuses && statuses[stage.value]) || [];
       var keep = status.value;
       status.innerHTML = list.map(function (o) {
@@ -11610,8 +11700,9 @@
       wireNewClientProviders(mount, options.providers || []);
       wireNewClientInvestment(mount);
       wireNewClientStage(mount, settings.statuses);
-      var first = mount.querySelector('[data-nc="firstName"]');
-      if (first && !mount.contains(document.activeElement)) first.focus();
+      // Stage leads the form; preventScroll keeps the page at its top.
+      var first = mount.querySelector('[data-nc="stage"]');
+      if (first && !mount.contains(document.activeElement)) first.focus({ preventScroll: true });
     }).catch(function () {
       mount._mounted = false;
       mount.innerHTML = '<p class="tma-portal-note">Could not load the New Client form. Refresh to try again.</p>';
@@ -20024,7 +20115,79 @@
    * This firm stays. The other firm's contacts, portal access, applications
    * and library folder move here, and that firm is removed.
    */
+  /*
+   * Merge duplicates from the Manage menu: which firm stays. Then the usual
+   * picker asks which duplicate folds into it.
+   */
+  function openCompanyMergeKeeperPicker() {
+    if (!canMergeCompanies()) {
+      clientsToast('Only staff can merge service providers', 'negative');
+      return;
+    }
+    var ui = window.TMAPortalUI;
+    var firms = COMPANIES.filter(function (c) { return c && c.id && c.status !== 'archived'; });
+    var pickedId = '';
+    var row = function (c) {
+      return '<button type="button" class="tma-users-picker-item"' + (c.id === pickedId ? ' data-selected' : '') +
+        ' data-merge-keeper-id="' + esc(c.id) + '">' + providerLogoFace(c.logoUrl, 24) +
+        '<span class="tma-users-picker-item-copy"><strong>' + esc(c.name || 'Service provider') + '</strong>' +
+        (c.cipCode ? '<span>' + esc(c.cipCode) + '</span>' : '') + '</span></button>';
+    };
+    var wrap = document.createElement('div');
+    wrap.className = 'tma-dash__settings-popup';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.setAttribute('aria-label', 'Merge duplicates');
+    wrap.innerHTML =
+      '<div class="tma-dash__settings-popup-backdrop" aria-hidden="true"></div>' +
+      '<div class="tma-dash__settings-change-card tma-users-dialog tma-users-picker">' +
+      '<h3 class="tma-dash__settings-change-title">Merge duplicates</h3>' +
+      '<p class="tma-dash__settings-change-text">Choose the service provider to keep. Next you choose the duplicate that merges into it.</p>' +
+      '<input type="search" class="tma-users-picker-search" data-merge-keeper-search placeholder="Search service providers" autocomplete="off">' +
+      '<div class="tma-users-picker-list" data-merge-keeper-list></div>' +
+      '<div class="tma-users-delete-actions">' +
+      (ui ? ui.btn({ label: 'Cancel', variant: 'ghost', attrs: 'data-merge-keeper-cancel' })
+        : '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-merge-keeper-cancel>Cancel</button>') +
+      '<button type="button" class="tma-no-data__btn" data-merge-keeper-next disabled>Next</button>' +
+      '</div></div>';
+    document.body.appendChild(wrap);
+    var search = wrap.querySelector('[data-merge-keeper-search]');
+    var next = wrap.querySelector('[data-merge-keeper-next]');
+    var paint = function () {
+      var q = search.value.toLowerCase().trim();
+      var shown = firms.filter(function (c) {
+        return !q || ((c.name || '') + ' ' + (c.cipCode || '')).toLowerCase().indexOf(q) !== -1;
+      });
+      wrap.querySelector('[data-merge-keeper-list]').innerHTML = shown.length ? shown.map(row).join('')
+        : '<p class="tma-user-info-panel__field-label">No service providers match.</p>';
+      next.disabled = !pickedId;
+    };
+    var onEsc = function (ev) { if (ev.key === 'Escape') close(); };
+    var close = function () {
+      wrap.remove();
+      document.removeEventListener('keydown', onEsc);
+    };
+    wrap.querySelector('[data-merge-keeper-cancel]').addEventListener('click', close);
+    wrap.querySelector('.tma-dash__settings-popup-backdrop').addEventListener('click', close);
+    document.addEventListener('keydown', onEsc);
+    wrap.querySelector('[data-merge-keeper-list]').addEventListener('click', function (e) {
+      var item = e.target.closest('[data-merge-keeper-id]');
+      if (!item) return;
+      pickedId = item.getAttribute('data-merge-keeper-id');
+      paint();
+    });
+    search.addEventListener('input', paint);
+    next.addEventListener('click', function () {
+      if (!pickedId) return;
+      close();
+      openCompanyMergePicker(pickedId);
+    });
+    paint();
+    search.focus();
+  }
+
   function openCompanyMergePicker(keeperId) {
+    if (!keeperId) return openCompanyMergeKeeperPicker();
     var keeper = companyFor(keeperId);
     if (!keeper || !canMergeCompanies()) {
       clientsToast('Only staff can merge service providers', 'negative');
@@ -21306,6 +21469,10 @@
         navigateToClientsAdminPage(action.slice(6));
         return;
       }
+      if (action === 'merge-duplicates') {
+        openCompanyMergePicker(null);
+        return;
+      }
       if (action === 'create-pre-approval' && clientsHeadActionsNavigate) {
         clientsHeadActionsNavigate('new-application', null, { applicationPhase: 'pre_approval' });
         return;
@@ -21914,24 +22081,49 @@
       });
     });
 
-    var editCompanyBtn = unwiredClientsChrome(root, '[data-clients-edit-company]');
-    if (editCompanyBtn) {
-      editCompanyBtn.addEventListener('click', function () {
+    var settingsCompanyBtn = unwiredClientsChrome(root, '[data-clients-company-settings]');
+    if (settingsCompanyBtn) {
+      settingsCompanyBtn.addEventListener('click', function () {
+        state.companySettingsPage = 'details';
         navigate('edit-company', null, { companyId: state.companyId });
       });
     }
 
-    var settingsCompanyBtn = unwiredClientsChrome(root, '[data-clients-company-settings]');
-    if (settingsCompanyBtn) {
-      settingsCompanyBtn.addEventListener('click', function () {
-        navigate('company-settings', null, { companyId: state.companyId });
+    // The breadcrumb's firm name on Settings goes back to that firm's page;
+    // the dashboard's own crumb routes only know fixed sections.
+    MORPH.on(document, 'click', function (e) {
+      if (state.screen !== 'edit-company' || !state.companyId) return;
+      if (!e.target.closest('.tma-dash__breadcrumb [data-crumb-index="0"]')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      navigate('company', null, { companyId: state.companyId });
+    }, 'settings-crumb');
+
+    // Settings side menu: shows one page, in place, so nothing typed is lost.
+    var settingsLayout = MORPH.unwiredOne(root, '[data-company-settings-layout]');
+    if (settingsLayout) {
+      settingsLayout.addEventListener('click', function (e) {
+        var item = e.target.closest('[data-company-settings-nav]');
+        if (!item) return;
+        var id = item.getAttribute('data-company-settings-nav');
+        state.companySettingsPage = id;
+        settingsLayout.querySelectorAll('[data-company-settings-nav]').forEach(function (b) {
+          var on = b === item;
+          b.classList.toggle('is-active', on);
+          if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+        });
+        settingsLayout.querySelectorAll('[data-company-settings-pane]').forEach(function (pane) {
+          pane.hidden = pane.getAttribute('data-company-settings-pane') !== id;
+        });
       });
     }
 
-    var mergeCompanyBtn = unwiredClientsChrome(root, '[data-clients-merge-company]');
-    if (mergeCompanyBtn) {
-      mergeCompanyBtn.addEventListener('click', function () {
-        if (state.companyId) openCompanyMergePicker(state.companyId);
+    var createClientBtn = unwiredClientsChrome(root, '[data-clients-create-client]');
+    if (createClientBtn) {
+      createClientBtn.addEventListener('click', function () {
+        var company = companyFor(state.companyId);
+        newClientPrefillCode = (company && company.cipCode) || '';
+        navigate('new-application', null, { applicationPhase: 'client' });
       });
     }
 
@@ -22013,8 +22205,7 @@
       }
     }
 
-    var saveCompanyBtn = unwiredClientsChrome(root, '[data-clients-save-company]');
-    if (saveCompanyBtn) {
+    unwiredAllClientsChrome(root, '[data-clients-save-company]').forEach(function (saveCompanyBtn) {
       saveCompanyBtn.addEventListener('click', function () {
         if (saveCompanyBtn.disabled) return;
         var nameEl = root.querySelector('[data-clients-field="companyName"]');
@@ -22053,7 +22244,7 @@
           clientsToast((err && err.message) || 'Could not save company', 'negative');
         });
       });
-    }
+    });
 
     wireStaffPickers(root, state);
 
@@ -24061,7 +24252,8 @@
     function pageMetaFor(screen, contactId, companyId) {
       // Where the record's own head is lifted into the page header, the title
       // beside it would be a second name for the same thing.
-      if (usesPagedClientsFlow(state) && screen !== 'list') {
+      // Settings has no record head to lift, so it keeps its own breadcrumb.
+      if (usesPagedClientsFlow(state) && screen !== 'list' && screen !== 'edit-company') {
         return { title: '', crumb: 'CIP Applications' };
       }
       if (screen === 'new-application') {
@@ -24086,7 +24278,13 @@
 
         return { title: 'Settings', crumb: 'CIP Applications / ' + settingsName + ' / Settings' };
       }
-      if (screen === 'company' || screen === 'edit-company') {
+      if (screen === 'edit-company') {
+        // The firm this is the settings of, then Settings. Its name links back
+        // to the firm (wired in wireSettingsCrumb).
+        var settingsCompany = companyFor(companyId || state.companyId);
+        return { title: 'Settings', crumb: (settingsCompany ? settingsCompany.name : 'Service provider') + ' / Settings' };
+      }
+      if (screen === 'company') {
         var company = companyFor(companyId || state.companyId);
         var companyName = company ? company.name : 'Service provider';
 
@@ -24183,7 +24381,7 @@
         watchCipThread(state, render);
       }
 
-      if ((state.screen === 'company' || state.screen === 'company-settings') && state.companyId) {
+      if ((state.screen === 'company' || state.screen === 'edit-company') && state.companyId) {
         ensureCompanyLoaded(state, render);
         ensureCompanyPanelsLoaded(state, render);
       }

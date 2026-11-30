@@ -251,6 +251,19 @@
     return store.get('tma.sidebarStyle', '') === 'standard' ? 'standard' : 'hover';
   }
 
+  // Settings → Theme → Layout: floating panels over the backdrop (the
+  // default), or the classic flat layout for anyone who prefers it.
+  function getLayoutStyle() {
+    return store.get('tma.layoutStyle', '') === 'classic' ? 'classic' : 'floating';
+  }
+
+  // How light the background photos look: the share of page colour over them.
+  var BACKGROUND_WASH_DEFAULT = 48;
+  function getBackgroundWash() {
+    var n = parseInt(store.get('tma.backgroundWash', ''), 10);
+    return isNaN(n) ? BACKGROUND_WASH_DEFAULT : Math.max(0, Math.min(90, n));
+  }
+
   /*
    * A capability this account holds, from the boot list the shell serves in
    * the document (App\Support\PortalShell), so it can be asked before /me.
@@ -1439,7 +1452,8 @@
       if (leaf) {
         leaf.classList.add('tma-dash__nav-item--active');
         leaf.setAttribute('aria-current', 'page');
-        if (!opts.skipExpand) expandGroupFor(leaf);
+        // Whichever way the page was reached (click, load, back), its group stays open.
+        expandGroupFor(leaf);
       }
       var title = opts.title || (navEl && navEl.getAttribute('data-title'));
       var crumb = opts.crumb != null ? opts.crumb : (navEl && navEl.getAttribute('data-crumb'));
@@ -1837,7 +1851,6 @@
         contactId: state.contactId,
         conversationId: state.conversationId,
         keepDrawer: true,
-        skipExpand: true,
         skipUrl: true,
         // Back/forward is not a refresh request, the reader asked for a
         // different screen, not for this one again.
@@ -1928,7 +1941,37 @@
       applyFontScale(getFontScale());
       applyAccentColor(getAccentColor());
       applySidebarStyle(getSidebarStyle());
+      applyLayoutStyle(getLayoutStyle());
+      applyBackgroundWash(getBackgroundWash());
     }
+
+    function applyBackgroundWash(value) {
+      root.style.setProperty('--hero-wash-user', value + '%');
+    }
+
+    // `save` false while the slider is still moving: shown, not yet sent.
+    function setBackgroundWash(value, save) {
+      var next = Math.max(0, Math.min(90, parseInt(value, 10) || 0));
+      applyBackgroundWash(next);
+      if (save === false) return;
+      saveLookPref('tma.backgroundWash', next);
+      store.set('tma.backgroundWash', String(next));
+    }
+
+    root._setBackgroundWash = setBackgroundWash;
+
+    function applyLayoutStyle(style) {
+      root.classList.toggle('tma-dash--floating', style !== 'classic');
+    }
+
+    function setLayoutStyle(style) {
+      var next = style === 'classic' ? 'classic' : 'floating';
+      saveLookPref('tma.layoutStyle', next);
+      store.set('tma.layoutStyle', next);
+      applyLayoutStyle(next);
+    }
+
+    root._setLayoutStyle = setLayoutStyle;
 
     /* Save a look preference to the account as well as this browser.
        Deliberately only called from the set* entry points below, the ones a
@@ -1966,6 +2009,8 @@
         fontScale: getFontScale(),
         accentColor: getAccentColor(),
         sidebarStyle: getSidebarStyle(),
+        layoutStyle: getLayoutStyle(),
+        backgroundWash: getBackgroundWash(),
       };
     }
 
@@ -3614,7 +3659,6 @@
         clientsScreen: bootRoute.clientsScreen,
         contactId: bootRoute.contactId,
         keepDrawer: true,
-        skipExpand: true,
         skipUrl: true,
       });
       history.replaceState(
@@ -3668,7 +3712,7 @@
         })()
       );
     } else {
-      activate(savedNav, { keepDrawer: true, skipExpand: true, skipUrl: true });
+      activate(savedNav, { keepDrawer: true, skipUrl: true });
     }
     prefixRootAnchors();
     root._activate = activate;
@@ -3700,7 +3744,15 @@
     getPrefs: function () {
       var dash = document.querySelector('.tma-dash');
       if (dash && dash._getUserPreferences) return dash._getUserPreferences();
-      return { themeMode: getThemeMode(), fontScale: getFontScale(), accentColor: getAccentColor(), sidebarStyle: getSidebarStyle() };
+      return { themeMode: getThemeMode(), fontScale: getFontScale(), accentColor: getAccentColor(), sidebarStyle: getSidebarStyle(), layoutStyle: getLayoutStyle(), backgroundWash: getBackgroundWash() };
+    },
+    setBackgroundWash: function (value, save) {
+      var dash = document.querySelector('.tma-dash');
+      if (dash && dash._setBackgroundWash) dash._setBackgroundWash(value, save);
+    },
+    setLayoutStyle: function (style) {
+      var dash = document.querySelector('.tma-dash');
+      if (dash && dash._setLayoutStyle) dash._setLayoutStyle(style);
     },
     setThemeMode: function (mode) {
       var dash = document.querySelector('.tma-dash');

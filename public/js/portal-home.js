@@ -125,6 +125,77 @@
     return canReach('overview.view') || window.TMABootProviderContact === true;
   }
 
+  /*
+   * The banner at the top of the Dashboard: up to four photographs an
+   * administrator chose in Settings → Dashboard Banner, fading one into the
+   * next, with the greeting on it. Decorative, so hidden from screen readers.
+   * Kept warm like the other home data, so a return visit paints it at once.
+   */
+  var heroImages = null;
+  var heroInflight = null;
+
+  function loadHeroImages(el) {
+    if (heroInflight) return;
+    var before = JSON.stringify(heroImages);
+    // The reader's own background photos, or the firm's when they have none.
+    heroInflight = fetch('/me/backgrounds', {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+    })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (j && Array.isArray(j.active)) {
+          heroImages = j.active.map(function (image) { return image.url; });
+          keepWarm('hero', heroImages);
+        } else if (heroImages === null) {
+          heroImages = [];
+        }
+      })
+      .catch(function () { if (heroImages === null) heroImages = []; })
+      .then(function () {
+        heroInflight = null;
+        // The backdrop sits behind every page in the floating layout, so it is
+        // painted whether or not the Dashboard is the page on screen.
+        paintBackdrop();
+        if (JSON.stringify(heroImages) !== before && el && el.isConnected) scheduleRender(el);
+      });
+  }
+
+  /*
+   * The photos themselves live outside this view: one layer in the app grid
+   * behind the header and the page (see .tma-dash-backdrop). Rewritten only
+   * when the list changes, so the fade is not restarted by every render.
+   */
+  function paintBackdrop() {
+    var dash = document.querySelector('.tma-dash');
+    if (!dash) return;
+    var images = heroImages || [];
+    var layer = dash.querySelector(':scope > .tma-dash-backdrop');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.className = 'tma-dash-backdrop';
+      layer.setAttribute('aria-hidden', 'true');
+      dash.appendChild(layer);
+    }
+    var key = images.join('|');
+    if (layer._key === key) return;
+    layer._key = key;
+    layer.setAttribute('data-hero-count', String(images.length));
+    layer.style.setProperty('--hero-count', String(images.length));
+    layer.innerHTML = images.map(function (src, i) {
+      return '<img class="tma-portal-hero__slide" src="' + ui().esc(src) + '" alt=""' +
+        ' style="--hero-index:' + i + '"' + (i === 0 ? ' fetchpriority="high"' : ' loading="lazy"') + '>';
+    }).join('');
+  }
+
+  // The greeting sits on the banner, over a white fade that keeps it legible.
+  function renderHeroBanner(helloHtml) {
+    var images = heroImages || [];
+    if (!images.length) return helloHtml;
+    // Marks the page as having a backdrop; the photos are painted by paintBackdrop.
+    return '<div class="tma-portal-hero" data-key="home-hero">' + helloHtml + '</div>';
+  }
+
   function renderKpis() {
     if (!homeMetricsLoaded) {
       if (!kpiRowExpected()) return '';
@@ -327,6 +398,11 @@
       remount();
     });
 
+    window.TMAStore.get('home:hero').then(function (snap) {
+      if (!Array.isArray(snap) || heroImages !== null) return;
+      heroImages = snap;
+      remount();
+    });
     window.TMAStore.get('home:metrics').then(function (snap) {
       if (!snap || homeReal.metrics) return;
       // A snapshot measured for another selection would put last week's
@@ -2926,62 +3002,32 @@
   }
 
   /*
-   * Tiles that share a top edge are one row. They take the tallest height in
-   * that row, and anything under a tile that grew moves down with it. Then
-   * the last tile of each column stretches so the columns end level. A list
-   * that grew drops its content-sized cap so the body fills the card.
+   * Masonry, with a level foot. Tiles keep their own heights, so the board
+   * staggers instead of reading as a grid; then every tile with nothing under
+   * it stretches to the board's bottom edge, so the last card in each column
+   * ends on the same line. A tile with a card under it only closes any hole
+   * between them. A list that grew drops its content-sized cap so the body
+   * fills the card.
    */
-  function alignHomeTileBottoms(placed) {
+  function alignHomeTileBottoms(placed, gap) {
     if (!placed.length) return;
-
-    var pass = 0;
-    while (pass++ < 8) {
-      var groups = {};
-      placed.forEach(function (p) {
-        var key = String(Math.round(p.y));
-        (groups[key] = groups[key] || []).push(p);
-      });
-      var keys = Object.keys(groups).map(Number).sort(function (a, b) { return a - b; });
-      var grew = false;
-      keys.forEach(function (key) {
-        var tiles = groups[String(key)];
-        var maxH = 0;
-        tiles.forEach(function (p) { if (p.h > maxH) maxH = p.h; });
-        tiles.forEach(function (p) {
-          var grow = maxH - p.h;
-          if (grow <= 0.5) return;
-          p.h = maxH;
-          p.listSpace = 0;
-          grew = true;
-          placed.forEach(function (other) {
-            if (other !== p && Math.abs(other.x - p.x) < 1 && other.y > p.y + 0.5) {
-              other.y += grow;
-            }
-          });
-        });
-      });
-      if (!grew) break;
-    }
 
     var maxBottom = 0;
     placed.forEach(function (p) {
       if (p.y + p.h > maxBottom) maxBottom = p.y + p.h;
     });
-    var columns = {};
+
     placed.forEach(function (p) {
-      var key = String(Math.round(p.x));
-      (columns[key] = columns[key] || []).push(p);
-    });
-    Object.keys(columns).forEach(function (key) {
-      var col = columns[key];
-      var last = col[0];
-      col.forEach(function (p) {
-        if (p.y + p.h > last.y + last.h) last = p;
+      var below = null;
+      placed.forEach(function (q) {
+        if (q === p || q.y <= p.y + 0.5) return;
+        var overlaps = q.x < p.x + p.w - 0.5 && q.x + q.w > p.x + 0.5;
+        if (overlaps && (!below || q.y < below.y)) below = q;
       });
-      var short = maxBottom - (last.y + last.h);
-      if (short > 1) {
-        last.h += short;
-        last.listSpace = 0;
+      var target = below ? below.y - gap - p.y : maxBottom - p.y;
+      if (target - p.h > 1) {
+        p.h = target;
+        p.listSpace = 0;
       }
     });
   }
@@ -3014,7 +3060,7 @@
     });
 
     var placed = packHomeTiles(items, width, gap);
-    alignHomeTileBottoms(placed);
+    alignHomeTileBottoms(placed, gap);
 
     var maxBottom = 0;
     placed.forEach(function (p) {
@@ -3440,6 +3486,222 @@
       ui().btn({ label: 'Not now', variant: 'ghost', small: true, attrs: 'data-home-logo-later' }) +
       ui().btn({ label: 'Add logo', small: true, attrs: 'data-home-logo-add' }) +
       '</span></div>';
+  }
+
+  /*
+   * Customize: everything about how the portal looks, in one place. The
+   * dashboard's widgets, the background photos and how light they sit, the
+   * floating or classic layout, and the sidebar style. Each choice is the same
+   * account preference Settings → Theme saves, applied as it is made.
+   */
+  var customizePanel = null;
+  // Kept in step with BACKGROUND_WASH_DEFAULT in dashboard.js.
+  var CUSTOMIZE_WASH_DEFAULT = 48;
+
+  function closeCustomize() {
+    if (!customizePanel) return;
+    var trigger = customizePanel._trigger;
+    customizePanel.remove();
+    customizePanel = null;
+    if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('mousedown', onCustomizeOutside, true);
+    document.removeEventListener('keydown', onCustomizeKey, true);
+  }
+
+  function onCustomizeOutside(e) {
+    if (customizePanel && !customizePanel.contains(e.target) && !customizePanel._trigger.contains(e.target)) closeCustomize();
+  }
+
+  function onCustomizeKey(e) {
+    if (e.key !== 'Escape' || !customizePanel) return;
+    var trigger = customizePanel._trigger;
+    closeCustomize();
+    if (trigger) trigger.focus();
+  }
+
+  function customizeSegment(name, value, options) {
+    return '<div class="tma-customize__segment" role="radiogroup" aria-label="' + ui().esc(name) + '">' +
+      options.map(function (o) {
+        var on = o.value === value;
+        return '<button type="button" role="radio" aria-checked="' + on + '" class="tma-customize__segment-btn' + (on ? ' is-active' : '') + '"' +
+          ' data-cz-' + o.kind + '="' + o.value + '">' + ui().esc(o.label) + '</button>';
+      }).join('') + '</div>';
+  }
+
+  function paintCustomize() {
+    var api = window.TMADashboard;
+    var prefs = (api && api.getPrefs && api.getPrefs()) || {};
+    var floating = prefs.layoutStyle !== 'classic';
+    var wash = prefs.backgroundWash != null ? prefs.backgroundWash : 48;
+    var icon = function (name) {
+      return '<img src="images/icons/phosphor/' + name + '.svg" alt="" width="18" height="18" aria-hidden="true">';
+    };
+    customizePanel.innerHTML =
+      '<p class="tma-customize__title">Customize</p>' +
+      '<button type="button" class="tma-customize__row" data-cz-edit>' + icon('SquaresFour') +
+      '<span><strong>Dashboard widgets</strong><span>Choose and arrange the cards</span></span></button>' +
+      '<button type="button" class="tma-customize__row" data-cz-photos>' + icon('Image') +
+      '<span><strong>Background photos</strong><span>Pick the photos behind your pages</span></span></button>' +
+      '<div class="tma-customize__group"><span class="tma-customize__label-row"><span class="tma-customize__label">Background</span>' +
+      (wash !== CUSTOMIZE_WASH_DEFAULT && floating
+        ? '<button type="button" class="tma-portal-link tma-customize__reset" data-cz-wash-reset>Reset to default</button>'
+        : '') +
+      '</span>' +
+      '<label class="tma-customize__slider' + (floating ? '' : ' is-off') + '">' +
+      '<span>Photo</span>' +
+      '<input type="range" min="0" max="90" step="1" value="' + wash + '" data-cz-wash aria-label="How light the background is"' + (floating ? '' : ' disabled') + '>' +
+      '<span>Light</span></label></div>' +
+      '<div class="tma-customize__group"><span class="tma-customize__label">Layout</span>' +
+      customizeSegment('Layout', floating ? 'floating' : 'classic', [
+        { kind: 'layout', value: 'floating', label: 'Floating' },
+        { kind: 'layout', value: 'classic', label: 'Classic' },
+      ]) + '</div>' +
+      '<div class="tma-customize__group"><span class="tma-customize__label">Sidebar</span>' +
+      customizeSegment('Sidebar', prefs.sidebarStyle === 'standard' ? 'standard' : 'hover', [
+        { kind: 'sidebar', value: 'standard', label: 'Standard' },
+        { kind: 'sidebar', value: 'hover', label: 'Hover' },
+      ]) + '</div>';
+  }
+
+  function placeCustomize() {
+    var r = customizePanel._trigger.getBoundingClientRect();
+    var width = customizePanel.offsetWidth;
+    customizePanel.style.top = (r.bottom + 8) + 'px';
+    customizePanel.style.left = Math.max(8, Math.min(r.right - width, window.innerWidth - width - 8)) + 'px';
+  }
+
+  function toggleCustomize(trigger, rerender) {
+    if (customizePanel) { closeCustomize(); return; }
+    var api = window.TMADashboard;
+    customizePanel = document.createElement('div');
+    customizePanel.className = 'tma-portal-context-menu tma-customize';
+    customizePanel.setAttribute('role', 'dialog');
+    customizePanel.setAttribute('aria-label', 'Customize');
+    customizePanel._trigger = trigger;
+    document.body.appendChild(customizePanel);
+    trigger.setAttribute('aria-expanded', 'true');
+    paintCustomize();
+    placeCustomize();
+
+    customizePanel.addEventListener('click', function (e) {
+      if (e.target.closest('[data-cz-edit]')) {
+        closeCustomize();
+        editDashboardModal(rerender);
+        return;
+      }
+      if (e.target.closest('[data-cz-photos]')) {
+        closeCustomize();
+        openBackgroundPicker();
+        return;
+      }
+      if (e.target.closest('[data-cz-wash-reset]') && api && api.setBackgroundWash) {
+        api.setBackgroundWash(CUSTOMIZE_WASH_DEFAULT, true);
+        paintCustomize();
+        var slider = customizePanel.querySelector('[data-cz-wash]');
+        if (slider) slider.focus();
+        return;
+      }
+      var layout = e.target.closest('[data-cz-layout]');
+      if (layout && api && api.setLayoutStyle) {
+        api.setLayoutStyle(layout.getAttribute('data-cz-layout'));
+        paintCustomize();
+        return;
+      }
+      var sidebar = e.target.closest('[data-cz-sidebar]');
+      if (sidebar && api && api.setSidebarStyle) {
+        api.setSidebarStyle(sidebar.getAttribute('data-cz-sidebar'));
+        paintCustomize();
+      }
+    });
+    // Live while dragging, saved once it is let go.
+    customizePanel.addEventListener('input', function (e) {
+      if (e.target.matches('[data-cz-wash]') && api && api.setBackgroundWash) api.setBackgroundWash(e.target.value, false);
+    });
+    customizePanel.addEventListener('change', function (e) {
+      if (!e.target.matches('[data-cz-wash]') || !api || !api.setBackgroundWash) return;
+      api.setBackgroundWash(e.target.value, true);
+      // Shows or hides "Reset to default" for the new value.
+      paintCustomize();
+      var slider = customizePanel.querySelector('[data-cz-wash]');
+      if (slider) slider.focus();
+    });
+    document.addEventListener('mousedown', onCustomizeOutside, true);
+    document.addEventListener('keydown', onCustomizeKey, true);
+    var first = customizePanel.querySelector('button');
+    if (first) first.focus();
+  }
+
+  /*
+   * Background photos: the firm's photos (administrators upload them in
+   * Settings → Branding) as tiles to tick. Each tick saves at once and the
+   * backdrop follows; nothing ticked means all of them, so the last one stays.
+   */
+  function saveBackgroundPick(ids) {
+    var m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+    return fetch('/me/backgrounds', {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-XSRF-TOKEN': m ? decodeURIComponent(m[1]) : '',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify({ ids: ids }),
+    }).then(function (r) { return r.ok ? r.json() : null; });
+  }
+
+  function openBackgroundPicker() {
+    if (!ui().openModal) return;
+    var host = ui().openModal({ title: 'Background photos', cls: 'tma-background-picker', body: ui().loading ? ui().loading() : '' });
+    var body = host.querySelector('.tma-portal-modal__body');
+    var data = null;
+
+    var paint = function () {
+      var firm = data.firm || [];
+      if (!firm.length) {
+        body.innerHTML = '<p class="tma-portal-note">No photos yet.</p>';
+        return;
+      }
+      var picked = data.chosen && data.chosen.length ? data.chosen : firm.map(function (p) { return p.id; });
+      body.innerHTML = '<div class="tma-background-picker__grid">' + firm.map(function (photo, i) {
+        var on = picked.indexOf(photo.id) !== -1;
+        return '<button type="button" class="tma-background-picker__tile' + (on ? ' is-on' : '') + '" role="checkbox" aria-checked="' + on + '"' +
+          ' aria-label="Photo ' + (i + 1) + '" data-bg-pick="' + ui().esc(photo.id) + '">' +
+          '<img src="' + ui().esc(photo.url) + '" alt="" loading="lazy">' +
+          '<span class="tma-background-picker__check" aria-hidden="true"></span></button>';
+      }).join('') + '</div>';
+    };
+
+    body.addEventListener('click', function (e) {
+      var tile = e.target.closest('[data-bg-pick]');
+      if (!tile || !data) return;
+      var firm = data.firm.map(function (p) { return p.id; });
+      var picked = data.chosen && data.chosen.length ? data.chosen.slice() : firm.slice();
+      var id = tile.getAttribute('data-bg-pick');
+      var at = picked.indexOf(id);
+      if (at === -1) picked.push(id);
+      else if (picked.length > 1) picked.splice(at, 1);
+      else return;
+      // Every photo ticked is the same as no pick: store it that way, so new
+      // photos an administrator adds later show up too.
+      var ids = picked.length === firm.length ? [] : picked;
+      data.chosen = ids;
+      paint();
+      saveBackgroundPick(ids).then(function (j) {
+        if (!j) { ui().toastError && ui().toastError('Could not save your background photos'); return; }
+        data = j;
+        document.dispatchEvent(new CustomEvent('tma:backgrounds-changed'));
+      });
+    });
+
+    fetch('/me/backgrounds', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j) { body.innerHTML = '<p class="tma-portal-note">Could not load the photos.</p>'; return; }
+        data = j;
+        paint();
+      });
   }
 
   function editDashboardModal(rerender) {
@@ -4085,6 +4347,8 @@
      * no-op repaints.
      */
     if (window.TMAPortalHomeLibrary) applyRecentFromLibrary();
+    if (!opts.fromLoad) loadHeroImages(el);
+    paintBackdrop();
     var s = data().state();
     var show = tiles();
     // Local re-render only. Toggling a tile is a change to *this* view, not a
@@ -4105,7 +4369,6 @@
     var heroSrc = me ? window.TMACurrentUser.avatarSrc(me.avatar, me.name) : null;
 
     var picLinkLabel = me && me.hasAvatar ? 'Change profile picture' : 'Add profile picture';
-    var picLinkShort = me && me.hasAvatar ? 'Change photo' : 'Add photo';
 
     /* The face is the picture control too, not only the link beside it: the
        phone layout drops the link's words for room, and current-user.js
@@ -4126,18 +4389,16 @@
       // The apps' copy for offline, first of all (offline-download.js fills
       // it; the morph leaves what it drew alone).
       '<div class="tma-offline-status-mount" data-offline-status-mount data-morph-skip data-key="offline-status"></div>' +
+      renderHeroBanner(
       '<div class="tma-portal-hello">' +
       '<div class="tma-portal-hello__main">' +
       heroAvatarHtml +
       '<div class="tma-portal-hello__copy">' +
       heroTitleHtml +
-      '<button type="button" class="tma-portal-link tma-portal-hello__picture-link" data-home-add-picture>' +
-      '<span class="tma-portal-hello__picture-full">' + ui().esc(picLinkLabel) + '</span>' +
-      '<span class="tma-portal-hello__picture-short">' + ui().esc(picLinkShort) + '</span>' +
-      '</button>' +
+      // No "Change profile picture" link: the face itself opens the picker.
       '</div></div>' +
       '<div class="tma-portal-hello__actions">' +
-      ui().btn({ label: 'Edit Dashboard', icon: 'SquaresFour', variant: 'ghost', small: true, attrs: 'data-home-edit' }) +
+      ui().btn({ label: 'Customize', icon: 'SlidersHorizontal', variant: 'ghost', small: true, attrs: 'data-home-customize aria-haspopup="dialog" aria-expanded="false"' }) +
       ui().btn({ label: 'Send feedback', icon: 'Megaphone', variant: 'ghost', small: true, attrs: 'data-send-feedback' }) +
       (wfStripToggleVisible()
         ? ui().btn({
@@ -4148,7 +4409,7 @@
             attrs: 'data-home-wf-strip',
           })
         : '') +
-      '</div></div>' +
+      '</div></div>') +
       renderLogoPrompt() +
       renderKpis() +
       renderWfStrip() +
@@ -4421,7 +4682,10 @@
      * post-render patching of the DOM is needed here.
      * The picture picker itself is owned by current-user.js (delegated click). */
 
-    bind(el.querySelector('[data-home-edit]'), 'click', function () { editDashboardModal(rerender); });
+    bind(el.querySelector('[data-home-customize]'), 'click', function (e) {
+      e.stopPropagation();
+      toggleCustomize(e.currentTarget, rerender);
+    });
     bind(el.querySelector('[data-home-logo-later]'), 'click', function () {
       var firm = providerFirm();
       try { if (firm) localStorage.setItem(LOGO_PROMPT_KEY + firm.id, String(Date.now())); } catch (e) { /* session only */ }
@@ -4708,6 +4972,14 @@
     if (hydrated) return;
     hydrated = true;
     hydrateHomeState();
+    // The photos behind every page, fetched at start rather than on the
+    // Dashboard's first paint.
+    loadHeroImages(null);
+    // Settings → Background Photos changed them: paint the new set at once.
+    document.addEventListener('tma:backgrounds-changed', function () {
+      var mountEl = document.querySelector('[data-view="dashboard"] [data-portal-mount]');
+      loadHeroImages(mountEl && mountEl.childElementCount ? mountEl : null);
+    });
   };
   if (document.readyState === 'complete') {
     hydrateOnce();

@@ -53,7 +53,12 @@
     { id: 'background-ops', label: 'Background Operations', icon: 'ArrowsClockwise' },
     { group: 'reporting-group', label: 'Account And Reporting', icon: 'ChartBar', items: [
       { id: 'notification-history', label: 'Notification History' },
+    ] },
+    // How the portal looks to the whole firm: its name and colours, and the
+    // photos across the top of everyone's Dashboard.
+    { group: 'branding-group', label: 'Branding', icon: 'PaintBrush', items: [
       { id: 'branding', label: 'Edit Company Branding' },
+      { id: 'dashboard-banner', label: 'Default Background Photos' },
     ] },
     { group: 'clienthub-group', label: 'CIP Console', icon: 'UsersThree', items: [
       { id: 'cip-admin', label: 'Administrator' },
@@ -100,8 +105,9 @@
   }
 
   /* ── helpers ────────────────────────────────────── */
+  // A page's own Save stays in reach however far down the page is read.
   function saveBtn(attr) {
-    return '<div class="tma-portal-form-actions">' + ui().btn({ label: 'Save', attrs: attr }) + '</div>';
+    return '<div class="tma-portal-form-actions tma-portal-form-actions--sticky">' + ui().btn({ label: 'Save', attrs: attr }) + '</div>';
   }
 
   function wireSave(el, attr, collect) {
@@ -1159,6 +1165,213 @@
       load();
     },
   };
+
+  /* ── Background photos (real: /me/backgrounds, /admin/dashboard-banner) ──
+     Up to four photos behind the floating layout. Each is saved the moment
+     it is picked, moved or removed: a list of files, not a form. */
+  /*
+   * The firm's background photos (Settings → Branding). Everyone picks which
+   * of these they see from Dashboard → Customize.
+   */
+  function backgroundPhotosPage(cfg) {
+    return {
+    render: function () {
+      return '<div data-banner-root>' + ui().loading() + '</div>';
+    },
+    wire: function (el) {
+      var root = el.querySelector('[data-banner-root]');
+      if (!root) return;
+      var esc = ui().esc;
+      var current = { images: [], max: 4 };
+
+      function errorOf(res, j, fallback) {
+        if (res.status === 403) return 'Only administrators can change the default background photos.';
+        var msg = (j && j.message) || fallback;
+        if (j && j.errors) { var k = Object.keys(j.errors); if (k.length) msg = j.errors[k[0]][0]; }
+        return msg;
+      }
+
+      function load() {
+        secApi('GET', cfg.base)
+          .then(function (r) { if (!r.ok) throw new Error('banner'); return r.json(); })
+          .then(paint)
+          .catch(function () {
+            root.innerHTML = '<p class="tma-portal-note">Couldn\'t load the background photos. Refresh to try again.</p>';
+          });
+      }
+
+      function paint(d) {
+        // A change after the first load: the backdrop behind the page updates too.
+        if (current.loaded) document.dispatchEvent(new CustomEvent('tma:backgrounds-changed'));
+        current = { images: d.images || [], firm: d.firm || current.firm || [], max: d.max || 4, loaded: true };
+        var images = current.images;
+        var full = images.length >= current.max;
+        root.innerHTML =
+          '<p class="tma-portal-subtitle">' + esc(cfg.intro(d)) + '</p>' +
+          ui().section('Photos (' + images.length + ' of ' + current.max + ')',
+            '<div class="tma-banner-admin__grid" data-banner-grid>' +
+            images.map(function (image, i) {
+              return '<figure class="tma-banner-admin__item" draggable="true" tabindex="0" data-banner-id="' + esc(image.id) + '"' +
+                ' aria-label="Banner photo ' + (i + 1) + ' of ' + images.length + ', ' + esc(image.name) + '. Drag, or use the arrow keys, to move it.">' +
+                '<img src="' + esc(image.url) + '" alt="" draggable="false" loading="lazy">' +
+                '<figcaption><span class="tma-portal-note" title="' + esc(image.name) + '">' + esc(image.name) + '</span>' +
+                ui().btn({ label: 'Remove', variant: 'ghost', small: true, attrs: 'data-banner-remove="' + esc(image.id) + '"' }) +
+                '</figcaption></figure>';
+            }).join('') +
+            (full ? '' :
+              '<label class="tma-banner-admin__add" data-banner-add>' +
+              '<input type="file" accept="image/jpeg,image/png,image/webp" multiple data-banner-file hidden>' +
+              '<img src="images/icons/tma/UploadCloud.svg" alt="" width="20" height="20" aria-hidden="true">' +
+              '<span>Add a photo</span><span class="tma-portal-note">or drop photos here</span></label>') +
+            '</div>' +
+            '<p class="tma-portal-note">' + (full
+              ? 'The banner holds ' + current.max + ' photos. Remove one to add another. Drag the photos to change their order.'
+              : 'JPG, PNG or WebP, up to 5 MB. Wide photos look best, about 2000 × 700 pixels. Drag the photos to change their order.') + '</p>');
+
+        var file = root.querySelector('[data-banner-file]');
+        if (file) file.addEventListener('change', function () { uploadMany(file.files); });
+        root.querySelectorAll('[data-banner-remove]').forEach(function (btn) {
+          btn.addEventListener('click', function () { remove(btn); });
+        });
+        wireDrag(root.querySelector('[data-banner-grid]'));
+      }
+
+      /* Two kinds of drag share the grid: a thumbnail moving within it (a new
+         order, saved on drop) and photos dropped in from the desktop. */
+      function wireDrag(grid) {
+        if (!grid) return;
+        var dragging = null;
+        var hasFiles = function (e) {
+          return !!(e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') !== -1);
+        };
+
+        grid.querySelectorAll('[data-banner-id]').forEach(function (item) {
+          item.addEventListener('dragstart', function (e) {
+            dragging = item;
+            item.classList.add('is-dragging');
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', item.getAttribute('data-banner-id'));
+          });
+          item.addEventListener('dragend', function () {
+            item.classList.remove('is-dragging');
+            if (dragging) saveOrder();
+            dragging = null;
+          });
+          item.addEventListener('keydown', function (e) {
+            if (e.target !== item || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+            e.preventDefault();
+            var sibling = e.key === 'ArrowLeft' ? item.previousElementSibling : item.nextElementSibling;
+            if (!sibling || !sibling.hasAttribute('data-banner-id')) return;
+            grid.insertBefore(item, e.key === 'ArrowLeft' ? sibling : sibling.nextElementSibling);
+            item.focus();
+            saveOrder(item.getAttribute('data-banner-id'));
+          });
+        });
+
+        grid.addEventListener('dragover', function (e) {
+          if (dragging) {
+            e.preventDefault();
+            var over = e.target.closest('[data-banner-id]');
+            if (!over || over === dragging) return;
+            var box = over.getBoundingClientRect();
+            var after = e.clientX > box.left + box.width / 2;
+            grid.insertBefore(dragging, after ? over.nextElementSibling : over);
+            return;
+          }
+          if (!hasFiles(e) || current.images.length >= current.max) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          grid.classList.add('is-dropping');
+        });
+        grid.addEventListener('dragleave', function (e) {
+          if (!grid.contains(e.relatedTarget)) grid.classList.remove('is-dropping');
+        });
+        grid.addEventListener('drop', function (e) {
+          if (dragging) { e.preventDefault(); return; }
+          if (!hasFiles(e)) return;
+          e.preventDefault();
+          grid.classList.remove('is-dropping');
+          uploadMany(e.dataTransfer.files);
+        });
+      }
+
+      function saveOrder(focusId) {
+        var ids = Array.prototype.map.call(root.querySelectorAll('[data-banner-id]'), function (n) {
+          return n.getAttribute('data-banner-id');
+        });
+        var before = current.images.map(function (image) { return image.id; });
+        if (ids.join('|') === before.join('|')) return;
+        secApi('PUT', cfg.base + '/order', { ids: ids }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok) { ui().toastError(errorOf(res, j, 'Could not change the order')); paint(current); return; }
+            ui().toast('Order saved');
+            paint(j);
+            var moved = focusId && root.querySelector('[data-banner-id="' + focusId + '"]');
+            if (moved) moved.focus();
+          });
+        }).catch(function () { ui().toastError('Could not change the order'); paint(current); });
+      }
+
+      function remove(btn) {
+        btn.disabled = true;
+        secApi('DELETE', cfg.base + '/' + encodeURIComponent(btn.getAttribute('data-banner-remove')))
+          .then(function (res) {
+            return res.json().catch(function () { return {}; }).then(function (j) {
+              if (!res.ok) { btn.disabled = false; ui().toastError(errorOf(res, j, 'Could not remove that photo')); return; }
+              ui().toast('Photo removed');
+              paint(j);
+            });
+          })
+          .catch(function () { btn.disabled = false; ui().toastError('Could not remove that photo'); });
+      }
+
+      // One at a time, in the order given, stopping at the banner's limit.
+      function uploadMany(fileList) {
+        var files = Array.prototype.filter.call(fileList || [], function (f) { return /^image\//.test(f.type); });
+        var room = current.max - current.images.length;
+        if (!files.length) { ui().toastError('Drop JPG, PNG or WebP photos.'); return; }
+        if (files.length > room) ui().toastError('Only ' + room + ' more photo' + (room === 1 ? '' : 's') + ' fit. The rest were left out.');
+        var add = root.querySelector('[data-banner-add]');
+        if (add) add.classList.add('is-busy');
+        files.slice(0, room).reduce(function (chain, picked) {
+          return chain.then(function (ok) { return ok === false ? false : upload(picked); });
+        }, Promise.resolve(true)).then(function () { paint(current); });
+      }
+
+      function upload(picked) {
+        var fd = new FormData();
+        fd.append('image', picked);
+        var m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+        return fetch(cfg.base, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Accept': 'application/json',
+            'X-XSRF-TOKEN': m ? decodeURIComponent(m[1]) : '',
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: fd,
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok) { ui().toastError(errorOf(res, j, 'Could not upload ' + picked.name)); return false; }
+            current = { images: j.images || [], firm: j.firm || current.firm || [], max: j.max || current.max, loaded: true };
+            ui().toast('Photo added');
+            return true;
+          });
+        }).catch(function () { ui().toastError('Could not upload ' + picked.name); return false; });
+      }
+
+      load();
+    },
+  };
+  }
+
+  PAGES['dashboard-banner'] = backgroundPhotosPage({
+    base: '/admin/dashboard-banner',
+    intro: function () {
+      return 'The photos behind everyone\'s pages. Each person picks which of these they see from Customize on their Dashboard.';
+    },
+  });
 
   /* Branding is chrome every shell paints, so a save has to reach the page the
      administrator is standing on, not just the database. */
@@ -2605,7 +2818,7 @@
             (canEdit ? '' : ' disabled') + '>' + ui().esc(letter.body) + '</textarea>') +
         codesHtml +
         (canEdit
-          ? '<div class="tma-portal-form-actions">' +
+          ? '<div class="tma-portal-form-actions tma-portal-form-actions--sticky">' +
             ui().btn({ label: 'Save', attrs: 'data-cipletter-save' }) +
             (letter.customized ? ui().btn({ label: 'Restore default', attrs: 'data-cipletter-restore', variant: 'ghost' }) : '') +
             '</div>'
@@ -2748,7 +2961,7 @@
           (canEdit ? '' : ' disabled') + '>' + ui().esc(extra) + '</textarea>') +
         '<p class="tma-portal-table__muted">Addresses that are not portal accounts, one per line. They still receive the email; they do not get a bell.</p>' +
         (canEdit
-          ? '<div class="tma-portal-form-actions">' + ui().btn({ label: 'Save', attrs: 'data-cipdist-save' }) + '</div>'
+          ? '<div class="tma-portal-form-actions tma-portal-form-actions--sticky">' + ui().btn({ label: 'Save', attrs: 'data-cipdist-save' }) + '</div>'
           : '<p class="tma-portal-note">Only an administrator can change the extra mailboxes.</p>');
     },
     wire: function (el) {
@@ -2830,7 +3043,7 @@
               ui().esc((row.emails || []).join('\n')) + '</textarea>'));
         }).join('') +
         (canEdit
-          ? '<div class="tma-portal-form-actions">' + ui().btn({ label: 'Save', attrs: 'data-cipcopies-save' }) + '</div>'
+          ? '<div class="tma-portal-form-actions tma-portal-form-actions--sticky">' + ui().btn({ label: 'Save', attrs: 'data-cipcopies-save' }) + '</div>'
           : '<p class="tma-portal-note">Only an administrator can change who is copied.</p>');
     },
     wire: function (el) {
@@ -3042,7 +3255,7 @@
           '<button type="button" class="tma-auth__chip-btn" data-pf-security><span>Security</span></button>' +
           '</div>' +
           '<p class="tma-portal-note" data-pf-error hidden style="color: var(--color-red);"></p>' +
-          '<div class="tma-portal-form-actions">' + ui().btn({ label: 'Save profile', attrs: 'data-pf-save' }) + '</div>' +
+          '<div class="tma-portal-form-actions tma-portal-form-actions--sticky">' + ui().btn({ label: 'Save profile', attrs: 'data-pf-save' }) + '</div>' +
           '</section></div>';
 
         var previewEl = root.querySelector('[data-pf-preview]');

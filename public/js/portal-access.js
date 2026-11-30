@@ -112,6 +112,7 @@
     'background-ops': 'settings.operations',
     'notification-history': 'settings.reporting',
     'branding': 'settings.branding',
+    'dashboard-banner': 'settings.branding',
     'clienthub-access': 'settings.clientHub',
     'service-teams': 'settings.clientHub',
     'custom-fields': 'settings.clientHub',

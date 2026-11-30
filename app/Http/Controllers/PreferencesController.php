@@ -26,6 +26,10 @@ class PreferencesController extends Controller
         'language' => 'auto',
         'voice' => 'en-us',
         'sidebarStyle' => 'hover',
+        // Floating panels over the firm's backdrop, or the classic flat layout.
+        'layoutStyle' => 'floating',
+        // How much of the page colour lies over the background photos, 0-90.
+        'backgroundWash' => 48,
         // Email notifications even while actively using the portal, off means
         // "don't email me what the bell already showed me".
         'notifyAlwaysEmail' => false,
@@ -102,6 +106,8 @@ class PreferencesController extends Controller
         'language' => ['string', 'max:16', 'regex:/^(auto|[a-z]{2}(-[a-z]{2,7})?)$/i'],
         'voice' => ['string', 'max:32'],
         'sidebarStyle' => ['string', 'in:standard,hover'],
+        'layoutStyle' => ['string', 'in:floating,classic'],
+        'backgroundWash' => ['integer', 'min:0', 'max:90'],
         'notifyAlwaysEmail' => ['boolean'],
         'notifyProviderCopies' => ['boolean'],
         // Per kind of CIP notice, kind => bool, or null to forget the

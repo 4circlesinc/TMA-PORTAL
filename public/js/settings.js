@@ -274,6 +274,34 @@
     { id: 'dark', label: 'Dark', preview: 'dark' },
   ];
 
+  // Floating is the default; Classic keeps the original flat layout.
+  var LAYOUT_STYLES = [
+    {
+      id: 'floating',
+      label: 'Floating',
+      desc: 'The menu and side panel float over the firm\'s background photos.',
+    },
+    {
+      id: 'classic',
+      label: 'Classic',
+      desc: 'The original flat layout, with no background photos.',
+    },
+  ];
+
+  function renderLayoutStyleOption(style) {
+    return '<button type="button" class="tma-dash__settings-theme-option tma-dash__settings-sidebar-style-option" data-layout-style="' + esc(style.id) + '" aria-pressed="false">' +
+      '<span class="tma-dash__settings-theme-preview tma-dash__settings-theme-preview--light tma-dash__settings-layout-preview tma-dash__settings-layout-preview--' + esc(style.id) + '" aria-hidden="true">' +
+      '<span class="tma-dash__settings-theme-preview-sidebar"></span>' +
+      '<span class="tma-dash__settings-theme-preview-main">' +
+      '<span class="tma-dash__settings-theme-preview-block tma-dash__settings-theme-preview-block--header"></span>' +
+      '<span class="tma-dash__settings-theme-preview-block"></span>' +
+      '</span></span>' +
+      '<span class="tma-dash__settings-sidebar-style-copy">' +
+      '<span class="tma-dash__settings-theme-option-label">' + esc(style.label) + '</span>' +
+      '<span class="tma-dash__settings-sidebar-style-desc">' + esc(style.desc) + '</span>' +
+      '</span></button>';
+  }
+
   var SIDEBAR_STYLES = [
     {
       id: 'standard',
@@ -356,6 +384,13 @@
       '<p class="tma-dash__settings-theme-group-label">Sidebar style</p>' +
       '<div class="tma-dash__settings-theme-options tma-dash__settings-sidebar-style-options" role="radiogroup" aria-label="Sidebar style">' +
       SIDEBAR_STYLES.map(renderSidebarStyleOption).join('') +
+      '</div></div>' +
+      '<hr class="tma-dash__settings-divider tma-dash__settings-theme-divider">' +
+      '<div class="tma-dash__settings-theme-group">' +
+      '<h2 class="tma-dash__settings-section-title tma-dash__settings-theme-section-title">Layout</h2>' +
+      '<p class="tma-dash__settings-theme-group-label">Layout</p>' +
+      '<div class="tma-dash__settings-theme-options tma-dash__settings-sidebar-style-options" role="radiogroup" aria-label="Layout">' +
+      LAYOUT_STYLES.map(renderLayoutStyleOption).join('') +
       '</div></div></div></section>';
   }
 
@@ -380,6 +415,11 @@
       var on = parseInt(btn.getAttribute('data-font-scale'), 10) === prefs.fontScale;
       btn.classList.toggle('is-active', on);
       btn.setAttribute('aria-checked', String(on));
+    });
+    root.querySelectorAll('[data-layout-style]').forEach(function (btn) {
+      var on = btn.getAttribute('data-layout-style') === (prefs.layoutStyle || 'floating');
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', String(on));
     });
     root.querySelectorAll('[data-sidebar-style]').forEach(function (btn) {
       var on = btn.getAttribute('data-sidebar-style') === (prefs.sidebarStyle || 'hover');
@@ -434,6 +474,21 @@
       });
     });
 
+    root.querySelectorAll('[data-layout-style]').forEach(function (btn) {
+      if (btn.dataset.layoutStyleBound) return;
+      btn.dataset.layoutStyleBound = '1';
+      btn.addEventListener('click', function () {
+        var style = btn.getAttribute('data-layout-style');
+        // Saved to the account like the sidebar style, flushed at once so a
+        // reload straight after cannot hydrate the old value back.
+        store.set('tma.layoutStyle', style);
+        flushPrefSync();
+        var api = getPrefsApi();
+        if (api && api.setLayoutStyle) api.setLayoutStyle(style);
+        syncThemePanelUI(root);
+      });
+    });
+
     syncThemePanelUI(root);
   }
 
@@ -451,6 +506,8 @@
     'tma.notify.cipCopies': 'cipCopies',
     'tma.voice': 'voice',
     'tma.sidebarStyle': 'sidebarStyle',
+    'tma.layoutStyle': 'layoutStyle',
+    'tma.backgroundWash': 'backgroundWash',
     'tma.themeMode': 'themeMode',
     'tma.fontScale': 'fontScale',
     'tma.privacy.historyDays': 'historyDays',
@@ -608,6 +665,8 @@
       if (p.themeMode && api.setThemeMode) api.setThemeMode(p.themeMode);
       if (p.fontScale && api.setFontScale) api.setFontScale(p.fontScale);
       if (p.sidebarStyle && api.setSidebarStyle) api.setSidebarStyle(p.sidebarStyle);
+      if (p.layoutStyle && api.setLayoutStyle) api.setLayoutStyle(p.layoutStyle);
+      if (p.backgroundWash != null && api.setBackgroundWash) api.setBackgroundWash(p.backgroundWash);
     });
   }
 

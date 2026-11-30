@@ -3568,14 +3568,6 @@ body::-webkit-scrollbar,
   }
 }
 
-.tma-dash__company-about-notes {
-  margin: 4px 0 0;
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--color-text-secondary, #555);
-  white-space: pre-line;
-}
-
 
 /* ── CIP applications card as a donut (Edit Dashboard > Pie chart) ────────
    The ring on top, large and centred; one key of every stage below it. */
@@ -4099,4 +4091,525 @@ body::-webkit-scrollbar,
 }
 
 /* New Client: the provider picker sits in the Investment row, level with the selects beside it. */
-.tma-portal-form-grid--investment .tma-users-picker-list { margin: 0; }
+/* New Client's service provider: a select-looking button over a logo menu. */
+.tma-portal-field .tma-dash__clients-staff-picker { flex: none; max-width: none; width: 100%; }
+.tma-nc-provider-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  width: 100%;
+  text-align: left;
+}
+.tma-nc-provider-btn .tma-portal-context-menu__meta { margin-left: auto; }
+.tma-dash__clients-staff-picker__menu .tma-users-picker-search { margin: var(--space-4) var(--space-4) var(--space-8); width: calc(100% - var(--space-8)); }
+
+/* Searchable dropdowns (select-search.js): a search box over a long select's options. */
+.tma-select-search { overflow: hidden; }
+.tma-select-search .tma-select-search__input { flex: none; margin: 0 0 var(--space-4); width: 100%; }
+.tma-select-search__list { overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+.tma-select-search__list .tma-portal-context-menu__item { width: 100%; }
+.tma-select-search__list .tma-portal-context-menu__item.is-active { font-weight: 600; }
+.tma-select-search__list .tma-portal-context-menu__item.is-highlighted { background: var(--color-hover); }
+.tma-select-search__group {
+  padding: var(--space-8) var(--space-12) var(--space-4);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+/* Service provider Settings: the main Settings page's rail and pane
+   (portal.css .tma-portal-admin), edge to edge like that page, not in the
+   grey panel the other provider screens sit in. */
+.tma-dash__clients-profile--settings {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.tma-provider-settings-layout { flex: 1 1 auto; min-height: 0; }
+/* Edge to edge under the breadcrumb, as /settings: cancel the main area's
+   side and bottom gutters (the head above keeps its own spacing). */
+.tma-dash__view[data-view="clients"]:not([hidden]):has(.tma-dash__clients-profile--settings) {
+  margin: calc(var(--space-28) * -1) calc(var(--space-28) * -1) calc(var(--space-12) * -1);
+}
+/* The breadcrumb in the top bar names the page; the empty head row goes. */
+.tma-dash__main:has(.tma-dash__clients-profile--settings) > .tma-dash__main-head { display: none; }
+@media (max-width: 1024px) {
+  .tma-dash:not(.tma-dash--desktop-bar) .tma-dash__view[data-view="clients"]:not([hidden]):has(.tma-dash__clients-profile--settings) {
+    margin-left: calc(-1 * max(var(--dash-mobile-gutter, 16px), env(safe-area-inset-left, 0px)));
+    margin-right: calc(-1 * max(var(--dash-mobile-gutter, 16px), env(safe-area-inset-right, 0px)));
+  }
+}
+.tma-dash__clients-profile--settings { gap: 0; }
+.tma-provider-settings-pane[hidden] { display: none; }
+
+/* Settings pages: the page's Save sits on the bottom edge of the pane while
+   the page scrolls, the same floating pill the application forms use. */
+.tma-portal-admin__content .tma-portal-form-actions--sticky {
+  position: sticky;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  align-self: center;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin-top: var(--space-8);
+  padding: var(--space-8);
+  background: var(--color-bg-popup, #fff);
+  border: 1px solid var(--card-border, rgba(0, 0, 0, 0.08));
+  border-radius: 999px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+/* Floating layout (Settings → Theme → Layout, the default; Classic turns all
+   of this off). The banner photographs fill the window behind everything,
+   washed light; the menu floats as glass and the right panel as a white
+   card. On the Dashboard the page shows the photo through; every other page
+   sits in a white card of its own so tables and forms stay readable. The layer is its own cell in the app grid (portal-home.js adds
+   it), spanning the header and main rows of the content column, so it needs
+   no fixed positioning or measuring and stays put while the page scrolls. */
+.tma-dash.tma-dash--floating .tma-dash__header,
+.tma-dash:has(.tma-dash__view[data-view="dashboard"]:not([hidden])) .tma-dash__header {
+  border-bottom-color: transparent;
+}
+.tma-dash-backdrop {
+  --hero-hold: 7s;
+  --hero-page: var(--color-white, #fff);
+  --hero-wash: var(--hero-wash-user, 48%);
+  display: none;
+  grid-column: 2;
+  grid-row: 1 / -1;
+  position: relative;
+  z-index: 0;
+  min-height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tma-dash[data-theme="dark"] > .tma-dash-backdrop { --hero-wash: calc(var(--hero-wash-user, 48%) + 10%); }
+.tma-dash.tma-dash--floating > .tma-dash-backdrop {
+  display: block;
+}
+.tma-dash.tma-dash--floating > .tma-dash__header,
+.tma-dash.tma-dash--floating > .tma-dash__main {
+  position: relative;
+  z-index: 1;
+}
+.tma-dash.tma-dash--floating > .tma-dash__header {
+  /* Over the branding's header colour, which is white unless set. */
+  background: transparent !important;
+}
+.tma-dash-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  /* Light white at the top, where the header and greeting sit, fading out
+     down the page so more of the photo shows lower down. */
+  background: linear-gradient(to bottom,
+    color-mix(in srgb, var(--hero-page) min(100%, calc(var(--hero-wash) + 20%)), transparent) 0%,
+    color-mix(in srgb, var(--hero-page) min(100%, var(--hero-wash)), transparent) 30%,
+    color-mix(in srgb, var(--hero-page) max(0%, calc(var(--hero-wash) - 30%)), transparent) 100%);
+}
+.tma-portal-hero__slide {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.06);
+  animation: tma-hero-fade calc(var(--hero-hold) * var(--hero-count)) infinite;
+  animation-delay: calc(var(--hero-hold) * var(--hero-index));
+}
+.tma-dash-backdrop[data-hero-count="1"] .tma-portal-hero__slide { animation: none; opacity: 1; transform: none; }
+.tma-dash-backdrop[data-hero-count="3"] .tma-portal-hero__slide { animation-name: tma-hero-fade-3; }
+.tma-dash-backdrop[data-hero-count="4"] .tma-portal-hero__slide { animation-name: tma-hero-fade-4; }
+@media (max-width: 1024px) {
+  .tma-dash:not(.tma-dash--desktop-bar) > .tma-dash-backdrop { grid-column: 1 / -1; }
+  .tma-dash.tma-dash--floating:not(:has(.tma-dash__view[data-view="dashboard"]:not([hidden]))) > .tma-dash-backdrop { display: none; }
+}
+/* No photos uploaded: the panels still float, on the page's own grey. */
+.tma-dash.tma-dash--floating { background: var(--color-bg-page); }
+.tma-dash.tma-dash--floating > .tma-dash-backdrop:empty { display: none; }
+
+/* Where the right panel sits in the grid (over 1280px), it floats too: a
+   solid white card inset from the window's edges, the photo running behind
+   it. Its column gains the 12px so the panel keeps its width. */
+@media (min-width: 1281px) {
+  .tma-dash.tma-dash--floating {
+    --dash-rightbar-w: 292px;
+  }
+  .tma-dash.tma-dash--floating > .tma-dash-backdrop {
+    grid-column: 1 / -1 !important;
+  }
+  .tma-dash.tma-dash--floating > .tma-dash__rightbar {
+    position: relative;
+    z-index: 2;
+    margin: var(--space-12) var(--space-12) var(--space-12) 0;
+    border-left: 0;
+    border-radius: var(--radius-20);
+    background: var(--color-white, #fff);
+    box-shadow: 0 18px 40px rgba(15, 40, 80, 0.14);
+  }
+  .tma-dash.tma-dash--floating[data-theme="dark"] > .tma-dash__rightbar {
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.10), 0 18px 40px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Every page but the Dashboard: its content sits in a white card between the
+   menu and the right panel, the photo showing in the gaps around it. */
+@media (min-width: 1025px) {
+  .tma-dash.tma-dash--floating:not(:has(.tma-dash__view[data-view="dashboard"]:not([hidden]), .tma-dash__view[data-view="email"]:not([hidden]))) > .tma-dash__main {
+    margin: 0 var(--space-12) var(--space-12);
+    border-radius: var(--radius-20);
+    background: var(--color-white, #fff);
+    box-shadow: 0 18px 40px rgba(15, 40, 80, 0.12);
+  }
+  .tma-dash.tma-dash--floating[data-theme="dark"]:not(:has(.tma-dash__view[data-view="dashboard"]:not([hidden]), .tma-dash__view[data-view="email"]:not([hidden]))) > .tma-dash__main {
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.10), 0 18px 40px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Email: the mail toolbar sits on the photo with the header, as glass; only
+   the mailbox below it (folders, list and reading pane) is the white card. */
+@media (min-width: 1025px) {
+  .tma-dash.tma-dash--floating [data-view="email"] .tma-dash__email-toolbar {
+    background: color-mix(in srgb, var(--color-white, #fff) 62%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(160%);
+    backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--color-white, #fff) 85%, transparent), 0 8px 24px rgba(15, 40, 80, 0.08);
+  }
+  /* The Email page runs to its area's edges; the cards stand in from them. */
+  .tma-dash.tma-dash--floating [data-view="email"] .tma-dash__email-layout {
+    margin: 0 var(--space-12) var(--space-12);
+  }
+  .tma-dash.tma-dash--floating [data-view="email"] .tma-dash__email-panel {
+    background: transparent;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  /* Folders, the message list and the reading pane: a card each, the
+     resizer between the last two widened into the gap. */
+  .tma-dash.tma-dash--floating [data-view="email"] .tma-dash__email-sidebar:not(.tma-dash__email-sidebar--hidden),
+  .tma-dash.tma-dash--floating [data-view="email"] .tma-dash__email-list,
+  .tma-dash.tma-dash--floating [data-view="email"] .tma-dash__email-detail {
+    border-radius: var(--radius-20);
+    background: var(--color-white, #fff);
+    box-shadow: 0 18px 40px rgba(15, 40, 80, 0.12);
+    overflow: hidden;
+  }
+  .tma-dash.tma-dash--floating [data-view="email"] .tma-dash__email-list { margin-right: var(--space-4); }
+  .tma-dash.tma-dash--floating [data-view="email"] .tma-dash__email-detail { margin-left: var(--space-4); }
+  .tma-dash.tma-dash--floating [data-view="email"] .tma-dash__email-list-head { background: transparent; }
+  .tma-dash.tma-dash--floating[data-theme="dark"] [data-view="email"] .tma-dash__email-sidebar:not(.tma-dash__email-sidebar--hidden),
+  .tma-dash.tma-dash--floating[data-theme="dark"] [data-view="email"] .tma-dash__email-list,
+  .tma-dash.tma-dash--floating[data-theme="dark"] [data-view="email"] .tma-dash__email-detail {
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.10), 0 18px 40px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Wide screens: the photo runs behind the menu too, and the menu floats on
+   it as a rounded pane of glass, inset from the window's edges. */
+@media (min-width: 1025px) {
+  .tma-dash.tma-dash--floating > .tma-dash-backdrop {
+    grid-column: 1 / 3;
+  }
+  /* The inset comes out of 12px more on the menu's column, not out of the
+     menu: its items keep the width they are laid out for, icons centred.
+     Every grid variant (collapsed, no right panel, narrow) sizes from these. */
+  .tma-dash.tma-dash--floating {
+    --dash-sidebar-w: 237px;
+    --dash-sidebar-collapsed-w: 84px;
+  }
+  /* Hover style: the collapsed rail is fixed to the window and sized by the
+     variable itself, so it takes the inset back off its own width. */
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard) > .tma-dash__sidebar {
+    width: calc(var(--dash-sidebar-collapsed-w) - var(--space-12));
+    /* Opens over everything, the page and the right panel included. */
+    z-index: 45;
+  }
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard) > .tma-dash__sidebar:hover,
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard) > .tma-dash__sidebar:focus-within {
+    width: calc(var(--dash-sidebar-w) - var(--space-12));
+    /* Resting rail stays the lighter glass below. Open, labels sit on the photo. */
+    background: color-mix(in srgb, var(--color-white, #fff) 92%, transparent);
+    box-shadow:
+      inset 0 0 0 0.5px color-mix(in srgb, var(--color-white, #fff) 90%, transparent),
+      0 18px 48px rgba(15, 40, 80, 0.22);
+  }
+  /* Resting rail only. Carets and labels stay in the DOM for the open menu,
+     but they must leave the flex line or the icon column sits left of the pill. */
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard) > .tma-dash__sidebar:not(:hover):not(:focus-within) {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__sidebar-logo {
+    padding-left: 0;
+    padding-right: 0;
+    justify-content: center;
+  }
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__logo-collapsed {
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__tabs {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__nav-item {
+    justify-content: center;
+    gap: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__nav-caret,
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__nav-item > span:not(.tma-dash__nav-count):not(.tma-dash__nav-icon):not(.tma-dash__nav-icon-wrap):not(.tma-dash__nav-caret) {
+    position: absolute;
+    width: 0;
+    flex: 0 0 0;
+    margin: 0;
+    overflow: hidden;
+  }
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__nav-icon,
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__nav-icon-wrap {
+    margin-right: 0;
+  }
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__profile {
+    justify-content: center;
+    gap: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__profile-main {
+    flex: 0 0 auto;
+    width: auto;
+    gap: 0;
+    justify-content: center;
+  }
+  .tma-dash.tma-dash--floating > .tma-dash__sidebar {
+    z-index: 2;
+    margin: var(--space-12) 0 var(--space-12) var(--space-12);
+    border-right: 0;
+    border-radius: var(--radius-20);
+    background: color-mix(in srgb, var(--color-white, #fff) 58%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    backdrop-filter: blur(22px) saturate(170%);
+    box-shadow:
+      inset 0 0 0 0.5px color-mix(in srgb, var(--color-white, #fff) 80%, transparent),
+      0 18px 40px rgba(15, 40, 80, 0.14);
+  }
+  .tma-dash.tma-dash--floating > .tma-dash__sidebar,
+  .tma-dash.tma-dash--floating > .tma-dash__rightbar { min-height: 0; }
+  .tma-dash.tma-dash--floating[data-theme="dark"] > .tma-dash__sidebar {
+    background: color-mix(in srgb, #1c1c1c 62%, transparent);
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.10), 0 18px 40px rgba(0, 0, 0, 0.35);
+  }
+  .tma-dash.tma-dash--floating[data-theme="dark"].is-sidebar-collapsed:not(.tma-dash--sidebar-standard) > .tma-dash__sidebar:hover,
+  .tma-dash.tma-dash--floating[data-theme="dark"].is-sidebar-collapsed:not(.tma-dash--sidebar-standard) > .tma-dash__sidebar:focus-within {
+    background: color-mix(in srgb, #1c1c1c 92%, transparent);
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 18px 48px rgba(0, 0, 0, 0.45);
+  }
+}
+.tma-portal-hero { --hero-page: var(--color-white, #fff); position: relative; flex-shrink: 0; }
+.tma-portal-hero .tma-portal-hello__title { font-size: 28px; line-height: 34px; letter-spacing: -0.02em; }
+
+/* Under the widgets, Default Folders and the file library sit on the photo
+   too, so each takes a widget card of its own. */
+.tma-portal-hero ~ .tma-portal-home-below > * {
+  padding: var(--space-20);
+  border-radius: var(--radius-16);
+  background: var(--color-bg-card);
+  box-shadow: 0 14px 34px rgba(15, 40, 80, 0.08);
+}
+
+/* The widgets float on the photo rather than sitting on white. */
+.tma-portal-hero ~ .tma-dash__cards .tma-dash__card {
+  box-shadow: 0 14px 34px rgba(15, 40, 80, 0.14);
+}
+
+/* Frosted actions over the photo. */
+.tma-portal-hero .tma-portal-hello__actions > button,
+.tma-portal-hero .tma-portal-hello__actions .tma-dash__head-dropdown-btn {
+  background: color-mix(in srgb, var(--hero-page) 62%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--hero-page) 90%, transparent), 0 4px 14px rgba(0, 0, 0, 0.06);
+}
+
+/* Dark theme: the app's dark button rules paint the ghost buttons solid
+   white and the dropdown bare; on the photo all three are the same glass. */
+.tma-dash[data-theme="dark"] .tma-portal-hero .tma-portal-hello__actions > button,
+.tma-dash[data-theme="dark"] .tma-portal-hero .tma-portal-hello__actions .tma-dash__head-dropdown-btn {
+  background: color-mix(in srgb, var(--hero-page) 55%, transparent) !important;
+  color: var(--color-text-primary) !important;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+/* Fade in with a slow push-in; each photo holds for its share of the cycle
+   (a half, a third, a quarter) and fades out as the next one fades in. */
+@keyframes tma-hero-fade {
+  0% { opacity: 0; transform: scale(1.06); }
+  8% { opacity: 1; }
+  50% { opacity: 1; }
+  58% { opacity: 0; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes tma-hero-fade-3 {
+  0% { opacity: 0; transform: scale(1.06); }
+  6% { opacity: 1; }
+  33.3% { opacity: 1; }
+  39.3% { opacity: 0; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes tma-hero-fade-4 {
+  0% { opacity: 0; transform: scale(1.06); }
+  5% { opacity: 1; }
+  25% { opacity: 1; }
+  30% { opacity: 0; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tma-portal-hero__slide { animation: none; transform: none; }
+  .tma-portal-hero__slide:first-child { opacity: 1; }
+}
+
+/* Settings → Dashboard Banner: the photos as wide thumbnails, then an add tile. */
+.tma-banner-admin__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-12);
+}
+.tma-banner-admin__item { margin: 0; display: flex; flex-direction: column; gap: var(--space-8); min-width: 0; }
+.tma-banner-admin__item img {
+  width: 100%;
+  aspect-ratio: 16 / 6;
+  object-fit: cover;
+  border-radius: var(--radius-12);
+  background: var(--color-bg-muted, #eee);
+}
+.tma-banner-admin__item figcaption { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); min-width: 0; }
+.tma-banner-admin__item figcaption .tma-portal-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.tma-banner-admin__add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  aspect-ratio: 16 / 6;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-12);
+  color: var(--color-text-secondary);
+  font-size: var(--text-size-14);
+  cursor: pointer;
+}
+.tma-banner-admin__add:hover { background: var(--color-hover); }
+.tma-banner-admin__add.is-busy { opacity: 0.5; pointer-events: none; }
+
+/* Dragging: the photo being moved fades, a file held over the grid lights it. */
+.tma-banner-admin__item { cursor: grab; border-radius: var(--radius-12); }
+.tma-banner-admin__item:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+.tma-banner-admin__item.is-dragging { opacity: 0.4; cursor: grabbing; }
+.tma-banner-admin__grid.is-dropping { outline: 2px dashed var(--color-primary); outline-offset: 6px; border-radius: var(--radius-12); }
+.tma-banner-admin__grid.is-dropping .tma-banner-admin__add { background: var(--color-hover); }
+.tma-banner-admin__add .tma-portal-note { font-size: var(--text-size-12); }
+
+/* Dashboard → Customize: one panel for the widgets, background photos and
+   lightness, layout and sidebar style. Placed by portal-home.js. */
+.tma-customize {
+  width: 300px;
+  gap: var(--space-4);
+  padding: var(--space-12);
+}
+.tma-customize__title { margin: 0 0 var(--space-4); padding: 0 var(--space-4); font-weight: 600; font-size: var(--text-size-14); }
+.tma-customize__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+  padding: var(--space-8);
+  border: 0;
+  border-radius: var(--radius-12);
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.tma-customize__row:hover, .tma-customize__row:focus-visible { background: var(--color-hover); }
+.tma-customize__row > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tma-customize__row strong { font-size: var(--text-size-14); font-weight: 500; }
+.tma-customize__row span span { font-size: var(--text-size-12); color: var(--color-text-secondary); }
+.tma-customize__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-4) var(--space-4);
+  border-top: 0.5px solid var(--color-border-soft);
+  margin-top: var(--space-4);
+}
+.tma-customize__label { font-size: var(--text-size-12); color: var(--color-text-secondary); }
+.tma-customize__segment {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--color-bg-card);
+}
+.tma-customize__segment-btn {
+  padding: var(--space-4) var(--space-8);
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: var(--text-size-14);
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.tma-customize__segment-btn.is-active {
+  background: var(--color-white, #fff);
+  color: var(--color-text-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.tma-customize__slider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--text-size-12);
+  color: var(--color-text-secondary);
+}
+.tma-customize__slider input { flex: 1; accent-color: var(--color-primary, #2563eb); }
+.tma-customize__slider.is-off { opacity: 0.45; }
+.tma-customize__label-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-8); }
+.tma-customize__reset { font-size: var(--text-size-12); }
+/* Background photos as a pop-up from Customize: room for the thumbnails. */
+.tma-portal-modal__card.tma-background-photos-modal { width: min(760px, calc(100vw - 48px)); }
+/* Customize → Background photos: the firm's photos as tiles to tick. */
+.tma-portal-modal__card.tma-background-picker { width: min(640px, calc(100vw - 48px)); }
+.tma-background-picker__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-12); }
+.tma-background-picker__tile {
+  position: relative;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: var(--radius-16);
+  background: var(--color-bg-card);
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  cursor: pointer;
+}
+.tma-background-picker__tile img { width: 100%; height: 100%; object-fit: cover; display: block; opacity: 0.55; transition: opacity 150ms ease; }
+.tma-background-picker__tile.is-on { border-color: var(--color-primary, #2563eb); }
+.tma-background-picker__tile.is-on img { opacity: 1; }
+.tma-background-picker__tile:focus-visible { outline: 2px solid var(--color-primary, #2563eb); outline-offset: 2px; }
+.tma-background-picker__check {
+  position: absolute;
+  top: var(--space-8);
+  right: var(--space-8);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: rgba(0, 0, 0, 0.25);
+}
+.tma-background-picker__tile.is-on .tma-background-picker__check {
+  background: var(--color-primary, #2563eb) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='3' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 14px no-repeat;
+}
+@media (max-width: 520px) { .tma-background-picker__grid { grid-template-columns: minmax(0, 1fr); } }

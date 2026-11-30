@@ -1,6 +1,6 @@
 {
-  "css": "app-f8f0adea1c8e.css",
-  "js": "app-ee3b9216e72b.js",
+  "css": "app-ffba44bd0592.css",
+  "js": "app-b3a92314547c.js",
   "sources": {
     "css": [
       "tokens.css",
@@ -42,6 +42,7 @@
       "portal-live.js",
       "last-seen.js",
       "tooltip.js",
+      "select-search.js",
       "input-icons.js",
       "input.js",
       "input-interactive.js",

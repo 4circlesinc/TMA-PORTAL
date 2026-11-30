@@ -51,6 +51,7 @@ use App\Http\Controllers\CompanyMemberController;
 use App\Http\Controllers\CompanyStaffController;
 use App\Http\Controllers\ConnectorsController;
 use App\Http\Controllers\ContactsController;
+use App\Http\Controllers\DashboardBannerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DashboardHomeController;
 use App\Http\Controllers\DashboardMetricsController;
@@ -199,6 +200,7 @@ Route::middleware(['auth'])->group(function () {
     // The company logo, for the same reason: the onboarding and profile-setup
     // screens wear the firm's branding before 'profile.complete' passes.
     Route::get('/media/branding/{name}', [BrandingController::class, 'logo'])->name('branding.logo');
+    Route::get('/media/dashboard-banner/{id}', [DashboardBannerController::class, 'image'])->name('dashboard-banner.image');
 
     // Pictures inside email signatures. They used to sit in users.preferences
     // as data: URIs, which made that column megabytes on any account with a
@@ -920,6 +922,18 @@ Route::middleware(['auth', 'verified', 'profile.complete', 'account.approved', '
         Route::post('/logo', [BrandingController::class, 'uploadLogo'])->name('logo.store');
         Route::delete('/logo', [BrandingController::class, 'destroyLogo'])->name('logo.destroy');
         Route::post('/reset', [BrandingController::class, 'reset'])->name('reset');
+    });
+
+    // Which of the firm's background photos each user sees.
+    Route::get('/me/backgrounds', [DashboardBannerController::class, 'mine'])->name('me.backgrounds.index');
+    Route::put('/me/backgrounds', [DashboardBannerController::class, 'chooseMine'])->name('me.backgrounds.choose');
+
+    // The firm's default background photos: everyone reads, branding admins change.
+    Route::prefix('admin/dashboard-banner')->name('admin.dashboard-banner.')->group(function () {
+        Route::get('/', [DashboardBannerController::class, 'index'])->name('index');
+        Route::post('/', [DashboardBannerController::class, 'store'])->name('store');
+        Route::put('/order', [DashboardBannerController::class, 'reorder'])->name('reorder');
+        Route::delete('/{id}', [DashboardBannerController::class, 'destroy'])->name('destroy');
     });
 
     /*

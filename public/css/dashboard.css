@@ -1046,7 +1046,14 @@
   border-radius: var(--radius-12);
   /* Keep each crumb on one line — never "Account" over "settings". */
   white-space: nowrap;
-  flex-shrink: 0;
+  /* A long ancestor (a firm's or client's name) ends in an ellipsis rather
+     than pushing the page it leads to off the bar, and gives way well before
+     the current page does. The title holds the full name. */
+  flex-shrink: 100;
+  min-width: 3em;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tma-dash__crumb:hover { background: var(--color-hover); }
 .tma-dash__crumb-sep {
@@ -1059,9 +1066,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  /* Only the current leaf may shrink; ancestors keep their full label. */
+  /* Shrinks only once the ancestors have, and keeps a short page name
+     ("Settings", "Overview") whole; a long one still ends in an ellipsis. */
   flex-shrink: 1;
-  min-width: 0;
+  min-width: min(6em, 100%);
 }
 
 .tma-dash__header-icons { display: flex; align-items: center; gap: var(--space-8); }
@@ -40760,11 +40768,15 @@ span.tma-dash__messages-profile-avatar {
   align-items: center;
   gap: var(--space-8);
   min-width: 0;
-  /* Below the toolbar's own breakpoint the row count and the search box are
-     what must survive; the filters wrap to a second line rather than
-     squeezing the search field to nothing. */
-  flex-wrap: wrap;
+  /* Never a second line: past what fits, the row scrolls sideways. The
+     filter menus open outside this row, so the clip never cuts them. */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
+
+.tma-dash__toolbar-filters::-webkit-scrollbar { display: none; }
+.tma-dash__toolbar-filters > * { flex-shrink: 0; }
 
 
 .tma-dash__filter-drop {

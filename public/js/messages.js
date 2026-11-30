@@ -848,9 +848,8 @@
     if (!applicationForThread(row)) return '';
     return (
       '<button type="button" class="tma-dash__messages-open-app" data-messages-open-application ' +
-      'aria-label="Open application">' +
-      '<img src="' + esc(ICONS.FolderOpen) + '" alt="">' +
-      '<span>Open application</span></button>'
+      'aria-label="Open application" title="Open application">' +
+      '<img src="' + esc(ICONS.FolderOpen) + '" alt=""></button>'
     );
   }
 
