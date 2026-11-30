@@ -30,6 +30,38 @@ class DashboardBanner
 
     private const FIRM_KEY = 'dashboard.banner';
 
+    private const WASH_KEY = 'backgrounds.wash';
+
+    /** How much page colour lies over the photos, 0-90, unless the firm says otherwise. */
+    public const WASH_DEFAULT = 48;
+
+    /** The firm's default lightness, which anyone who has not set their own sees. */
+    public static function wash(): int
+    {
+        try {
+            $value = Cache::remember('portal-settings.'.self::WASH_KEY, 60, function () {
+                $row = DB::table('portal_settings')->where('key', self::WASH_KEY)->first();
+
+                return $row ? (int) json_decode($row->value, true) : null;
+            });
+        } catch (Throwable) {
+            return self::WASH_DEFAULT;
+        }
+
+        return $value === null ? self::WASH_DEFAULT : max(0, min(90, $value));
+    }
+
+    public static function setWash(int $value): int
+    {
+        DB::table('portal_settings')->updateOrInsert(
+            ['key' => self::WASH_KEY],
+            ['value' => json_encode(max(0, min(90, $value))), 'updated_at' => now()],
+        );
+        Cache::forget('portal-settings.'.self::WASH_KEY);
+
+        return self::wash();
+    }
+
     /** @return list<array{id: string, url: string, name: string}> */
     public static function images(?User $owner = null): array
     {

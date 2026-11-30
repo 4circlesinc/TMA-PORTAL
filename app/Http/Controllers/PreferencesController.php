@@ -29,7 +29,8 @@ class PreferencesController extends Controller
         // Floating panels over the firm's backdrop, or the classic flat layout.
         'layoutStyle' => 'floating',
         // How much of the page colour lies over the background photos, 0-90.
-        'backgroundWash' => 48,
+        // Unset follows the firm's default (DashboardBanner::wash).
+        'backgroundWash' => null,
         // Email notifications even while actively using the portal, off means
         // "don't email me what the bell already showed me".
         'notifyAlwaysEmail' => false,
@@ -107,7 +108,7 @@ class PreferencesController extends Controller
         'voice' => ['string', 'max:32'],
         'sidebarStyle' => ['string', 'in:standard,hover'],
         'layoutStyle' => ['string', 'in:floating,classic'],
-        'backgroundWash' => ['integer', 'min:0', 'max:90'],
+        'backgroundWash' => ['nullable', 'integer', 'min:0', 'max:90'],
         'notifyAlwaysEmail' => ['boolean'],
         'notifyProviderCopies' => ['boolean'],
         // Per kind of CIP notice, kind => bool, or null to forget the

@@ -933,6 +933,7 @@ Route::middleware(['auth', 'verified', 'profile.complete', 'account.approved', '
         Route::get('/', [DashboardBannerController::class, 'index'])->name('index');
         Route::post('/', [DashboardBannerController::class, 'store'])->name('store');
         Route::put('/order', [DashboardBannerController::class, 'reorder'])->name('reorder');
+        Route::put('/wash', [DashboardBannerController::class, 'updateWash'])->name('wash');
         Route::delete('/{id}', [DashboardBannerController::class, 'destroy'])->name('destroy');
     });
 

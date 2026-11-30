@@ -1203,7 +1203,8 @@
       function paint(d) {
         // A change after the first load: the backdrop behind the page updates too.
         if (current.loaded) document.dispatchEvent(new CustomEvent('tma:backgrounds-changed'));
-        current = { images: d.images || [], firm: d.firm || current.firm || [], max: d.max || 4, loaded: true };
+        current = { images: d.images || [], firm: d.firm || current.firm || [], max: d.max || 4, loaded: true,
+          wash: d.wash != null ? d.wash : current.wash };
         var images = current.images;
         var full = images.length >= current.max;
         root.innerHTML =
@@ -1226,10 +1227,30 @@
             '</div>' +
             '<p class="tma-portal-note">' + (full
               ? 'The banner holds ' + current.max + ' photos. Remove one to add another. Drag the photos to change their order.'
-              : 'JPG, PNG or WebP, up to 5 MB. Wide photos look best, about 2000 × 700 pixels. Drag the photos to change their order.') + '</p>');
+              : 'JPG, PNG or WebP, up to 5 MB. Wide photos look best, about 2000 × 700 pixels. Drag the photos to change their order.') + '</p>') +
+          (cfg.wash && current.wash != null
+            ? ui().section('Lightness',
+              '<div class="tma-customize__label-row">' +
+              '<span class="tma-portal-note">How much of the photos shows, for everyone who has not set their own in Customize.</span>' +
+              (current.wash !== WASH_SYSTEM_DEFAULT ? '<button type="button" class="tma-portal-link tma-customize__reset" data-banner-wash-reset>Reset to default</button>' : '') +
+              '</div>' +
+              '<label class="tma-customize__slider tma-banner-admin__wash"><span>Photo</span>' +
+              '<input type="range" min="0" max="90" step="1" value="' + current.wash + '" data-banner-wash aria-label="Default background lightness">' +
+              '<span>Light</span></label>')
+            : '');
 
         var file = root.querySelector('[data-banner-file]');
         if (file) file.addEventListener('change', function () { uploadMany(file.files); });
+        var washInput = root.querySelector('[data-banner-wash]');
+        if (washInput) {
+          // Previewed on this page while dragging; saved for the firm on release.
+          washInput.addEventListener('input', function () {
+            if (window.TMADashboard && window.TMADashboard.setFirmBackgroundWash) window.TMADashboard.setFirmBackgroundWash(washInput.value);
+          });
+          washInput.addEventListener('change', function () { saveWash(Number(washInput.value)); });
+        }
+        var washReset = root.querySelector('[data-banner-wash-reset]');
+        if (washReset) washReset.addEventListener('click', function () { saveWash(WASH_SYSTEM_DEFAULT); });
         root.querySelectorAll('[data-banner-remove]').forEach(function (btn) {
           btn.addEventListener('click', function () { remove(btn); });
         });
@@ -1312,6 +1333,20 @@
         }).catch(function () { ui().toastError('Could not change the order'); paint(current); });
       }
 
+      function saveWash(value) {
+        secApi('PUT', cfg.base + '/wash', { wash: value }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok) { ui().toastError(errorOf(res, j, 'Could not save the lightness')); return; }
+            current.wash = j.wash;
+            if (window.TMADashboard && window.TMADashboard.setFirmBackgroundWash) window.TMADashboard.setFirmBackgroundWash(j.wash);
+            ui().toast('Lightness saved');
+            paint(current);
+            var slider = root.querySelector('[data-banner-wash]');
+            if (slider) slider.focus();
+          });
+        }).catch(function () { ui().toastError('Could not save the lightness'); });
+      }
+
       function remove(btn) {
         btn.disabled = true;
         secApi('DELETE', cfg.base + '/' + encodeURIComponent(btn.getAttribute('data-banner-remove')))
@@ -1354,7 +1389,7 @@
         }).then(function (res) {
           return res.json().catch(function () { return {}; }).then(function (j) {
             if (!res.ok) { ui().toastError(errorOf(res, j, 'Could not upload ' + picked.name)); return false; }
-            current = { images: j.images || [], firm: j.firm || current.firm || [], max: j.max || current.max, loaded: true };
+            current = { images: j.images || [], firm: j.firm || current.firm || [], max: j.max || current.max, loaded: true, wash: current.wash };
             ui().toast('Photo added');
             return true;
           });
@@ -1366,8 +1401,12 @@
   };
   }
 
+  // The lightness a firm starts from; matches DashboardBanner::WASH_DEFAULT.
+  var WASH_SYSTEM_DEFAULT = 48;
+
   PAGES['dashboard-banner'] = backgroundPhotosPage({
     base: '/admin/dashboard-banner',
+    wash: true,
     intro: function () {
       return 'The photos behind everyone\'s pages. Each person picks which of these they see from Customize on their Dashboard.';
     },

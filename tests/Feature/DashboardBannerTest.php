@@ -179,6 +179,18 @@ class DashboardBannerTest extends TestCase
         ], ['Accept' => 'application/json'])->assertStatus(405);
     }
 
+    public function test_administrators_set_the_firms_default_lightness(): void
+    {
+        $member = $this->user('Client', 'client@example.com');
+        $this->actingAs($member)->getJson('/me/backgrounds')->assertJsonPath('wash', DashboardBanner::WASH_DEFAULT);
+
+        $this->actingAs($member)->putJson('/admin/dashboard-banner/wash', ['wash' => 20])->assertForbidden();
+        $this->actingAs($this->user())->putJson('/admin/dashboard-banner/wash', ['wash' => 20])->assertOk()->assertJsonPath('wash', 20);
+        $this->actingAs($this->user('Administrator', 'admin2@example.com'))->putJson('/admin/dashboard-banner/wash', ['wash' => 95])->assertStatus(422);
+
+        $this->actingAs($member)->getJson('/me/backgrounds')->assertJsonPath('wash', 20);
+    }
+
     public function test_a_made_up_name_is_not_served(): void
     {
         $user = $this->user();

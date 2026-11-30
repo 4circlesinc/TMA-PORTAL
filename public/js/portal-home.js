@@ -144,6 +144,9 @@
     })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
+        if (j && j.wash != null && window.TMADashboard && window.TMADashboard.setFirmBackgroundWash) {
+          window.TMADashboard.setFirmBackgroundWash(j.wash);
+        }
         if (j && Array.isArray(j.active)) {
           heroImages = j.active.map(function (image) { return image.url; });
           keepWarm('hero', heroImages);
@@ -3518,8 +3521,6 @@
    * account preference Settings → Theme saves, applied as it is made.
    */
   var customizePanel = null;
-  // Kept in step with BACKGROUND_WASH_DEFAULT in dashboard.js.
-  var CUSTOMIZE_WASH_DEFAULT = 48;
 
   function closeCustomize() {
     if (!customizePanel) return;
@@ -3566,7 +3567,7 @@
       '<button type="button" class="tma-customize__row" data-cz-photos>' + icon('Image') +
       '<span><strong>Background photos</strong><span>Pick the photos behind your pages</span></span></button>' +
       '<div class="tma-customize__group"><span class="tma-customize__label-row"><span class="tma-customize__label">Background</span>' +
-      (wash !== CUSTOMIZE_WASH_DEFAULT && floating
+      (prefs.backgroundWashOwn && floating
         ? '<button type="button" class="tma-portal-link tma-customize__reset" data-cz-wash-reset>Reset to default</button>'
         : '') +
       '</span>' +
@@ -3618,7 +3619,8 @@
         return;
       }
       if (e.target.closest('[data-cz-wash-reset]') && api && api.setBackgroundWash) {
-        api.setBackgroundWash(CUSTOMIZE_WASH_DEFAULT, true);
+        // Back to the firm's default, which then follows any change to it.
+        api.setBackgroundWash(null, true);
         paintCustomize();
         var slider = customizePanel.querySelector('[data-cz-wash]');
         if (slider) slider.focus();

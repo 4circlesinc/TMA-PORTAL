@@ -258,10 +258,18 @@
   }
 
   // How light the background photos look: the share of page colour over them.
+  // The reader's own value, else the firm's default (Default Background
+  // Photos, learnt from /me/backgrounds), else this.
   var BACKGROUND_WASH_DEFAULT = 48;
-  function getBackgroundWash() {
+  var firmBackgroundWash = null;
+  function ownBackgroundWash() {
     var n = parseInt(store.get('tma.backgroundWash', ''), 10);
-    return isNaN(n) ? BACKGROUND_WASH_DEFAULT : Math.max(0, Math.min(90, n));
+    return isNaN(n) ? null : Math.max(0, Math.min(90, n));
+  }
+  function getBackgroundWash() {
+    var own = ownBackgroundWash();
+    if (own !== null) return own;
+    return firmBackgroundWash !== null ? firmBackgroundWash : BACKGROUND_WASH_DEFAULT;
   }
 
   /*
@@ -1950,7 +1958,14 @@
     }
 
     // `save` false while the slider is still moving: shown, not yet sent.
+    // null forgets the reader's own value, back to the firm's default.
     function setBackgroundWash(value, save) {
+      if (value === null) {
+        store.set('tma.backgroundWash', '');
+        applyBackgroundWash(getBackgroundWash());
+        if (save !== false) saveLookPref('tma.backgroundWash', '');
+        return;
+      }
       var next = Math.max(0, Math.min(90, parseInt(value, 10) || 0));
       applyBackgroundWash(next);
       if (save === false) return;
@@ -1958,7 +1973,15 @@
       store.set('tma.backgroundWash', String(next));
     }
 
+    // The firm's default, which shows for anyone without their own value.
+    function setFirmBackgroundWash(value) {
+      var n = parseInt(value, 10);
+      firmBackgroundWash = isNaN(n) ? null : Math.max(0, Math.min(90, n));
+      if (ownBackgroundWash() === null) applyBackgroundWash(getBackgroundWash());
+    }
+
     root._setBackgroundWash = setBackgroundWash;
+    root._setFirmBackgroundWash = setFirmBackgroundWash;
 
     function applyLayoutStyle(style) {
       root.classList.toggle('tma-dash--floating', style !== 'classic');
@@ -2011,6 +2034,8 @@
         sidebarStyle: getSidebarStyle(),
         layoutStyle: getLayoutStyle(),
         backgroundWash: getBackgroundWash(),
+        backgroundWashOwn: ownBackgroundWash() !== null,
+        backgroundWashDefault: firmBackgroundWash !== null ? firmBackgroundWash : BACKGROUND_WASH_DEFAULT,
       };
     }
 
@@ -3749,6 +3774,10 @@
     setBackgroundWash: function (value, save) {
       var dash = document.querySelector('.tma-dash');
       if (dash && dash._setBackgroundWash) dash._setBackgroundWash(value, save);
+    },
+    setFirmBackgroundWash: function (value) {
+      var dash = document.querySelector('.tma-dash');
+      if (dash && dash._setFirmBackgroundWash) dash._setFirmBackgroundWash(value);
     },
     setLayoutStyle: function (style) {
       var dash = document.querySelector('.tma-dash');

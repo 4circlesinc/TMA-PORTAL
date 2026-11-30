@@ -26,7 +26,16 @@ class DashboardBannerController extends Controller
 
     public function index(): JsonResponse
     {
-        return response()->json(['images' => DashboardBanner::images(), 'max' => DashboardBanner::MAX]);
+        return response()->json(['images' => DashboardBanner::images(), 'max' => DashboardBanner::MAX, 'wash' => DashboardBanner::wash()]);
+    }
+
+    /** The firm's default lightness over the photos. */
+    public function updateWash(Request $request): JsonResponse
+    {
+        $this->authorizeBanner($request);
+        $data = $request->validate(['wash' => ['required', 'integer', 'min:0', 'max:90']]);
+
+        return response()->json(['wash' => DashboardBanner::setWash($data['wash'])]);
     }
 
     public function store(Request $request): JsonResponse
@@ -115,7 +124,7 @@ class DashboardBannerController extends Controller
         ]);
     }
 
-    /** @return array{firm: list<array>, chosen: list<string>, active: list<array>} */
+    /** @return array{firm: list<array>, chosen: list<string>, active: list<array>, wash: int} */
     private function mineBody(Request $request): array
     {
         $user = $request->user();
@@ -124,6 +133,7 @@ class DashboardBannerController extends Controller
             'firm' => DashboardBanner::images(),
             'chosen' => DashboardBanner::chosen($user),
             'active' => DashboardBanner::active($user),
+            'wash' => DashboardBanner::wash(),
         ];
     }
 
