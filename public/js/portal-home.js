@@ -3732,8 +3732,7 @@
         : '<button type="button" class="tma-customize__row" data-cz-reset-layout>' + icon('ArrowCounterClockwise') +
           '<span><strong>Reset layout</strong><span>Put the widgets back in their default order</span></span></button>') +
       (canReach('workflows.view') && ui().toggle
-        ? '<div class="tma-customize__group tma-customize__switch-row"><span><strong>Requests</strong>' +
-          '<span class="tma-customize__label">The strip of open requests and comments on your Dashboard</span></span>' +
+        ? '<div class="tma-customize__group tma-customize__switch-row"><span><strong>Requests</strong></span>' +
           ui().toggle(workflowStripVisible(), 'data-cz-requests', 'Show requests on the Dashboard') + '</div>'
         : '') +
       '<div class="tma-customize__group"><span class="tma-customize__label-row"><span class="tma-customize__label">Background</span>' +
