@@ -86,10 +86,10 @@
    * One draggable divider sets the inbox column's width; the chat takes the
    * rest, so a single handle resizes both. Because the settings and new-message
    * panels live inside the inbox column, they follow the same width for free.
-   * Default is the original 320px, so an untouched page looks exactly as before.
+   * Default 420px, wide enough for a name and its firm on one row.
    */
   var INBOX_WIDTH_KEY = 'tma.messages.inboxWidth';
-  var INBOX_WIDTH_DEFAULT = 320;
+  var INBOX_WIDTH_DEFAULT = 420;
   var INBOX_WIDTH_MIN = 260;
   var INBOX_WIDTH_MAX = 600;
 

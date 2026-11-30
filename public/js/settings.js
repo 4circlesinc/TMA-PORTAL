@@ -548,6 +548,11 @@
     fileSyncNoticeDismissed: prefBoolCodec(),
     versionTourSeen: prefBoolCodec(),
     fontScale: prefIntCodec(3),
+    // Empty means "follow the firm's default", which the server keeps as null.
+    backgroundWash: {
+      toServer: function (v) { var n = parseInt(v, 10); return isNaN(n) ? null : Math.max(0, Math.min(90, n)); },
+      toLocal: function (v) { return v === null || v === undefined || v === '' ? '' : String(v); },
+    },
     historyDays: prefIntCodec(30),
     // The plugin list rides in localStorage as JSON text; the column wants
     // the real array.
@@ -667,7 +672,10 @@
       if (p.fontScale && api.setFontScale) api.setFontScale(p.fontScale);
       if (p.sidebarStyle && api.setSidebarStyle) api.setSidebarStyle(p.sidebarStyle);
       if (p.layoutStyle && api.setLayoutStyle) api.setLayoutStyle(p.layoutStyle);
-      if (p.backgroundWash != null && p.backgroundWash !== '' && api.setBackgroundWash) api.setBackgroundWash(p.backgroundWash);
+      if (api.setBackgroundWash) {
+        var ownWash = parseInt(p.backgroundWash, 10);
+        api.setBackgroundWash(isNaN(ownWash) ? null : ownWash);
+      }
     });
   }
 

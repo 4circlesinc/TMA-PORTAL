@@ -17214,7 +17214,7 @@ html.tma-dash--mail-window .tma-dash__email-detail-tools .tma-dash__toolbar-acti
 
 .tma-dash__messages-list {
   /* Width is driven by the inbox↔chat resizer; default matches the old 320px. */
-  flex: 0 0 var(--messages-inbox-w, 320px);
+  flex: 0 0 var(--messages-inbox-w, 420px);
   display: flex;
   flex-direction: column;
   gap: var(--space-8);

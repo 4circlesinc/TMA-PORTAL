@@ -934,6 +934,7 @@ Route::middleware(['auth', 'verified', 'profile.complete', 'account.approved', '
         Route::post('/', [DashboardBannerController::class, 'store'])->name('store');
         Route::put('/order', [DashboardBannerController::class, 'reorder'])->name('reorder');
         Route::put('/wash', [DashboardBannerController::class, 'updateWash'])->name('wash');
+        Route::put('/{id}/enabled', [DashboardBannerController::class, 'toggle'])->name('toggle');
         Route::delete('/{id}', [DashboardBannerController::class, 'destroy'])->name('destroy');
     });
 

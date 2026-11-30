@@ -29,6 +29,16 @@ class DashboardBannerController extends Controller
         return response()->json(['images' => DashboardBanner::images(), 'max' => DashboardBanner::MAX, 'wash' => DashboardBanner::wash()]);
     }
 
+    /** Switch a photo on or off for everyone without removing it. */
+    public function toggle(Request $request, string $id): JsonResponse
+    {
+        $this->authorizeBanner($request);
+        abort_unless(DashboardBanner::validId($id), 404);
+        $data = $request->validate(['enabled' => ['required', 'boolean']]);
+
+        return response()->json(['images' => DashboardBanner::setEnabled($id, $data['enabled']), 'max' => DashboardBanner::MAX]);
+    }
+
     /** The firm's default lightness over the photos. */
     public function updateWash(Request $request): JsonResponse
     {
@@ -100,7 +110,10 @@ class DashboardBannerController extends Controller
         // Only names we generated ourselves, and only photos still in the
         // firm's set.
         abort_unless(DashboardBanner::validId($id), 404);
-        abort_unless(DashboardBanner::visibleTo($request->user(), $id), 404);
+        // Administrators also see the photos they switched off, on their page.
+        $isAdminPhoto = Role::can($request->user(), 'settings.branding')
+            && in_array($id, array_column(DashboardBanner::images(), 'id'), true);
+        abort_unless($isAdminPhoto || DashboardBanner::visibleTo($request->user(), $id), 404);
 
         $disk = Storage::disk(Branding::disk());
         $path = DashboardBanner::DIRECTORY.'/'.$id;
@@ -130,7 +143,7 @@ class DashboardBannerController extends Controller
         $user = $request->user();
 
         return [
-            'firm' => DashboardBanner::images(),
+            'firm' => DashboardBanner::enabled(),
             'chosen' => DashboardBanner::chosen($user),
             'active' => DashboardBanner::active($user),
             'wash' => DashboardBanner::wash(),

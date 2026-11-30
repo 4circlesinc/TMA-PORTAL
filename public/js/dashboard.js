@@ -1960,10 +1960,11 @@
     // `save` false while the slider is still moving: shown, not yet sent.
     // null forgets the reader's own value, back to the firm's default.
     function setBackgroundWash(value, save) {
-      if (value === null) {
+      if (value === null || value === undefined || value === '' || isNaN(parseInt(value, 10))) {
+        // Sent before the local write: the sync compares against what is stored.
+        if (save !== false) saveLookPref('tma.backgroundWash', '');
         store.set('tma.backgroundWash', '');
         applyBackgroundWash(getBackgroundWash());
-        if (save !== false) saveLookPref('tma.backgroundWash', '');
         return;
       }
       var next = Math.max(0, Math.min(90, parseInt(value, 10) || 0));

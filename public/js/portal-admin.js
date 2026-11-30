@@ -1212,10 +1212,15 @@
           ui().section('Photos (' + images.length + ' of ' + current.max + ')',
             '<div class="tma-banner-admin__grid" data-banner-grid>' +
             images.map(function (image, i) {
-              return '<figure class="tma-banner-admin__item" draggable="true" tabindex="0" data-banner-id="' + esc(image.id) + '"' +
+              var off = image.enabled === false;
+              return '<figure class="tma-banner-admin__item' + (off ? ' is-off' : '') + '" draggable="true" tabindex="0" data-banner-id="' + esc(image.id) + '"' +
                 ' aria-label="Banner photo ' + (i + 1) + ' of ' + images.length + ', ' + esc(image.name) + '. Drag, or use the arrow keys, to move it.">' +
                 '<img src="' + esc(image.url) + '" alt="" draggable="false" loading="lazy">' +
                 '<figcaption><span class="tma-portal-note" title="' + esc(image.name) + '">' + esc(image.name) + '</span>' +
+                (cfg.wash && ui().toggle
+                  ? '<span class="tma-banner-admin__switch" title="' + (off ? 'Hidden from everyone' : 'Shown to everyone') + '">' +
+                    ui().toggle(!off, 'data-banner-toggle="' + esc(image.id) + '"', (off ? 'Show ' : 'Hide ') + image.name) + '</span>'
+                  : '') +
                 ui().btn({ label: 'Remove', variant: 'ghost', small: true, attrs: 'data-banner-remove="' + esc(image.id) + '"' }) +
                 '</figcaption></figure>';
             }).join('') +
@@ -1241,11 +1246,18 @@
 
         var file = root.querySelector('[data-banner-file]');
         if (file) file.addEventListener('change', function () { uploadMany(file.files); });
+        root.querySelectorAll('[data-banner-toggle]').forEach(function (sw) {
+          sw.addEventListener('change', function () { toggle(sw); });
+        });
         var washInput = root.querySelector('[data-banner-wash]');
         if (washInput) {
           // Previewed on this page while dragging; saved for the firm on release.
+          // The administrator follows the firm's value from here on, so what
+          // they see is what everyone without their own setting sees.
           washInput.addEventListener('input', function () {
-            if (window.TMADashboard && window.TMADashboard.setFirmBackgroundWash) window.TMADashboard.setFirmBackgroundWash(washInput.value);
+            // Screen only; nothing is stored until the slider is let go.
+            var dash = document.querySelector('.tma-dash');
+            if (dash) dash.style.setProperty('--hero-wash-user', washInput.value + '%');
           });
           washInput.addEventListener('change', function () { saveWash(Number(washInput.value)); });
         }
@@ -1333,7 +1345,21 @@
         }).catch(function () { ui().toastError('Could not change the order'); paint(current); });
       }
 
+      function toggle(sw) {
+        var id = sw.getAttribute('data-banner-toggle');
+        sw.disabled = true;
+        secApi('PUT', cfg.base + '/' + encodeURIComponent(id) + '/enabled', { enabled: sw.checked }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (j) {
+            if (!res.ok) { sw.checked = !sw.checked; sw.disabled = false; ui().toastError(errorOf(res, j, 'Could not change that photo')); return; }
+            ui().toast(sw.checked ? 'Photo shown' : 'Photo hidden');
+            paint(j);
+          });
+        }).catch(function () { sw.checked = !sw.checked; sw.disabled = false; ui().toastError('Could not change that photo'); });
+      }
+
       function saveWash(value) {
+        var api = window.TMADashboard;
+        if (api && api.setBackgroundWash) api.setBackgroundWash(null, true);
         secApi('PUT', cfg.base + '/wash', { wash: value }).then(function (res) {
           return res.json().catch(function () { return {}; }).then(function (j) {
             if (!res.ok) { ui().toastError(errorOf(res, j, 'Could not save the lightness')); return; }

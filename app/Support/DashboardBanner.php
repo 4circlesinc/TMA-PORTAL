@@ -83,13 +83,32 @@ class DashboardBanner
             'id' => $image['id'],
             'url' => '/media/'.self::DIRECTORY.'/'.$image['id'],
             'name' => (string) ($image['name'] ?? $image['id']),
+            'enabled' => ! ($image['hidden'] ?? false),
         ], $valid));
+    }
+
+    /** The firm's photos that are switched on: the ones anybody can see or pick. */
+    public static function enabled(): array
+    {
+        return array_values(array_filter(self::images(), fn ($image) => $image['enabled']));
+    }
+
+    /** Switch one of the firm's photos on or off without removing it. */
+    public static function setEnabled(string $id, bool $enabled): array
+    {
+        $images = array_map(
+            fn ($image) => $image['id'] === $id ? array_merge($image, ['enabled' => $enabled]) : $image,
+            self::images(),
+        );
+        self::save(null, $images);
+
+        return self::images();
     }
 
     /** What this user sees: the firm's photos they picked, or all of them. */
     public static function active(User $user): array
     {
-        $firm = self::images();
+        $firm = self::enabled();
         $chosen = self::chosen($user);
         $picked = array_values(array_filter($firm, fn ($image) => in_array($image['id'], $chosen, true)));
 
@@ -121,7 +140,7 @@ class DashboardBanner
      */
     public static function choose(User $user, array $ids): void
     {
-        $firm = array_column(self::images(), 'id');
+        $firm = array_column(self::enabled(), 'id');
         $keep = array_values(array_intersect($firm, $ids));
         $key = self::choiceKey($user);
 
@@ -136,7 +155,7 @@ class DashboardBanner
     /** Only the firm's photos are ever served. */
     public static function visibleTo(User $user, string $id): bool
     {
-        return in_array($id, array_column(self::images(), 'id'), true);
+        return in_array($id, array_column(self::enabled(), 'id'), true);
     }
 
     private static function choiceKey(User $user): string
@@ -152,7 +171,7 @@ class DashboardBanner
         Storage::disk(Branding::disk())->put(self::DIRECTORY.'/'.$id, $file->get());
 
         $images = self::images($owner);
-        $images[] = ['id' => $id, 'url' => '', 'name' => $file->getClientOriginalName()];
+        $images[] = ['id' => $id, 'url' => '', 'name' => $file->getClientOriginalName(), 'enabled' => true];
         self::save($owner, $images);
 
         return self::images($owner);
@@ -211,7 +230,11 @@ class DashboardBanner
     private static function save(?User $owner, array $images): void
     {
         $key = self::key($owner);
-        $value = array_map(fn ($image) => ['id' => $image['id'], 'name' => $image['name']], $images);
+        $value = array_map(fn ($image) => array_filter([
+            'id' => $image['id'],
+            'name' => $image['name'],
+            'hidden' => ($image['enabled'] ?? true) ? null : true,
+        ], fn ($v) => $v !== null), $images);
 
         DB::table('portal_settings')->updateOrInsert(
             ['key' => $key],

@@ -191,6 +191,29 @@ class DashboardBannerTest extends TestCase
         $this->actingAs($member)->getJson('/me/backgrounds')->assertJsonPath('wash', 20);
     }
 
+    public function test_a_photo_switched_off_is_kept_but_shown_to_nobody(): void
+    {
+        $admin = $this->user();
+        $this->upload($admin);
+        $this->upload($admin);
+        [$first, $second] = array_column(DashboardBanner::images(), 'id');
+        $member = $this->user('Client', 'client@example.com');
+
+        $this->actingAs($member)->putJson('/admin/dashboard-banner/'.$first.'/enabled', ['enabled' => false])->assertForbidden();
+        $this->actingAs($admin)->putJson('/admin/dashboard-banner/'.$first.'/enabled', ['enabled' => false])
+            ->assertOk()
+            ->assertJsonCount(2, 'images')
+            ->assertJsonPath('images.0.enabled', false);
+
+        $this->actingAs($member)->getJson('/me/backgrounds')
+            ->assertJsonCount(1, 'firm')
+            ->assertJsonPath('active.0.id', $second);
+        $this->actingAs($member)->get('/media/dashboard-banner/'.$first)->assertNotFound();
+
+        $this->actingAs($admin)->putJson('/admin/dashboard-banner/'.$first.'/enabled', ['enabled' => true])->assertOk();
+        $this->actingAs($member)->getJson('/me/backgrounds')->assertJsonCount(2, 'firm');
+    }
+
     public function test_a_made_up_name_is_not_served(): void
     {
         $user = $this->user();
