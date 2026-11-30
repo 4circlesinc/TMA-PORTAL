@@ -24,7 +24,7 @@ use Throwable;
  */
 class DashboardBanner
 {
-    public const MAX = 4;
+    public const MAX = 10;
 
     public const DIRECTORY = 'dashboard-banner';
 

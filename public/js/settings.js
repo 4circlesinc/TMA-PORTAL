@@ -274,6 +274,9 @@
     { id: 'dark', label: 'Dark', preview: 'dark' },
   ];
 
+  // Kept in step with BACKGROUND_WASH_DEFAULT in dashboard.js.
+  var WASH_DEFAULT = 48;
+
   // Floating is the default; Classic keeps the original flat layout.
   var LAYOUT_STYLES = [
     {
@@ -391,7 +394,21 @@
       '<p class="tma-dash__settings-theme-group-label">Layout</p>' +
       '<div class="tma-dash__settings-theme-options tma-dash__settings-sidebar-style-options" role="radiogroup" aria-label="Layout">' +
       LAYOUT_STYLES.map(renderLayoutStyleOption).join('') +
-      '</div></div></div></section>';
+      '</div></div>' +
+      // The same setting as Dashboard → Customize → Background.
+      '<hr class="tma-dash__settings-divider tma-dash__settings-theme-divider">' +
+      '<div class="tma-dash__settings-theme-group">' +
+      '<h2 class="tma-dash__settings-section-title tma-dash__settings-theme-section-title">Background</h2>' +
+      '<p class="tma-dash__settings-theme-group-label">Background</p>' +
+      '<div class="tma-customize__label-row tma-settings-wash__head">' +
+      '<span class="tma-dash__settings-sidebar-style-desc">How much of the photos shows behind your pages.</span>' +
+      '<button type="button" class="tma-portal-link tma-customize__reset" data-theme-wash-reset hidden>Reset to default</button>' +
+      '</div>' +
+      '<label class="tma-customize__slider tma-settings-wash">' +
+      '<span>Photo</span>' +
+      '<input type="range" min="0" max="90" step="1" data-theme-wash aria-label="How light the background is">' +
+      '<span>Light</span></label>' +
+      '</div></div></section>';
   }
 
   function getPrefsApi() {
@@ -416,6 +433,16 @@
       btn.classList.toggle('is-active', on);
       btn.setAttribute('aria-checked', String(on));
     });
+    var wash = root.querySelector('[data-theme-wash]');
+    if (wash) {
+      var value = prefs.backgroundWash != null ? prefs.backgroundWash : WASH_DEFAULT;
+      var classic = prefs.layoutStyle === 'classic';
+      if (document.activeElement !== wash) wash.value = value;
+      wash.disabled = classic;
+      wash.closest('.tma-settings-wash').classList.toggle('is-off', classic);
+      var reset = root.querySelector('[data-theme-wash-reset]');
+      if (reset) reset.hidden = classic || Number(wash.value) === WASH_DEFAULT;
+    }
     root.querySelectorAll('[data-layout-style]').forEach(function (btn) {
       var on = btn.getAttribute('data-layout-style') === (prefs.layoutStyle || 'floating');
       btn.classList.toggle('is-active', on);
@@ -473,6 +500,33 @@
         syncThemePanelUI(root);
       });
     });
+
+    var washInput = root.querySelector('[data-theme-wash]');
+    if (washInput && !washInput.dataset.washBound) {
+      washInput.dataset.washBound = '1';
+      // Shown while dragging, saved once let go.
+      washInput.addEventListener('input', function () {
+        var api = getPrefsApi();
+        if (api && api.setBackgroundWash) api.setBackgroundWash(washInput.value, false);
+      });
+      washInput.addEventListener('change', function () {
+        var api = getPrefsApi();
+        if (api && api.setBackgroundWash) api.setBackgroundWash(washInput.value, true);
+        flushPrefSync();
+        syncThemePanelUI(root);
+      });
+    }
+    var washReset = root.querySelector('[data-theme-wash-reset]');
+    if (washReset && !washReset.dataset.washBound) {
+      washReset.dataset.washBound = '1';
+      washReset.addEventListener('click', function () {
+        var api = getPrefsApi();
+        if (api && api.setBackgroundWash) api.setBackgroundWash(WASH_DEFAULT, true);
+        flushPrefSync();
+        syncThemePanelUI(root);
+        if (washInput) washInput.focus();
+      });
+    }
 
     root.querySelectorAll('[data-layout-style]').forEach(function (btn) {
       if (btn.dataset.layoutStyleBound) return;

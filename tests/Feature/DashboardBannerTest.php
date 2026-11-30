@@ -13,7 +13,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * Settings → Branding → Dashboard Banner: up to four photos an
+ * Settings → Branding → Default Background Photos: up to ten photos an
  * administrator picks, which every account's Dashboard then shows.
  */
 class DashboardBannerTest extends TestCase
@@ -51,7 +51,7 @@ class DashboardBannerTest extends TestCase
         $this->actingAs($this->user())->getJson('/admin/dashboard-banner')
             ->assertOk()
             ->assertJsonPath('images', [])
-            ->assertJsonPath('max', 4);
+            ->assertJsonPath('max', 10);
     }
 
     public function test_an_administrator_adds_a_photo_everyone_can_see(): void
@@ -67,15 +67,15 @@ class DashboardBannerTest extends TestCase
         $this->actingAs($reader)->get($image['url'])->assertOk();
     }
 
-    public function test_the_banner_holds_four_photos_at_most(): void
+    public function test_the_banner_holds_ten_photos_at_most(): void
     {
         $admin = $this->user();
-        foreach (range(1, 4) as $n) {
+        foreach (range(1, 10) as $n) {
             $this->upload($admin)->assertOk()->assertJsonCount($n, 'images');
         }
 
         $this->upload($admin)->assertStatus(422)->assertJsonValidationErrors('image');
-        $this->assertCount(4, DashboardBanner::images());
+        $this->assertCount(10, DashboardBanner::images());
     }
 
     public function test_removing_a_photo_deletes_its_file(): void

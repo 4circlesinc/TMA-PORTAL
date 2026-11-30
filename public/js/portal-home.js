@@ -181,11 +181,34 @@
     if (layer._key === key) return;
     layer._key = key;
     layer.setAttribute('data-hero-count', String(images.length));
-    layer.style.setProperty('--hero-count', String(images.length));
     layer.innerHTML = images.map(function (src, i) {
-      return '<img class="tma-portal-hero__slide" src="' + ui().esc(src) + '" alt=""' +
-        ' style="--hero-index:' + i + '"' + (i === 0 ? ' fetchpriority="high"' : ' loading="lazy"') + '>';
+      return '<img class="tma-portal-hero__slide' + (i === 0 ? ' is-active' : '') + '" src="' + ui().esc(src) + '" alt=""' +
+        (i === 0 ? ' fetchpriority="high"' : ' loading="lazy"') + '>';
     }).join('');
+    cycleBackdrop(layer);
+  }
+
+  /*
+   * One photo at a time, each for BACKDROP_HOLD_MS, cross-fading to the next
+   * (the fade itself is CSS). Any number of photos, up to the ten allowed.
+   * Paused while the tab is hidden, and still for anyone who asks the system
+   * for less motion.
+   */
+  var BACKDROP_HOLD_MS = 7000;
+
+  function cycleBackdrop(layer) {
+    if (layer._cycle) clearInterval(layer._cycle);
+    layer._cycle = null;
+    var slides = layer.querySelectorAll('.tma-portal-hero__slide');
+    if (slides.length < 2) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var at = 0;
+    layer._cycle = setInterval(function () {
+      if (document.hidden) return;
+      slides[at].classList.remove('is-active');
+      at = (at + 1) % slides.length;
+      slides[at].classList.add('is-active');
+    }, BACKDROP_HOLD_MS);
   }
 
   // The greeting sits on the banner, over a white fade that keeps it legible.
