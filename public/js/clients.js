@@ -23307,7 +23307,8 @@
       });
     });
 
-    MORPH.unwired(root, '[data-cip-correction]').forEach(function (btn) {
+    // Correction Required sits in the toolbar, which the detail page lifts into its head.
+    unwiredAllClientsChrome(root, '[data-cip-correction]').forEach(function (btn) {
       MORPH.on(btn, 'click', function () {
         openCorrectionDialog(applicationFor(state.selectedId), btn.getAttribute('data-cip-correction'));
       });
