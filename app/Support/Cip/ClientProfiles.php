@@ -89,9 +89,12 @@ class ClientProfiles
                 }
             }
 
-            // A face for the client, the same likeness an applicant's photo gives.
+            // Filed in the applicant's folder like any application's photo
+            // ("NAME - Passport Photo.jpg"), and worn as their likeness.
             if (($data['passportPhoto'] ?? null) instanceof UploadedFile) {
-                PassportPhoto::applyToPerson($person, (string) file_get_contents($data['passportPhoto']->getRealPath()));
+                $person->refresh();
+                Intake::filePhoto($person, $data['passportPhoto'], $creator);
+                $person->refresh();
                 // applyToPerson reaches the client through a relation loaded
                 // before the client was provisioned, so set it here too.
                 $client?->forceFill(['photo_url' => $person->photo_url])->save();

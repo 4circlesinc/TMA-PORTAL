@@ -23,7 +23,9 @@
  *     nextLabel: the primary button's words
  *   }
  *
- * opts: scope (an element; the tour ends if it leaves the page), pauseWhen
+ * opts: scope (an element; the tour ends if it leaves the page), locked
+ * (true: no Skip link and Escape does nothing, the tour ends only at its
+ * last step), pauseWhen
  * (function → true hides the tour, e.g. while a dialog it led to is open),
  * onEnd(reason) with 'done' | 'skipped' | 'gone'.
  *
@@ -134,7 +136,7 @@
 
     t.onKey = function (e) {
       if (active !== t || t.root.hidden) return;
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !t.opts.locked) {
         // The viewer closes on Escape too; this one is the tour's.
         e.preventDefault();
         e.stopPropagation();
@@ -146,7 +148,7 @@
     t.card.addEventListener('click', function (e) {
       if (e.target.closest('[data-tour-next]')) { next(t); return; }
       if (e.target.closest('[data-tour-back]')) { go(t, t.index - 1, -1); return; }
-      if (e.target.closest('[data-tour-skip]')) finish(t, 'skipped');
+      if (e.target.closest('[data-tour-skip]') && !t.opts.locked) finish(t, 'skipped');
     });
 
     active = t;
@@ -204,7 +206,7 @@
       '<h2 class="tma-portal-modal__title" id="tma-tour-title">' + esc(step.title) + '</h2>' +
       '<div class="tma-tour__body" aria-live="polite">' + (step.body || '') + '</div>' +
       '<div class="tma-tour__foot">' +
-      (last ? '' : '<button type="button" class="tma-portal-link tma-tour__skip" data-tour-skip>Skip tutorial</button>') +
+      (last || t.opts.locked ? '' : '<button type="button" class="tma-portal-link tma-tour__skip" data-tour-skip>Skip tutorial</button>') +
       (first ? '' : '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-tour-back>Back</button>') +
       '<button type="button" class="tma-no-data__btn" data-tour-next>' +
       esc(step.nextLabel || (last ? 'Done' : 'Next')) + '</button>' +

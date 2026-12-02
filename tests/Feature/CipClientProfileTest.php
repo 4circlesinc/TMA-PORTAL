@@ -250,6 +250,7 @@ class CipClientProfileTest extends TestCase
     public function test_a_passport_photo_becomes_the_new_clients_face(): void
     {
         \Illuminate\Support\Facades\Storage::fake(config('filesystems.avatar_disk', 'public'));
+        \Illuminate\Support\Facades\Storage::fake(config('filesystems.default'));
         $admin = $this->user(Role::ADMINISTRATOR);
 
         $img = imagecreatetruecolor(600, 600);
@@ -267,6 +268,18 @@ class CipClientProfileTest extends TestCase
         $application = CipApplication::where('uuid', $body['id'])->firstOrFail();
         $this->assertNotNull($application->people()->first()?->photo_url, 'the person wears the photo');
         $this->assertNotNull($application->client?->photo_url, 'the hub client wears the photo');
+
+        // Filed in the applicant's folder under the slot's name, not only worn as a face.
+        $person = $application->people()->first();
+        $slot = CipDocument::where('person_id', $person->id)->where('type', 'passport_photo')->first();
+        $this->assertNotNull($slot?->file, 'the photo is filed as a document');
+        $this->assertSame('LENA PARK - Passport Photo.jpg', $slot->file->name);
+        $this->assertSame($person->folder_id, $slot->file->folder_id);
+
+        // Opened as an image with its filed name, not downloaded as an unnamed binary.
+        $response = $this->actingAs($admin)->get('/portal/cip/people/'.$person->uuid.'/passport-photo')->assertOk();
+        $this->assertSame('image/jpeg', $response->headers->get('Content-Type'));
+        $this->assertStringContainsString('LENA PARK - Passport Photo.jpg', (string) $response->headers->get('Content-Disposition'));
     }
     public function test_a_new_client_can_start_at_any_stage_and_status(): void
     {

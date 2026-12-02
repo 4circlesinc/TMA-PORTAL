@@ -60,6 +60,25 @@ class PersonalPreferencesTest extends TestCase
             ->assertStatus(422);
     }
 
+    /** The Dashboard tour: shown until it has been watched to its last step. */
+    public function test_dashboard_tour_seen_round_trips_and_starts_unseen(): void
+    {
+        $user = $this->user();
+
+        $this->actingAs($user)->getJson('/me/preferences')
+            ->assertOk()
+            ->assertJsonPath('dashboardTourSeen', false);
+
+        $this->actingAs($user)->putJson('/me/preferences', ['dashboardTourSeen' => true])
+            ->assertOk()
+            ->assertJsonPath('dashboardTourSeen', true);
+
+        $this->assertTrue($user->fresh()->preferences['dashboardTourSeen']);
+
+        $this->actingAs($user)->putJson('/me/preferences', ['dashboardTourSeen' => 'later'])
+            ->assertStatus(422);
+    }
+
     public function test_dashboard_cip_view_defaults_to_the_chart_and_round_trips(): void
     {
         $user = $this->user();

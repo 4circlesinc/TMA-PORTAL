@@ -932,7 +932,10 @@ class Vault
         }
 
         $root = rtrim(config('filesystems.disks.'.$diskName.'.root', storage_path('app/private')), '/');
+        $abs = $root.'/'.$path;
 
-        return $root.'/'.$path;
+        // A swapped disk (Storage::fake) keeps its bytes under its own root,
+        // which the config no longer names: ask the disk when config misses.
+        return is_file($abs) ? $abs : Storage::disk($diskName)->path($path);
     }
 }

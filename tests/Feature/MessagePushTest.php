@@ -169,11 +169,11 @@ class MessagePushTest extends TestCase
         $this->assertStringContainsString("/media/groups/{$c->uuid}/push?expires=", $msg['groupPhoto']);
 
         // What a member of the group gets from the photo's own route.
-        $asMember = $this->actingAs($recipient)->get("/portal/messaging/conversations/{$c->uuid}/photo")->status();
+        $asMember = $this->actingAs($recipient)->get("/portal/messaging/conversations/{$c->uuid}/photo")->getStatusCode();
 
         auth()->logout();
         $this->get("/media/groups/{$c->uuid}/push")->assertForbidden();
-        $this->assertSame($asMember, $this->get($msg['groupPhoto'])->status(), 'signed, it serves what a member sees');
+        $this->assertSame($asMember, $this->get($msg['groupPhoto'])->getStatusCode(), 'signed, it serves what a member sees');
     }
 
     public function test_other_notifications_keep_their_plain_push(): void

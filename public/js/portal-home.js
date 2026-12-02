@@ -3692,6 +3692,7 @@
   }
 
   function onCustomizeOutside(e) {
+    if (e.target.closest('.tma-tour')) return;
     if (customizePanel && !customizePanel.contains(e.target) && !customizePanel._trigger.contains(e.target)) closeCustomize();
   }
 
@@ -3951,6 +3952,7 @@
   }
 
   function onDashActionsOutside(e) {
+    if (e.target.closest('.tma-tour')) return; // the Dashboard tour's card points at this panel
     if (dashActions && !dashActions.contains(e.target) && !dashActions._trigger.contains(e.target)) closeDashActions(false);
   }
 
@@ -3993,7 +3995,9 @@
       '<button type="button" class="tma-customize__row" data-da-customize>' + icon('SlidersHorizontal') +
       '<span><strong>Customize</strong><span>Widgets, background, layout and sidebar</span></span></button>' +
       '<button type="button" class="tma-customize__row" data-send-feedback>' + icon('Megaphone') +
-      '<span><strong>Send feedback</strong><span>Tell us what to fix or add</span></span></button>';
+      '<span><strong>Send feedback</strong><span>Tell us what to fix or add</span></span></button>' +
+      '<button type="button" class="tma-customize__row" data-da-tutorial>' + icon('PlayCircle') +
+      '<span><strong>Tutorial</strong><span>Watch the Dashboard tour again</span></span></button>';
     document.body.appendChild(panel);
     var r = trigger.getBoundingClientRect();
     panel.style.top = (r.bottom + 8) + 'px';
@@ -4017,6 +4021,12 @@
       if (e.target.closest('[data-da-customize]')) {
         closeDashActions(false);
         toggleCustomize(trigger, homeRerender);
+        return;
+      }
+      // dashboard-tour.js runs the tour; this panel steps aside for it.
+      if (e.target.closest('[data-da-tutorial]')) {
+        closeDashActions(false);
+        if (window.TMADashboardTour) window.TMADashboardTour.start();
         return;
       }
       // Send feedback opens its own dialog (feedback.js); this panel steps aside.

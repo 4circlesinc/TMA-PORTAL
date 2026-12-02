@@ -95,6 +95,9 @@ class PreferencesController extends Controller
          * it. On the account so it is not offered again on the next browser.
          */
         'versionTourSeen' => false,
+        // The Dashboard tour, once it has been watched to the end. It cannot
+        // be skipped, so this only turns true from its last step.
+        'dashboardTourSeen' => false,
     ];
 
     private const RULES = [
@@ -130,6 +133,7 @@ class PreferencesController extends Controller
         'dashboardCipView' => ['string', 'in:chart,list'],
         'cipDocumentSort' => ['string', 'in:manual,alpha'],
         'versionTourSeen' => ['boolean'],
+        'dashboardTourSeen' => ['boolean'],
         // Nested toast prefs, validated + cleaned by ToastSettings.
         'toasts' => ['array'],
         'toasts.enabled' => ['boolean'],
@@ -224,6 +228,7 @@ class PreferencesController extends Controller
         $booleans = [
             'autoTimezone', 'calendarSidebarOpen', 'notifyAlwaysEmail',
             'notifyProviderCopies', 'dashboardWorkflowStrip', 'versionTourSeen',
+            'dashboardTourSeen',
         ];
         foreach ($data as $key => $value) {
             if ($key === 'toasts' || $key === 'notifyProviderCopies' || $key === 'cipCopies') {

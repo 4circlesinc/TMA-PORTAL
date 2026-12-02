@@ -171,9 +171,13 @@ class PassportPhoto
             return null;
         }
 
+        $body = Envelope::unwrapBytes((string) Storage::disk(self::disk())->get($person->photo_path));
+
+        // From the plain bytes: the disk only sees the envelope, which it
+        // calls octet-stream, and the browser then downloads it unnamed.
         return [
-            'body' => Envelope::unwrapBytes((string) Storage::disk(self::disk())->get($person->photo_path)),
-            'mime' => Storage::disk(self::disk())->mimeType($person->photo_path) ?: 'image/jpeg',
+            'body' => $body,
+            'mime' => @getimagesizefromstring($body)['mime'] ?? 'image/jpeg',
         ];
     }
 

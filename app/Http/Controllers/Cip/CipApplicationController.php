@@ -66,6 +66,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 
 /**
  * CIP applications: what the intake wizard needs, and filing one.
@@ -2564,8 +2565,16 @@ class CipApplicationController extends Controller
         $photo = PassportPhoto::read($person);
         abort_unless($photo, 404);
 
+        $extension = ['image/png' => 'png', 'image/webp' => 'webp'][$photo['mime']] ?? 'jpg';
+        $name = $person->fullName().' - '.DocumentTypes::label(DocumentTypes::PASSPORT_PHOTO).'.'.$extension;
+
         return response($photo['body'], 200, [
             'Content-Type' => $photo['mime'],
+            'Content-Disposition' => HeaderUtils::makeDisposition(
+                HeaderUtils::DISPOSITION_INLINE,
+                $name,
+                Str::ascii($name) ?: 'passport-photo.'.$extension,
+            ),
             'Cache-Control' => 'private, max-age=3600',
         ]);
     }
