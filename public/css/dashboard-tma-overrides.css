@@ -4416,6 +4416,10 @@ body::-webkit-scrollbar,
     margin: 0;
     background: transparent;
   }
+  /* The same gap as Email's list and reading pane: 4px, its 5px handle, 4px. */
+  .tma-dash.tma-dash--floating [data-view="messages"] .tma-dash__messages-resizer {
+    flex-basis: calc(var(--space-4) * 2 + 5px);
+  }
   .tma-dash.tma-dash--floating[data-theme="dark"] [data-view="messages"] .tma-dash__messages-list,
   .tma-dash.tma-dash--floating[data-theme="dark"] [data-view="messages"] .tma-dash__messages-chat {
     box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.10), 0 18px 40px rgba(0, 0, 0, 0.35);
@@ -4477,6 +4481,8 @@ body::-webkit-scrollbar,
   }
   /* Hover style: the collapsed rail is fixed to the window and sized by the
      variable itself, so it takes the inset back off its own width. */
+  /* As in classic, the icons keep their place at rest and open: only the
+     width changes, so nothing slides under the pointer. */
   .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard) > .tma-dash__sidebar {
     width: calc(var(--dash-sidebar-collapsed-w) - var(--space-12));
     /* Opens over everything, the page and the right panel included. */
@@ -4490,56 +4496,6 @@ body::-webkit-scrollbar,
     box-shadow:
       inset 0 0 0 0.5px color-mix(in srgb, var(--color-white, #fff) 90%, transparent),
       0 18px 48px rgba(15, 40, 80, 0.22);
-  }
-  /* Resting rail only. Carets and labels stay in the DOM for the open menu,
-     but they must leave the flex line or the icon column sits left of the pill. */
-  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard) > .tma-dash__sidebar:not(:hover):not(:focus-within) {
-    padding-left: 0;
-    padding-right: 0;
-  }
-  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__sidebar-logo {
-    padding-left: 0;
-    padding-right: 0;
-    justify-content: center;
-  }
-  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__logo-collapsed {
-    left: 50%;
-    transform: translate(-50%, -50%);
-  }
-  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__tabs {
-    margin-left: 0;
-    width: 100%;
-    justify-content: center;
-  }
-  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__nav-item {
-    justify-content: center;
-    gap: 0;
-    padding-left: 0;
-    padding-right: 0;
-  }
-  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__nav-caret,
-  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__nav-item > span:not(.tma-dash__nav-count):not(.tma-dash__nav-icon):not(.tma-dash__nav-icon-wrap):not(.tma-dash__nav-caret) {
-    position: absolute;
-    width: 0;
-    flex: 0 0 0;
-    margin: 0;
-    overflow: hidden;
-  }
-  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__nav-icon,
-  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__nav-icon-wrap {
-    margin-right: 0;
-  }
-  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__profile {
-    justify-content: center;
-    gap: 0;
-    padding-left: 0;
-    padding-right: 0;
-  }
-  .tma-dash.tma-dash--floating.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__profile-main {
-    flex: 0 0 auto;
-    width: auto;
-    gap: 0;
-    justify-content: center;
   }
   .tma-dash.tma-dash--floating > .tma-dash__sidebar {
     z-index: 2;
@@ -4584,13 +4540,9 @@ body::-webkit-scrollbar,
   background: none;
   box-shadow: none;
 }
+/* The title is plain text on the photo, no pill behind it. */
 .tma-portal-hero ~ .tma-portal-home-below .tma-portal-home-defaults__title {
   align-self: flex-start;
-  padding: var(--space-4) var(--space-12);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--color-white, #fff) 70%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  backdrop-filter: blur(14px) saturate(160%);
 }
 .tma-portal-hero ~ .tma-portal-home-below .tma-portal-default-folder {
   border-color: transparent;
@@ -4921,5 +4873,59 @@ body::-webkit-scrollbar,
   .tma-dash.tma-dash--floating[data-theme="dark"]:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]) .tma-portal-section__title,
   .tma-dash.tma-dash--floating[data-theme="dark"]:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]) .tma-portal-section__desc {
     background: color-mix(in srgb, #1c1c1c 70%, transparent);
+  }
+}
+
+/* Standard sidebar, collapsed: icons centred in the rail (both layouts). */
+@media (min-width: 1025px) {
+  /* Standard style, collapsed: the icons centred in the rail. Carets and
+     labels leave the flex line or the column sits left of centre. */
+  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard > .tma-dash__sidebar {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__sidebar-logo {
+    padding-left: 0;
+    padding-right: 0;
+    justify-content: center;
+  }
+  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__logo-collapsed {
+    left: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__tabs {
+    margin-left: 0;
+    width: 100%;
+    justify-content: center;
+  }
+  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__nav-item {
+    justify-content: center;
+    gap: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__nav-caret,
+  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__nav-item > span:not(.tma-dash__nav-count):not(.tma-dash__nav-icon):not(.tma-dash__nav-icon-wrap):not(.tma-dash__nav-caret) {
+    position: absolute;
+    width: 0;
+    flex: 0 0 0;
+    margin: 0;
+    overflow: hidden;
+  }
+  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__nav-icon,
+  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__nav-icon-wrap {
+    margin-right: 0;
+  }
+  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__profile {
+    justify-content: center;
+    gap: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__profile-main {
+    flex: 0 0 auto;
+    width: auto;
+    gap: 0;
+    justify-content: center;
   }
 }
