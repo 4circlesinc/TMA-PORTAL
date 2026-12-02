@@ -3541,8 +3541,60 @@
 
   var EMPHASIS_TAGS = { _: 'em', '~': 's', '~~': 's' };
 
-  /* The marked stretches of one line, in order. */
+  /*
+   * Text colour and highlight, from a fixed palette so every one reads on
+   * both bubbles and in dark mode: {red}text{/red}, {hl-yellow}text{/hl-yellow}.
+   * MessageText::plain on the server takes the same tags out of previews.
+   */
+  var TEXT_COLORS = ['red', 'orange', 'green', 'blue', 'purple'];
+  var HIGHLIGHTS = ['hl-yellow', 'hl-green', 'hl-pink'];
+  var COLOR_NAMES = TEXT_COLORS.concat(HIGHLIGHTS).join('|');
+
+  function colorPattern() {
+    return new RegExp('\\{(' + COLOR_NAMES + ')\\}(.+?)\\{\\/\\1\\}', 'g');
+  }
+
+  function colorClass(name) {
+    return name.indexOf('hl-') === 0
+      ? 'tma-msg-hl tma-msg-hl--' + name.slice(3)
+      : 'tma-msg-color tma-msg-color--' + name;
+  }
+
+  /* A run's opening tag: emphasis is a bare tag, a colour carries its class. */
+  function runOpen(run) {
+    return run.color
+      ? '<' + run.tag + ' class="' + colorClass(run.color) + '">'
+      : '<' + run.tag + '>';
+  }
+
+  /* The marked stretches of one line, in order, none inside another. */
   function emphasisRuns(text) {
+    var runs = markRuns(text);
+    var pattern = colorPattern();
+    var match;
+
+    while ((match = pattern.exec(text))) {
+      runs.push({
+        start: match.index,
+        end: match.index + match[0].length,
+        tag: match[1].indexOf('hl-') === 0 ? 'mark' : 'span',
+        color: match[1],
+        inner: match[2],
+      });
+    }
+
+    // An inner stretch is drawn when its outer one is, a level down.
+    var reach = -1;
+    return runs
+      .sort(function (a, b) { return a.start - b.start || b.end - a.end; })
+      .filter(function (run) {
+        if (run.start < reach) return false;
+        reach = run.end;
+        return true;
+      });
+  }
+
+  function markRuns(text) {
     var pattern = emphasisPattern();
     var runs = [];
     var match;
@@ -3565,6 +3617,8 @@
   /* The same line with the marks taken out, for a preview that is one plain line. */
   function plainMessageText(text) {
     var plain = String(text == null ? '' : text);
+
+    plain = plain.replace(new RegExp('\\{\\/?(' + COLOR_NAMES + ')\\}', 'g'), '');
 
     // Marks can sit inside marks, a level at a time.
     for (var level = 0; level < 3; level++) {
@@ -3590,9 +3644,9 @@
     var html = '';
     var from = 0;
 
-    (depth < 3 ? emphasisRuns(text) : []).forEach(function (run) {
+    (depth < 4 ? emphasisRuns(text) : []).forEach(function (run) {
       html += plainInlineHtml(text.slice(from, run.start), pattern) +
-        '<' + run.tag + '>' + inlineMessageHtml(run.inner, pattern, depth + 1) + '</' + run.tag + '>';
+        runOpen(run) + inlineMessageHtml(run.inner, pattern, depth + 1) + '</' + run.tag + '>';
       from = run.end;
     });
 
@@ -5184,6 +5238,8 @@
       renderComposerActionBtn('format', 'TextB', 'Bold', ' data-messages-format="*" title="Bold (Ctrl+B)"') +
       renderComposerActionBtn('format', 'TextItalic', 'Italic', ' data-messages-format="_" title="Italic (Ctrl+I)"') +
       renderComposerActionBtn('format', 'TextStrikethrough', 'Strikethrough', ' data-messages-format="~" title="Strikethrough"') +
+      renderComposerActionBtn('format', 'Palette', 'Text color and highlight', ' data-messages-color-toggle aria-haspopup="dialog" title="Text color and highlight"') +
+      renderColorPop() +
       renderComposerActionBtn('format', 'ListBullets', 'Bulleted list', ' data-messages-list="bullet" title="Bulleted list"') +
       renderComposerActionBtn('format', 'ListNumbers', 'Numbered list', ' data-messages-list="number" title="Numbered list"') +
       renderComposerActionBtn(
@@ -5243,7 +5299,7 @@
     (function walk(node) {
       for (var child = node.firstChild; child; child = child.nextSibling) {
         if (child.nodeType === 3) {
-          out += child.data;
+          out += child.data.replace(/\u200b/g, '');
           continue;
         }
         if (child.nodeType !== 1) continue;
@@ -5255,11 +5311,15 @@
 
         // Bold, italic and strike as the marks the bubble reads.
         var mark = bare ? null : COMPOSER_MARKS[child.tagName];
-        if (mark) {
+        var color = bare ? null : child.getAttribute('data-msg-color');
+        if (color && COLOR_NAMES.split('|').indexOf(color) < 0) color = null;
+        if (mark || color) {
           var before = out;
           out = '';
           walk(child);
-          out = before + markedText(out, mark);
+          out = before + (color
+            ? markedText(out, '{' + color + '}', '{/' + color + '}')
+            : markedText(out, mark));
           continue;
         }
 
@@ -5283,11 +5343,85 @@
    * line), with the spaces at its edges left outside, since "*word *" is
    * not read as bold.
    */
-  function markedText(text, mark) {
+  function markedText(text, open, close) {
+    if (close == null) close = open;
     return text.split('\n').map(function (line) {
       var m = line.match(/^(\s*)([\s\S]*?)(\s*)$/);
-      return m[2] ? m[1] + mark + m[2] + mark + m[3] : line;
+      return m[2] ? m[1] + open + m[2] + close + m[3] : line;
     }).join('\n');
+  }
+
+  /*
+   * Colour or highlight what is selected in the message box, replacing any of
+   * the same kind inside it; 'none' or 'hl-none' takes that kind off. With
+   * nothing selected, what is typed next wears it.
+   */
+  function colorComposerSelection(input, name) {
+    var selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return;
+    var range = selection.getRangeAt(0);
+    if (!input.contains(range.commonAncestorContainer)) return;
+
+    var highlight = name.indexOf('hl-') === 0;
+    var sameKind = function (el) {
+      return (el.getAttribute('data-msg-color') || '').indexOf('hl-') === 0 === highlight;
+    };
+    var unwrap = function (el) {
+      while (el.firstChild) el.parentNode.insertBefore(el.firstChild, el);
+      el.parentNode.removeChild(el);
+    };
+
+    if (/none$/.test(name)) {
+      Array.prototype.slice.call(input.querySelectorAll('[data-msg-color]'))
+        .filter(function (el) { return sameKind(el) && range.intersectsNode(el); })
+        .forEach(unwrap);
+    } else {
+      var span = document.createElement('span');
+      span.setAttribute('data-msg-color', name);
+      span.className = colorClass(name);
+      var caret = document.createRange();
+
+      if (range.collapsed) {
+        span.textContent = '\u200b';
+        range.insertNode(span);
+        caret.setStart(span.firstChild, 1);
+        caret.collapse(true);
+      } else {
+        var picked = range.extractContents();
+        Array.prototype.slice.call(picked.querySelectorAll('[data-msg-color]')).filter(sameKind).forEach(unwrap);
+        span.appendChild(picked);
+        range.insertNode(span);
+        // Recolouring all of a coloured stretch replaces it, not nests in it.
+        var outer = span.parentNode;
+        if (outer !== input && outer.hasAttribute('data-msg-color') && sameKind(outer) &&
+          outer.textContent === span.textContent) unwrap(outer);
+        caret.selectNodeContents(span);
+      }
+      // Stretches the selection emptied out.
+      Array.prototype.slice.call(input.querySelectorAll('[data-msg-color]'))
+        .filter(function (el) { return el !== span && !el.textContent; })
+        .forEach(function (el) { el.parentNode.removeChild(el); });
+      selection.removeAllRanges();
+      selection.addRange(caret);
+    }
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function renderColorPop() {
+    var swatch = function (name, label) {
+      return '<button type="button" class="tma-dash__messages-color-swatch ' +
+        (/none$/.test(name) ? 'tma-dash__messages-color-swatch--none' : colorClass(name)) +
+        '" data-messages-color="' + name + '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' +
+        (name.indexOf('hl-') === 0 || name === 'hl-none' ? '' : 'A') + '</button>';
+    };
+    var title = function (s) { return s.charAt(0).toUpperCase() + s.slice(1); };
+
+    return '<div class="tma-dash__messages-color-pop" data-messages-color-pop hidden role="dialog" aria-label="Text color and highlight">' +
+      '<span class="tma-dash__messages-color-label">Text</span><div class="tma-dash__messages-color-row">' +
+      TEXT_COLORS.map(function (c) { return swatch(c, title(c)); }).join('') + swatch('none', 'No color') + '</div>' +
+      '<span class="tma-dash__messages-color-label">Highlight</span><div class="tma-dash__messages-color-row">' +
+      HIGHLIGHTS.map(function (c) { return swatch(c, title(c.slice(3)) + ' highlight'); }).join('') +
+      swatch('hl-none', 'No highlight') + '</div></div>';
   }
 
   /* A draft's marks drawn as formatting in the message box: escaped, never linked. */
@@ -5297,10 +5431,13 @@
     var html = '';
     var from = 0;
 
-    (depth < 3 ? emphasisRuns(text) : []).forEach(function (run) {
-      var tag = COMPOSER_TAGS[run.tag];
+    (depth < 4 ? emphasisRuns(text) : []).forEach(function (run) {
+      var tag = run.color ? 'span' : COMPOSER_TAGS[run.tag];
+      var open = run.color
+        ? '<span data-msg-color="' + run.color + '" class="' + colorClass(run.color) + '">'
+        : '<' + tag + '>';
       html += esc(text.slice(from, run.start)) +
-        '<' + tag + '>' + composerDraftHtml(run.inner, depth + 1) + '</' + tag + '>';
+        open + composerDraftHtml(run.inner, depth + 1) + '</' + tag + '>';
       from = run.end;
     });
 
@@ -5751,6 +5888,30 @@
         if (input) formatComposerSelection(input, btn.getAttribute('data-messages-format'));
       });
     });
+
+    var colorPop = composer.querySelector('[data-messages-color-pop]');
+    MORPH.unwired(composer, '[data-messages-color-toggle]').forEach(function (btn) {
+      MORPH.on(btn, 'mousedown', function (e) { e.preventDefault(); });
+      MORPH.on(btn, 'click', function (e) {
+        e.preventDefault();
+        if (colorPop) colorPop.hidden = !colorPop.hidden;
+      });
+    });
+    MORPH.unwired(composer, '[data-messages-color]').forEach(function (btn) {
+      MORPH.on(btn, 'mousedown', function (e) { e.preventDefault(); });
+      MORPH.on(btn, 'click', function (e) {
+        e.preventDefault();
+        if (input) colorComposerSelection(input, btn.getAttribute('data-messages-color'));
+        if (colorPop) colorPop.hidden = true;
+      });
+    });
+    if (!document.documentElement._tmaColorPopOutside) {
+      document.documentElement._tmaColorPopOutside = true;
+      document.addEventListener('mousedown', function (e) {
+        if (e.target.closest && e.target.closest('[data-messages-color-pop], [data-messages-color-toggle]')) return;
+        document.querySelectorAll('[data-messages-color-pop]').forEach(function (pop) { pop.hidden = true; });
+      });
+    }
 
     MORPH.unwired(composer, '[data-messages-list]').forEach(function (btn) {
       MORPH.on(btn, 'mousedown', function (e) { e.preventDefault(); });

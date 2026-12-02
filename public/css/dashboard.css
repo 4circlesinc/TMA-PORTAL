@@ -42101,3 +42101,83 @@ body:has(.tma-dash__messages-peek) .tma-bespoke:not(.is-open) {
   background: var(--color-primary);
   box-shadow: inset 0 0 0 3px var(--color-bg-card, var(--color-white));
 }
+
+
+/*
+ * Text colour and highlight in messages ({red}…{/red}, {hl-yellow}…{/hl-yellow}),
+ * in the bubble and the message box alike. A fixed palette, picked to read on
+ * both bubble colours, with lighter shades in dark mode.
+ */
+.tma-msg-color--red { color: #d22d2d; }
+.tma-msg-color--orange { color: #c2530a; }
+.tma-msg-color--green { color: #18804a; }
+.tma-msg-color--blue { color: #1d63c8; }
+.tma-msg-color--purple { color: #7340d6; }
+
+mark.tma-msg-hl,
+.tma-msg-hl {
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.tma-msg-hl--yellow { background: rgba(255, 210, 0, 0.45); }
+.tma-msg-hl--green { background: rgba(60, 200, 120, 0.32); }
+.tma-msg-hl--pink { background: rgba(255, 100, 170, 0.3); }
+
+:root[data-theme="dark"] .tma-msg-color--red, .tma-dash[data-theme="dark"] .tma-msg-color--red { color: #ff7b7b; }
+:root[data-theme="dark"] .tma-msg-color--orange, .tma-dash[data-theme="dark"] .tma-msg-color--orange { color: #ffa25c; }
+:root[data-theme="dark"] .tma-msg-color--green, .tma-dash[data-theme="dark"] .tma-msg-color--green { color: #5fd49a; }
+:root[data-theme="dark"] .tma-msg-color--blue, .tma-dash[data-theme="dark"] .tma-msg-color--blue { color: #77b4ff; }
+:root[data-theme="dark"] .tma-msg-color--purple, .tma-dash[data-theme="dark"] .tma-msg-color--purple { color: #bb9bff; }
+
+.tma-dash__messages-composer-tools { position: relative; }
+
+.tma-dash__messages-color-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + var(--space-8));
+  z-index: 6;
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-12);
+  border-radius: var(--radius-12);
+  background: var(--color-bg-card);
+  border: 0.5px solid var(--color-border-medium);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+.tma-dash__messages-color-pop[hidden] { display: none; }
+
+.tma-dash__messages-color-label {
+  font-size: var(--text-size-12);
+  color: var(--color-text-secondary);
+}
+
+.tma-dash__messages-color-row {
+  display: flex;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.tma-dash__messages-color-swatch {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0.5px solid var(--color-border-medium);
+  border-radius: var(--radius-8);
+  background: var(--color-bg-card);
+  font-weight: 700;
+  font-size: var(--text-size-14);
+  cursor: pointer;
+}
+.tma-dash__messages-color-swatch:hover,
+.tma-dash__messages-color-swatch:focus-visible { border-color: var(--color-text-secondary); }
+
+/* No colour: a slash through the box. */
+.tma-dash__messages-color-swatch--none {
+  background: linear-gradient(135deg, transparent 46%, var(--color-text-secondary) 46%, var(--color-text-secondary) 54%, transparent 54%), var(--color-bg-card);
+}
+.tma-dash__messages-color-swatch.tma-msg-hl--yellow { background: rgba(255, 210, 0, 0.45); }
+.tma-dash__messages-color-swatch.tma-msg-hl--green { background: rgba(60, 200, 120, 0.32); }
+.tma-dash__messages-color-swatch.tma-msg-hl--pink { background: rgba(255, 100, 170, 0.3); }

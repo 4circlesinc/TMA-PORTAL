@@ -22,9 +22,12 @@ final class MessageText
      */
     private const EMPHASIS = '/(^|[\s(\[{"\x{201c}\x{2018}\'])(\*\*|__|~~|\*|_|~)(\S|\S.*?\S)\2(?![\p{L}\p{N}_*~])/u';
 
+    /** Text colour and highlight tags (see colorPattern in messages.js). */
+    private const COLOR_TAG = '/\{\/?(red|orange|green|blue|purple|hl-yellow|hl-green|hl-pink)\}/';
+
     public static function plain(?string $body): string
     {
-        $text = (string) $body;
+        $text = (string) preg_replace(self::COLOR_TAG, '', (string) $body);
 
         // Marks can sit inside marks (*bold _and italic_*), a level at a time.
         for ($i = 0; $i < 3; $i++) {
