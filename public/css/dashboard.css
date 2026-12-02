@@ -35610,7 +35610,9 @@ button.tma-dash__header-popup-item:focus-visible {
  */
 .tma-dash__messages-copy-gap {
   display: block;
-  height: var(--space-8);
+  /* One empty line, the height of a line of the bubble's text. */
+  height: 22px;
+  height: 1lh;
 }
 
 .tma-dash__messages-copy-list {

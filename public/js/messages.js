@@ -3665,9 +3665,10 @@
     lines.forEach(function (line) {
       var last = blocks[blocks.length - 1];
 
+      // Every blank line typed is a blank line shown, not one gap for a run of them.
       if (!line.trim()) {
         underNumber = false;
-        if (last && last.type !== 'gap') blocks.push({ type: 'gap' });
+        blocks.push({ type: 'gap' });
         return;
       }
 
