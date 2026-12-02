@@ -3518,7 +3518,7 @@
 
   /*
    * Bold and italic, written the way people already write them in a chat:
-   * *bold* (or **bold**, or __bold__) and _italic_.
+   * *bold* (or **bold**, or __bold__), _italic_ and ~strike~ (or ~~strike~~).
    *
    * A mark opens at the start of the text or after a space, an opening
    * bracket or a quote, with a character straight after it, and closes
@@ -3529,15 +3529,17 @@
    * the same marks out of one-line previews; keep the two in step.
    */
   var EMPHASIS_LEAD = '(^|[\\s(\\[{"\u201c\u2018\'])';
-  var EMPHASIS_BODY = '(\\*\\*|__|\\*|_)(\\S|\\S.*?\\S)\\2';
+  var EMPHASIS_BODY = '(\\*\\*|__|~~|\\*|_|~)(\\S|\\S.*?\\S)\\2';
 
   function emphasisPattern() {
     try {
-      return new RegExp(EMPHASIS_LEAD + EMPHASIS_BODY + '(?![\\p{L}\\p{N}_*])', 'gu');
+      return new RegExp(EMPHASIS_LEAD + EMPHASIS_BODY + '(?![\\p{L}\\p{N}_*~])', 'gu');
     } catch (e) {
-      return new RegExp(EMPHASIS_LEAD + EMPHASIS_BODY + '(?![A-Za-z0-9_*])', 'g');
+      return new RegExp(EMPHASIS_LEAD + EMPHASIS_BODY + '(?![A-Za-z0-9_*~])', 'g');
     }
   }
+
+  var EMPHASIS_TAGS = { _: 'em', '~': 's', '~~': 's' };
 
   /* The marked stretches of one line, in order. */
   function emphasisRuns(text) {
@@ -3547,12 +3549,12 @@
 
     while ((match = pattern.exec(text))) {
       // Marks around nothing but marks are punctuation, not emphasis.
-      if (!/[^*_]/.test(match[3])) continue;
+      if (!/[^*_~]/.test(match[3])) continue;
 
       runs.push({
         start: match.index + match[1].length,
         end: match.index + match[0].length,
-        tag: match[2] === '_' ? 'em' : 'strong',
+        tag: EMPHASIS_TAGS[match[2]] || 'strong',
         inner: match[3],
       });
     }
@@ -3567,7 +3569,7 @@
     // Marks can sit inside marks, a level at a time.
     for (var level = 0; level < 3; level++) {
       var next = plain.replace(emphasisPattern(), function (whole, lead, mark, inner) {
-        return /[^*_]/.test(inner) ? lead + inner : whole;
+        return /[^*_~]/.test(inner) ? lead + inner : whole;
       });
       if (next === plain) break;
       plain = next;
@@ -5175,9 +5177,12 @@
       '<div class="tma-dash__messages-composer-input' +
       (draft ? ' tma-dash__messages-composer-input--filled' : '') +
       '" contenteditable="true" data-messages-composer-input data-placeholder="Type message" role="textbox" aria-multiline="true" aria-label="Message">' +
-      esc(draft) +
+      composerDraftHtml(draft) +
       '</div>' +
       '<div class="tma-dash__messages-composer-tools">' +
+      renderComposerActionBtn('format', 'TextB', 'Bold', ' data-messages-format="*" title="Bold (Ctrl+B)"') +
+      renderComposerActionBtn('format', 'TextItalic', 'Italic', ' data-messages-format="_" title="Italic (Ctrl+I)"') +
+      renderComposerActionBtn('format', 'TextStrikethrough', 'Strikethrough', ' data-messages-format="~" title="Strikethrough"') +
       renderComposerActionBtn(
         'emoji',
         'Smiley',
@@ -5245,6 +5250,16 @@
           continue;
         }
 
+        // Bold, italic and strike as the marks the bubble reads.
+        var mark = COMPOSER_MARKS[child.tagName];
+        if (mark) {
+          var before = out;
+          out = '';
+          walk(child);
+          out = before + markedText(out, mark);
+          continue;
+        }
+
         // A block starts on a line of its own and ends one.
         var block = /^(DIV|P|LI)$/.test(child.tagName);
         if (block && out && out.charAt(out.length - 1) !== '\n') out += '\n';
@@ -5254,6 +5269,54 @@
     })(input);
 
     return out;
+  }
+
+  var COMPOSER_MARKS = { B: '*', STRONG: '*', I: '_', EM: '_', S: '~', STRIKE: '~', DEL: '~' };
+  var COMPOSER_TAGS = { strong: 'b', em: 'i', s: 's' };
+  var FORMAT_COMMANDS = { '*': 'bold', _: 'italic', '~': 'strikeThrough' };
+
+  /*
+   * Marks round a formatted stretch, line by line (a mark cannot cross a
+   * line), with the spaces at its edges left outside, since "*word *" is
+   * not read as bold.
+   */
+  function markedText(text, mark) {
+    return text.split('\n').map(function (line) {
+      var m = line.match(/^(\s*)([\s\S]*?)(\s*)$/);
+      return m[2] ? m[1] + mark + m[2] + mark + m[3] : line;
+    }).join('\n');
+  }
+
+  /* A draft's marks drawn as formatting in the message box: escaped, never linked. */
+  function composerDraftHtml(text, depth) {
+    text = String(text == null ? '' : text);
+    depth = depth || 0;
+    var html = '';
+    var from = 0;
+
+    (depth < 3 ? emphasisRuns(text) : []).forEach(function (run) {
+      var tag = COMPOSER_TAGS[run.tag];
+      html += esc(text.slice(from, run.start)) +
+        '<' + tag + '>' + composerDraftHtml(run.inner, depth + 1) + '</' + tag + '>';
+      from = run.end;
+    });
+
+    return html + esc(text.slice(from));
+  }
+
+  /*
+   * Bold, italic or strike in the message box itself, so it looks as it will
+   * be sent. composerPlainText turns it into marks; the marks are typed in
+   * where the browser cannot format.
+   */
+  function formatComposerSelection(input, mark) {
+    input.focus();
+    var done = false;
+    try {
+      document.execCommand('styleWithCSS', false, false);
+      done = document.execCommand(FORMAT_COMMANDS[mark], false, null);
+    } catch (e) { done = false; }
+    if (!done) wrapComposerSelection(input, mark);
   }
 
   /* Cmd/Ctrl+B is bold and Cmd/Ctrl+I is italic; anything else is null. */
@@ -5414,7 +5477,7 @@
         if (mark) {
           e.preventDefault();
           e.stopPropagation();
-          wrapComposerSelection(input, mark);
+          formatComposerSelection(input, mark);
           return;
         }
 
@@ -5526,6 +5589,15 @@
         });
       });
     }
+
+    MORPH.unwired(composer, '[data-messages-format]').forEach(function (btn) {
+      // Pressing a button would take the selection out of the box.
+      MORPH.on(btn, 'mousedown', function (e) { e.preventDefault(); });
+      MORPH.on(btn, 'click', function (e) {
+        e.preventDefault();
+        if (input) formatComposerSelection(input, btn.getAttribute('data-messages-format'));
+      });
+    });
 
     MORPH.unwired(composer, '[data-messages-slash-pick]').forEach(function (btn) {
       MORPH.on(btn, 'mousedown', function (e) { e.preventDefault(); });

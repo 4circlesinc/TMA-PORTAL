@@ -19280,6 +19280,11 @@ body:has(.tma-dash__messages-select-bar) .tma-bespoke:not(.is-open) {
     height: 36px;
   }
 
+  /* No room for B, I and S beside a phone's message box; the marks still work. */
+  .tma-dash--messages-mobile-reading [data-messages-composer-format] {
+    display: none;
+  }
+
   .tma-dash--messages-mobile-reading .tma-dash__messages-composer-input {
     min-height: 36px;
     padding: 8px 0;

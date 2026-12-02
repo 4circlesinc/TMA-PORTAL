@@ -39,6 +39,9 @@ class MessagingTextTest extends TestCase
         $cases = [
             '*bold* and _italic_ and **also bold**' => 'bold and italic and also bold',
             '__bold__ too' => 'bold too',
+            '~struck~ and ~~also struck~~' => 'struck and also struck',
+            '*bold ~and struck~*' => 'bold and struck',
+            'about ~5 minutes and a~b' => 'about ~5 minutes and a~b',
             '*bold _with italic_ inside*' => 'bold with italic inside',
             '(*in brackets*) "_quoted_"' => '(in brackets) "quoted"',
             '*Important:* read this.' => 'Important: read this.',
