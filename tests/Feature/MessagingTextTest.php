@@ -40,6 +40,7 @@ class MessagingTextTest extends TestCase
             '*bold* and _italic_ and **also bold**' => 'bold and italic and also bold',
             '__bold__ too' => 'bold too',
             '~struck~ and ~~also struck~~' => 'struck and also struck',
+            '++under++ and C++ code and a ++ b' => 'under and C++ code and a ++ b',
             '{red}warm{/red} and {hl-yellow}*marked*{/hl-yellow}' => 'warm and marked',
             'a {curly} brace' => 'a {curly} brace',
             'see [the form](https://example.com/form) today' => 'see the form today',

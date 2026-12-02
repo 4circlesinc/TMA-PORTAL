@@ -15,12 +15,12 @@ final class MessageText
 {
     /**
      * The same marks the bubble draws (see inlineMessageHtml in messages.js):
-     * *bold*, **bold**, __bold__, _italic_ and ~strike~ (or ~~strike~~), opening at the start of the text or
+     * *bold*, **bold**, __bold__, _italic_, ~strike~ (or ~~strike~~) and ++underline++, opening at the start of the text or
      * after a space or an opening bracket or quote, and closing before
      * anything that is not a letter or a digit. So 2*3*4, snake_case_name
      * and a correction like *their are left as they are.
      */
-    private const EMPHASIS = '/(^|[\s(\[{"\x{201c}\x{2018}\'])(\*\*|__|~~|\*|_|~)(\S|\S.*?\S)\2(?![\p{L}\p{N}_*~])/u';
+    private const EMPHASIS = '/(^|[\s(\[{"\x{201c}\x{2018}\'])(\*\*|__|~~|\+\+|\*|_|~)(\S|\S.*?\S)\2(?![\p{L}\p{N}_*~+])/u';
 
     /** Text colour and highlight tags (see colorPattern in messages.js). */
     private const COLOR_TAG = '/\{\/?(red|orange|green|blue|purple|hl-yellow|hl-green|hl-pink)\}/';
@@ -36,7 +36,7 @@ final class MessageText
             $next = preg_replace_callback(
                 self::EMPHASIS,
                 // Marks around nothing but marks are punctuation, not emphasis.
-                fn (array $m) => preg_match('/[^*_~]/', $m[3]) ? $m[1].$m[3] : $m[0],
+                fn (array $m) => preg_match('/[^*_~+]/', $m[3]) ? $m[1].$m[3] : $m[0],
                 $text,
             );
 

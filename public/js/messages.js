@@ -2934,6 +2934,8 @@
 
   var MESSAGE_ICON_PATHS = {
     // The message box's formatting tools.
+    TextUnderline:
+      'M200,224a8,8,0,0,1-8,8H64a8,8,0,0,1,0-16H192A8,8,0,0,1,200,224Zm-72-24a64.07,64.07,0,0,0,64-64V56a8,8,0,0,0-16,0v80a48,48,0,0,1-96,0V56a8,8,0,0,0-16,0v80A64.07,64.07,0,0,0,128,200Z',
     TextB:
       'M178.48,115.7A44,44,0,0,0,148,40H80a8,8,0,0,0-8,8V200a8,8,0,0,0,8,8h80a48,48,0,0,0,18.48-92.3ZM88,56h60a28,28,0,0,1,0,56H88Zm72,136H88V128h72a32,32,0,0,1,0,64Z',
     TextItalic:
@@ -3539,7 +3541,7 @@
 
   /*
    * Bold and italic, written the way people already write them in a chat:
-   * *bold* (or **bold**, or __bold__), _italic_ and ~strike~ (or ~~strike~~).
+   * *bold* (or **bold**, or __bold__), _italic_, ~strike~ (or ~~strike~~) and ++underline++.
    *
    * A mark opens at the start of the text or after a space, an opening
    * bracket or a quote, with a character straight after it, and closes
@@ -3550,17 +3552,17 @@
    * the same marks out of one-line previews; keep the two in step.
    */
   var EMPHASIS_LEAD = '(^|[\\s(\\[{"\u201c\u2018\'])';
-  var EMPHASIS_BODY = '(\\*\\*|__|~~|\\*|_|~)(\\S|\\S.*?\\S)\\2';
+  var EMPHASIS_BODY = '(\\*\\*|__|~~|\\+\\+|\\*|_|~)(\\S|\\S.*?\\S)\\2';
 
   function emphasisPattern() {
     try {
-      return new RegExp(EMPHASIS_LEAD + EMPHASIS_BODY + '(?![\\p{L}\\p{N}_*~])', 'gu');
+      return new RegExp(EMPHASIS_LEAD + EMPHASIS_BODY + '(?![\\p{L}\\p{N}_*~+])', 'gu');
     } catch (e) {
-      return new RegExp(EMPHASIS_LEAD + EMPHASIS_BODY + '(?![A-Za-z0-9_*~])', 'g');
+      return new RegExp(EMPHASIS_LEAD + EMPHASIS_BODY + '(?![A-Za-z0-9_*~+])', 'g');
     }
   }
 
-  var EMPHASIS_TAGS = { _: 'em', '~': 's', '~~': 's' };
+  var EMPHASIS_TAGS = { _: 'em', '~': 's', '~~': 's', '++': 'u' };
 
   /*
    * Text colour and highlight, from a fixed palette so every one reads on
@@ -3637,7 +3639,7 @@
 
     while ((match = pattern.exec(text))) {
       // Marks around nothing but marks are punctuation, not emphasis.
-      if (!/[^*_~]/.test(match[3])) continue;
+      if (!/[^*_~+]/.test(match[3])) continue;
 
       runs.push({
         start: match.index + match[1].length,
@@ -3660,7 +3662,7 @@
     // Marks can sit inside marks, a level at a time.
     for (var level = 0; level < 3; level++) {
       var next = plain.replace(emphasisPattern(), function (whole, lead, mark, inner) {
-        return /[^*_~]/.test(inner) ? lead + inner : whole;
+        return /[^*_~+]/.test(inner) ? lead + inner : whole;
       });
       if (next === plain) break;
       plain = next;
@@ -5382,9 +5384,9 @@
     return out;
   }
 
-  var COMPOSER_MARKS = { B: '*', STRONG: '*', I: '_', EM: '_', S: '~', STRIKE: '~', DEL: '~' };
-  var COMPOSER_TAGS = { strong: 'b', em: 'i', s: 's' };
-  var FORMAT_COMMANDS = { '*': 'bold', _: 'italic', '~': 'strikeThrough' };
+  var COMPOSER_MARKS = { B: '*', STRONG: '*', I: '_', EM: '_', S: '~', STRIKE: '~', DEL: '~', U: '++' };
+  var COMPOSER_TAGS = { strong: 'b', em: 'i', s: 's', u: 'u' };
+  var FORMAT_COMMANDS = { '*': 'bold', _: 'italic', '~': 'strikeThrough', '++': 'underline' };
 
   /*
    * Marks round a formatted stretch, line by line (a mark cannot cross a
@@ -5462,13 +5464,13 @@
    */
   var FORMAT_TOOLS = [
     ['bold', 'TextB', 'Bold (Ctrl+B)'], ['italic', 'TextItalic', 'Italic (Ctrl+I)'],
-    ['strike', 'TextStrikethrough', 'Strikethrough'], null,
+    ['underline', 'TextUnderline', 'Underline (Ctrl+U)'], ['strike', 'TextStrikethrough', 'Strikethrough'], null,
     ['color', 'TextAUnderline', 'Text color'], ['highlight', 'HighlighterCircle', 'Highlight'], null,
     ['link', 'LinkSimple', 'Link'], null,
     ['bullet', 'ListBullets', 'Bulleted list'], ['number', 'ListNumbers', 'Numbered list'], null,
     ['clear', 'Eraser', 'Clear formatting'],
   ];
-  var FORMAT_STATES = { bold: 'bold', italic: 'italic', strike: 'strikeThrough' };
+  var FORMAT_STATES = { bold: 'bold', italic: 'italic', underline: 'underline', strike: 'strikeThrough' };
   var FORMAT_TAGS = /^(B|STRONG|I|EM|S|STRIKE|DEL|U|FONT)$/;
   var formatBar = null;
 
@@ -5625,7 +5627,7 @@
     var selection = window.getSelection();
 
     if (FORMAT_STATES[tool]) {
-      formatComposerSelection(input, { bold: '*', italic: '_', strike: '~' }[tool]);
+      formatComposerSelection(input, { bold: '*', italic: '_', underline: '++', strike: '~' }[tool]);
       syncFormatBar();
     } else if (tool === 'color') {
       openFormatSub('color', formatSwatches(TEXT_COLORS, 'none', 'No color'));
@@ -5915,12 +5917,13 @@
     return true;
   }
 
-  /* Cmd/Ctrl+B is bold and Cmd/Ctrl+I is italic; anything else is null. */
+  /* Cmd/Ctrl+B is bold, +I italic and +U underline; anything else is null. */
   function emphasisKey(e) {
     if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return null;
     var key = String(e.key || '').toLowerCase();
     if (key === 'b') return '*';
     if (key === 'i') return '_';
+    if (key === 'u') return '++';
     return null;
   }
 
