@@ -19282,7 +19282,8 @@ body:has(.tma-dash__messages-select-bar) .tma-bespoke:not(.is-open) {
   }
 
   /* No room for B, I and S beside a phone's message box; the marks still work. */
-  .tma-dash--messages-mobile-reading [data-messages-composer-format] {
+  .tma-dash--messages-mobile-reading [data-messages-composer-format],
+  .tma-dash--messages-mobile-reading .tma-dash__messages-composer-format {
     display: none;
   }
 
@@ -42134,9 +42135,22 @@ mark.tma-msg-hl,
 
 .tma-dash__messages-composer-tools { position: relative; }
 
+/* The text tools, a row of their own above the message box. */
+.tma-dash__messages-composer-format {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: calc(var(--space-4) * -1);
+}
+
+/* Text is selected: only the floating bar shows. Hidden, not removed, so the
+   box and the selection do not jump. */
+.tma-dash__messages-composer-format.is-aside { visibility: hidden; }
+
 .tma-dash__messages-color-pop {
   position: absolute;
-  right: 0;
+  left: 0;
   bottom: calc(100% + var(--space-8));
   z-index: 6;
   display: grid;

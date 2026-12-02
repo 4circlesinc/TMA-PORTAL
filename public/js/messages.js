@@ -5268,20 +5268,24 @@
       // do with the composer mid-recording.
       (state.recording
         ? renderRecorder(state)
-        : '<div class="tma-dash__messages-composer-main">' +
+        // The text tools, in a row of their own above the box.
+        : '<div class="tma-dash__messages-composer-format" data-messages-format-row>' +
+      renderComposerActionBtn('format', 'TextB', 'Bold', ' data-messages-format="*" title="Bold (Ctrl+B)"') +
+      renderComposerActionBtn('format', 'TextItalic', 'Italic', ' data-messages-format="_" title="Italic (Ctrl+I)"') +
+      renderComposerActionBtn('format', 'TextUnderline', 'Underline', ' data-messages-format="++" title="Underline (Ctrl+U)"') +
+      renderComposerActionBtn('format', 'TextStrikethrough', 'Strikethrough', ' data-messages-format="~" title="Strikethrough"') +
+      renderComposerActionBtn('format', 'Palette', 'Text color and highlight', ' data-messages-color-toggle aria-haspopup="dialog" title="Text color and highlight"') +
+      renderColorPop() +
+      renderComposerActionBtn('format', 'ListBullets', 'Bulleted list', ' data-messages-list="bullet" title="Bulleted list"') +
+      renderComposerActionBtn('format', 'ListNumbers', 'Numbered list', ' data-messages-list="number" title="Numbered list"') +
+      '</div>' +
+      '<div class="tma-dash__messages-composer-main">' +
       '<div class="tma-dash__messages-composer-input' +
       (draft ? ' tma-dash__messages-composer-input--filled' : '') +
       '" contenteditable="true" data-messages-composer-input data-placeholder="Type message" role="textbox" aria-multiline="true" aria-label="Message">' +
       composerDraftHtml(draft) +
       '</div>' +
       '<div class="tma-dash__messages-composer-tools">' +
-      renderComposerActionBtn('format', 'TextB', 'Bold', ' data-messages-format="*" title="Bold (Ctrl+B)"') +
-      renderComposerActionBtn('format', 'TextItalic', 'Italic', ' data-messages-format="_" title="Italic (Ctrl+I)"') +
-      renderComposerActionBtn('format', 'TextStrikethrough', 'Strikethrough', ' data-messages-format="~" title="Strikethrough"') +
-      renderComposerActionBtn('format', 'Palette', 'Text color and highlight', ' data-messages-color-toggle aria-haspopup="dialog" title="Text color and highlight"') +
-      renderColorPop() +
-      renderComposerActionBtn('format', 'ListBullets', 'Bulleted list', ' data-messages-list="bullet" title="Bulleted list"') +
-      renderComposerActionBtn('format', 'ListNumbers', 'Numbered list', ' data-messages-list="number" title="Numbered list"') +
       renderComposerActionBtn(
         'emoji',
         'Smiley',
@@ -5531,6 +5535,7 @@
 
     formatBar.input = input;
     formatBar.el.hidden = false;
+    setFormatRowAside(input, true);
     formatBar.el.querySelectorAll('[data-fbar]').forEach(function (btn) {
       var command = FORMAT_STATES[btn.getAttribute('data-fbar')];
       if (!command) return;
@@ -5556,8 +5561,16 @@
     bar.style.left = Math.round(Math.max(8, Math.min(left, window.innerWidth - bar.offsetWidth - 8))) + 'px';
   }
 
+  /* The row of text tools above the box steps aside while the floating bar is up. */
+  function setFormatRowAside(input, aside) {
+    var wrap = input && input.closest('.tma-dash__messages-composer-wrap');
+    var row = wrap && wrap.querySelector('[data-messages-format-row]');
+    if (row) row.classList.toggle('is-aside', aside);
+  }
+
   function hideFormatBar() {
     if (!formatBar || formatBar.el.hidden) return;
+    setFormatRowAside(formatBar.input, false);
     formatBar.el.hidden = true;
     formatBar.mode = null;
     formatBar.saved = null;
