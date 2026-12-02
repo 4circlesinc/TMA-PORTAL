@@ -42,6 +42,8 @@ class MessagingTextTest extends TestCase
             '~struck~ and ~~also struck~~' => 'struck and also struck',
             '{red}warm{/red} and {hl-yellow}*marked*{/hl-yellow}' => 'warm and marked',
             'a {curly} brace' => 'a {curly} brace',
+            'see [the form](https://example.com/form) today' => 'see the form today',
+            '[not a link](javascript:alert(1))' => '[not a link](javascript:alert(1))',
             '*bold ~and struck~*' => 'bold and struck',
             'about ~5 minutes and a~b' => 'about ~5 minutes and a~b',
             '*bold _with italic_ inside*' => 'bold with italic inside',

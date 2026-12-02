@@ -2933,6 +2933,27 @@
 
 
   var MESSAGE_ICON_PATHS = {
+    // The message box's formatting tools.
+    TextB:
+      'M178.48,115.7A44,44,0,0,0,148,40H80a8,8,0,0,0-8,8V200a8,8,0,0,0,8,8h80a48,48,0,0,0,18.48-92.3ZM88,56h60a28,28,0,0,1,0,56H88Zm72,136H88V128h72a32,32,0,0,1,0,64Z',
+    TextItalic:
+      'M200,56a8,8,0,0,1-8,8H157.77L115.1,192H144a8,8,0,0,1,0,16H64a8,8,0,0,1,0-16H98.23L140.9,64H112a8,8,0,0,1,0-16h80A8,8,0,0,1,200,56Z',
+    TextStrikethrough:
+      'M224,128a8,8,0,0,1-8,8H175.93c9.19,7.11,16.07,17.2,16.07,32,0,13.34-7,25.7-19.75,34.79C160.33,211.31,144.61,216,128,216s-32.33-4.69-44.25-13.21C71,193.7,64,181.34,64,168a8,8,0,0,1,16,0c0,17.35,22,32,48,32s48-14.65,48-32c0-14.85-10.54-23.58-38.77-32H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM76.33,104a8,8,0,0,0,7.61-10.49A17.3,17.3,0,0,1,83.11,88c0-18.24,19.3-32,44.89-32,18.84,0,34.16,7.42,41,19.85a8,8,0,0,0,14-7.7C173.33,50.52,152.77,40,128,40,93.29,40,67.11,60.63,67.11,88a33.73,33.73,0,0,0,1.62,10.49A8,8,0,0,0,76.33,104Z',
+    Palette:
+      'M200.77,53.89A103.27,103.27,0,0,0,128,24h-1.07A104,104,0,0,0,24,128c0,43,26.58,79.06,69.36,94.17A32,32,0,0,0,136,192a16,16,0,0,1,16-16h46.21a31.81,31.81,0,0,0,31.2-24.88,104.43,104.43,0,0,0,2.59-24A103.28,103.28,0,0,0,200.77,53.89Zm13,93.71A15.89,15.89,0,0,1,198.21,160H152a32,32,0,0,0-32,32,16,16,0,0,1-21.31,15.07C62.49,194.3,40,164,40,128a88,88,0,0,1,87.09-88h.9a88.35,88.35,0,0,1,88,87.25A88.86,88.86,0,0,1,213.81,147.6ZM140,76a12,12,0,1,1-12-12A12,12,0,0,1,140,76ZM96,100A12,12,0,1,1,84,88,12,12,0,0,1,96,100Zm0,56a12,12,0,1,1-12-12A12,12,0,0,1,96,156Zm88-56a12,12,0,1,1-12-12A12,12,0,0,1,184,100Z',
+    ListBullets:
+      'M80,64a8,8,0,0,1,8-8H216a8,8,0,0,1,0,16H88A8,8,0,0,1,80,64Zm136,56H88a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Zm0,64H88a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16ZM44,52A12,12,0,1,0,56,64,12,12,0,0,0,44,52Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,116Zm0,64a12,12,0,1,0,12,12A12,12,0,0,0,44,180Z',
+    ListNumbers:
+      'M224,128a8,8,0,0,1-8,8H104a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM104,72H216a8,8,0,0,0,0-16H104a8,8,0,0,0,0,16ZM216,184H104a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16ZM43.58,55.16,48,52.94V104a8,8,0,0,0,16,0V40a8,8,0,0,0-11.58-7.16l-16,8a8,8,0,0,0,7.16,14.32ZM79.77,156.72a23.73,23.73,0,0,0-9.6-15.95,24.86,24.86,0,0,0-34.11,4.7,23.63,23.63,0,0,0-3.57,6.46,8,8,0,1,0,15,5.47,7.84,7.84,0,0,1,1.18-2.13,8.76,8.76,0,0,1,12-1.59A7.91,7.91,0,0,1,63.93,159a7.64,7.64,0,0,1-1.57,5.78,1,1,0,0,0-.08.11L33.59,203.21A8,8,0,0,0,40,216H72a8,8,0,0,0,0-16H56l19.08-25.53A23.47,23.47,0,0,0,79.77,156.72Z',
+    TextAUnderline:
+      'M60.59,175.24a8,8,0,0,0,10.65-3.83L87.9,136h80.2l16.66,35.41a8,8,0,1,0,14.48-6.82l-64-136a8,8,0,0,0-14.48,0l-64,136A8,8,0,0,0,60.59,175.24ZM128,50.79,160.57,120H95.43ZM224,216a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,216Z',
+    HighlighterCircle:
+      'M201.54,54.46A104,104,0,0,0,54.46,201.54,104,104,0,0,0,201.54,54.46ZM96,210V152h64v58a88.33,88.33,0,0,1-64,0Zm48-74H112V100.94l32-16Zm46.22,54.22A88.09,88.09,0,0,1,176,201.77V152a16,16,0,0,0-16-16V72a8,8,0,0,0-11.58-7.16l-48,24A8,8,0,0,0,96,96v40a16,16,0,0,0-16,16v49.77a88,88,0,1,1,110.22-11.55Z',
+    LinkSimple:
+      'M165.66,90.34a8,8,0,0,1,0,11.32l-64,64a8,8,0,0,1-11.32-11.32l64-64A8,8,0,0,1,165.66,90.34ZM215.6,40.4a56,56,0,0,0-79.2,0L106.34,70.45a8,8,0,0,0,11.32,11.32l30.06-30a40,40,0,0,1,56.57,56.56l-30.07,30.06a8,8,0,0,0,11.31,11.32L215.6,119.6a56,56,0,0,0,0-79.2ZM138.34,174.22l-30.06,30.06a40,40,0,1,1-56.56-56.57l30.05-30.05a8,8,0,0,0-11.32-11.32L40.4,136.4a56,56,0,0,0,79.2,79.2l30.06-30.07a8,8,0,0,0-11.32-11.31Z',
+    Eraser:
+      'M225,80.4,183.6,39a24,24,0,0,0-33.94,0L31,157.66a24,24,0,0,0,0,33.94l30.06,30.06A8,8,0,0,0,66.74,224H216a8,8,0,0,0,0-16h-84.7L225,114.34A24,24,0,0,0,225,80.4ZM108.68,208H70.05L42.33,180.28a8,8,0,0,1,0-11.31L96,115.31,148.69,168Zm105-105L160,156.69,107.31,104,161,50.34a8,8,0,0,1,11.32,0l41.38,41.38a8,8,0,0,1,0,11.31Z',
     Smiley:
       'M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216ZM80,108a12,12,0,1,1,12,12A12,12,0,0,1,80,108Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,176,108Zm-1.07,48c-10.29,17.79-27.4,28-46.93,28s-36.63-10.2-46.92-28a8,8,0,1,1,13.84-8c7.47,12.91,19.21,20,33.08,20s25.61-7.1,33.07-20a8,8,0,0,1,13.86,8Z',
     ArrowBendUpLeft:
@@ -3560,8 +3581,18 @@
       : 'tma-msg-color tma-msg-color--' + name;
   }
 
+  /*
+   * A link with its own words: [text](https://…). Only http and https, the
+   * same rule linkify keeps for a bare address.
+   */
+  var LINK_SOURCE = '\\[([^\\]\\n]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)';
+
   /* A run's opening tag: emphasis is a bare tag, a colour carries its class. */
   function runOpen(run) {
+    if (run.href) {
+      return '<a class="tma-dash__messages-link" href="' + esc(run.href) +
+        '" target="_blank" rel="noopener noreferrer nofollow">';
+    }
     return run.color
       ? '<' + run.tag + ' class="' + colorClass(run.color) + '">'
       : '<' + run.tag + '>';
@@ -3572,6 +3603,11 @@
     var runs = markRuns(text);
     var pattern = colorPattern();
     var match;
+    var links = new RegExp(LINK_SOURCE, 'g');
+
+    while ((match = links.exec(text))) {
+      runs.push({ start: match.index, end: match.index + match[0].length, tag: 'a', href: match[2], inner: match[1] });
+    }
 
     while ((match = pattern.exec(text))) {
       runs.push({
@@ -3618,7 +3654,8 @@
   function plainMessageText(text) {
     var plain = String(text == null ? '' : text);
 
-    plain = plain.replace(new RegExp('\\{\\/?(' + COLOR_NAMES + ')\\}', 'g'), '');
+    plain = plain.replace(new RegExp('\\{\\/?(' + COLOR_NAMES + ')\\}', 'g'), '')
+      .replace(new RegExp(LINK_SOURCE, 'g'), '$1');
 
     // Marks can sit inside marks, a level at a time.
     for (var level = 0; level < 3; level++) {
@@ -3637,7 +3674,7 @@
    * names marked. Emphasis is read from the text before anything is escaped
    * or linked, so a stretch of it can hold a link or a name whole.
    */
-  function inlineMessageHtml(text, pattern, depth) {
+  function inlineMessageHtml(text, pattern, depth, noLink) {
     text = String(text == null ? '' : text);
     depth = depth || 0;
 
@@ -3645,19 +3682,20 @@
     var from = 0;
 
     (depth < 4 ? emphasisRuns(text) : []).forEach(function (run) {
-      html += plainInlineHtml(text.slice(from, run.start), pattern) +
-        runOpen(run) + inlineMessageHtml(run.inner, pattern, depth + 1) + '</' + run.tag + '>';
+      html += plainInlineHtml(text.slice(from, run.start), pattern, noLink) +
+        runOpen(run) + inlineMessageHtml(run.inner, pattern, depth + 1, noLink || !!run.href) + '</' + run.tag + '>';
       from = run.end;
     });
 
-    return html + plainInlineHtml(text.slice(from), pattern);
+    return html + plainInlineHtml(text.slice(from), pattern, noLink);
   }
 
   /* Text with no emphasis left in it: links live, names marked. */
-  function plainInlineHtml(text, pattern) {
+  function plainInlineHtml(text, pattern, noLink) {
     if (!text) return '';
 
-    var html = linkify(text);
+    // Inside a link's own words, an address is just words: no link in a link.
+    var html = noLink ? esc(text) : linkify(text);
     if (!pattern) return html;
 
     var inLink = false;
@@ -5310,6 +5348,16 @@
         }
 
         // Bold, italic and strike as the marks the bubble reads.
+        var href = !bare && child.hasAttribute('data-msg-link') ? child.getAttribute('href') || '' : '';
+        if (href && /^https?:\/\/[^\s)]+$/i.test(href)) {
+          var held = out;
+          out = '';
+          walk(child);
+          var words = out.replace(/\s*\n\s*/g, ' ').replace(/[\[\]]/g, '').trim();
+          out = held + (words ? '[' + words + '](' + href + ')' : '');
+          continue;
+        }
+
         var mark = bare ? null : COMPOSER_MARKS[child.tagName];
         var color = bare ? null : child.getAttribute('data-msg-color');
         if (color && COLOR_NAMES.split('|').indexOf(color) < 0) color = null;
@@ -5407,6 +5455,268 @@
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  /*
+   * The format bar: a small window over selected text in the message box,
+   * with the text tools in one row. One for the page, made on first use, and
+   * kept out of the composer's own markup so a re-render never touches it.
+   */
+  var FORMAT_TOOLS = [
+    ['bold', 'TextB', 'Bold (Ctrl+B)'], ['italic', 'TextItalic', 'Italic (Ctrl+I)'],
+    ['strike', 'TextStrikethrough', 'Strikethrough'], null,
+    ['color', 'TextAUnderline', 'Text color'], ['highlight', 'HighlighterCircle', 'Highlight'], null,
+    ['link', 'LinkSimple', 'Link'], null,
+    ['bullet', 'ListBullets', 'Bulleted list'], ['number', 'ListNumbers', 'Numbered list'], null,
+    ['clear', 'Eraser', 'Clear formatting'],
+  ];
+  var FORMAT_STATES = { bold: 'bold', italic: 'italic', strike: 'strikeThrough' };
+  var FORMAT_TAGS = /^(B|STRONG|I|EM|S|STRIKE|DEL|U|FONT)$/;
+  var formatBar = null;
+
+  function unwrapElement(el) {
+    while (el.firstChild) el.parentNode.insertBefore(el.firstChild, el);
+    el.parentNode.removeChild(el);
+  }
+
+  function installFormatBar() {
+    if (formatBar) return;
+    var el = document.createElement('div');
+    el.className = 'tma-msg-fbar';
+    el.hidden = true;
+    el.setAttribute('role', 'toolbar');
+    el.setAttribute('aria-label', 'Text formatting');
+    el.innerHTML = '<div class="tma-msg-fbar__row">' + FORMAT_TOOLS.map(function (t) {
+      if (!t) return '<span class="tma-msg-fbar__sep" aria-hidden="true"></span>';
+      return '<button type="button" class="tma-msg-fbar__btn" data-fbar="' + t[0] + '" aria-label="' + esc(t[2]) +
+        '" title="' + esc(t[2]) + '">' + renderMessagesIcon(t[1]) + '</button>';
+    }).join('') + '</div><div class="tma-msg-fbar__sub" data-fbar-sub hidden></div>';
+    document.body.appendChild(el);
+
+    formatBar = { el: el, sub: el.querySelector('[data-fbar-sub]'), input: null, mode: null, saved: null };
+
+    document.addEventListener('selectionchange', syncFormatBar);
+    window.addEventListener('resize', hideFormatBar);
+    document.addEventListener('scroll', function (e) {
+      if (!formatBar.mode && !formatBar.el.contains(e.target)) hideFormatBar();
+    }, true);
+    document.addEventListener('mousedown', function (e) {
+      if (formatBar.el.hidden || formatBar.el.contains(e.target)) return;
+      if (formatBar.input && formatBar.input.contains(e.target)) return;
+      hideFormatBar();
+    });
+
+    // Pressing a tool must not take the selection out of the box; the link field is the exception.
+    el.addEventListener('mousedown', function (e) {
+      if (!e.target.closest('input')) e.preventDefault();
+    });
+    el.addEventListener('click', onFormatBarClick);
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeFormatSub(true); }
+      if (e.key === 'Enter' && e.target.matches('[data-fbar-url]')) { e.preventDefault(); applyFormatLink(); }
+    });
+  }
+
+  function composerOf(node) {
+    var el = node && (node.nodeType === 1 ? node : node.parentElement);
+    return el && el.closest ? el.closest('[data-messages-composer-input]') : null;
+  }
+
+  function syncFormatBar() {
+    if (!formatBar || formatBar.mode === 'link') return;
+    var selection = window.getSelection();
+    var range = selection && selection.rangeCount ? selection.getRangeAt(0) : null;
+    var input = range && !range.collapsed ? composerOf(range.commonAncestorContainer) : null;
+    if (!input || !range.toString().trim()) { hideFormatBar(); return; }
+
+    formatBar.input = input;
+    formatBar.el.hidden = false;
+    formatBar.el.querySelectorAll('[data-fbar]').forEach(function (btn) {
+      var command = FORMAT_STATES[btn.getAttribute('data-fbar')];
+      if (!command) return;
+      var on = false;
+      try { on = document.queryCommandState(command); } catch (e) { on = false; }
+      btn.classList.toggle('is-on', !!on);
+      btn.setAttribute('aria-pressed', String(!!on));
+    });
+    placeFormatBar(range);
+  }
+
+  function placeFormatBar(range) {
+    var bar = formatBar.el;
+    var rect = range.getBoundingClientRect();
+    if (!rect.width && !rect.height && formatBar.input) rect = formatBar.input.getBoundingClientRect();
+    // A phone puts its own copy and paste menu above the selection.
+    var touch = window.matchMedia && window.matchMedia('(hover: none)').matches;
+    var gap = 10;
+    var top = touch ? rect.bottom + gap : rect.top - bar.offsetHeight - gap;
+    if (top < 8) top = rect.bottom + gap;
+    var left = rect.left + rect.width / 2 - bar.offsetWidth / 2;
+    bar.style.top = Math.round(Math.max(8, Math.min(top, window.innerHeight - bar.offsetHeight - 8))) + 'px';
+    bar.style.left = Math.round(Math.max(8, Math.min(left, window.innerWidth - bar.offsetWidth - 8))) + 'px';
+  }
+
+  function hideFormatBar() {
+    if (!formatBar || formatBar.el.hidden) return;
+    formatBar.el.hidden = true;
+    formatBar.mode = null;
+    formatBar.saved = null;
+    formatBar.sub.hidden = true;
+    formatBar.sub.innerHTML = '';
+  }
+
+  function closeFormatSub(restore) {
+    var wasLink = formatBar.mode === 'link';
+    var saved = formatBar.saved;
+    formatBar.mode = null;
+    formatBar.saved = null;
+    formatBar.sub.hidden = true;
+    formatBar.sub.innerHTML = '';
+    var selection = window.getSelection();
+    if (restore && wasLink && saved && formatBar.input) {
+      formatBar.input.focus();
+      selection.removeAllRanges();
+      selection.addRange(saved);
+    }
+    if (selection && selection.rangeCount && !formatBar.el.hidden) placeFormatBar(selection.getRangeAt(0));
+  }
+
+  function openFormatSub(mode, html) {
+    if (formatBar.mode === mode) { closeFormatSub(mode === 'link'); return false; }
+    formatBar.mode = mode;
+    formatBar.sub.innerHTML = html;
+    formatBar.sub.hidden = false;
+    var selection = window.getSelection();
+    if (selection && selection.rangeCount) placeFormatBar(selection.getRangeAt(0));
+    return true;
+  }
+
+  function formatSwatches(names, none, noneLabel) {
+    return names.concat([none]).map(function (name) {
+      var off = name === none;
+      var label = off ? noneLabel : name.replace(/^hl-/, '').replace(/^./, function (c) { return c.toUpperCase(); });
+      return '<button type="button" class="tma-dash__messages-color-swatch ' +
+        (off ? 'tma-dash__messages-color-swatch--none' : colorClass(name)) + '" data-fbar-color="' + name +
+        '" aria-label="' + esc(label) + '" title="' + esc(label) + '">' +
+        (off || name.indexOf('hl-') === 0 ? '' : 'A') + '</button>';
+    }).join('');
+  }
+
+  /* The link round the selection, if it sits inside one. */
+  function linkAround(range) {
+    var el = range.commonAncestorContainer;
+    el = el.nodeType === 1 ? el : el.parentElement;
+    return el && el.closest ? el.closest('[data-msg-link]') : null;
+  }
+
+  function onFormatBarClick(e) {
+    var input = formatBar.input;
+    if (!input) return;
+
+    var swatch = e.target.closest('[data-fbar-color]');
+    if (swatch) {
+      colorComposerSelection(input, swatch.getAttribute('data-fbar-color'));
+      closeFormatSub(false);
+      return;
+    }
+    if (e.target.closest('[data-fbar-apply]')) { applyFormatLink(); return; }
+
+    var btn = e.target.closest('[data-fbar]');
+    if (!btn) return;
+    var tool = btn.getAttribute('data-fbar');
+    var selection = window.getSelection();
+
+    if (FORMAT_STATES[tool]) {
+      formatComposerSelection(input, { bold: '*', italic: '_', strike: '~' }[tool]);
+      syncFormatBar();
+    } else if (tool === 'color') {
+      openFormatSub('color', formatSwatches(TEXT_COLORS, 'none', 'No color'));
+    } else if (tool === 'highlight') {
+      openFormatSub('highlight', formatSwatches(HIGHLIGHTS, 'hl-none', 'No highlight'));
+    } else if (tool === 'link') {
+      if (!selection.rangeCount) return;
+      var range = selection.getRangeAt(0).cloneRange();
+      var current = linkAround(range);
+      var opened = openFormatSub('link',
+        '<input type="url" class="tma-msg-fbar__url" data-fbar-url placeholder="Paste a link" aria-label="Link address" value="' +
+        esc(current ? current.getAttribute('href') : '') + '">' +
+        '<button type="button" class="tma-msg-fbar__apply" data-fbar-apply>Apply</button>');
+      if (opened) {
+        formatBar.saved = range;
+        var field = formatBar.sub.querySelector('[data-fbar-url]');
+        field.focus();
+        field.select();
+      }
+    } else if (tool === 'bullet' || tool === 'number') {
+      toggleComposerList(input, tool);
+      hideFormatBar();
+    } else if (tool === 'clear') {
+      clearComposerFormatting(input);
+      hideFormatBar();
+    }
+  }
+
+  /* Link the saved selection to the typed address; an empty address takes the link off. */
+  function applyFormatLink() {
+    var input = formatBar.input;
+    var field = formatBar.sub.querySelector('[data-fbar-url]');
+    if (!input || !formatBar.saved || !field) return;
+
+    var url = field.value.trim();
+    if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+    if (url && !/^https?:\/\/[^\s)]+\.[^\s)]+$/i.test(url)) {
+      field.classList.add('is-invalid');
+      field.setAttribute('aria-invalid', 'true');
+      field.focus();
+      return;
+    }
+
+    closeFormatSub(true);
+    var selection = window.getSelection();
+    if (!selection.rangeCount) return;
+    var live = selection.getRangeAt(0);
+    var around = linkAround(live);
+
+    if (!url) {
+      if (around) unwrapElement(around);
+      Array.prototype.slice.call(input.querySelectorAll('[data-msg-link]'))
+        .filter(function (a) { return live.intersectsNode(a); }).forEach(unwrapElement);
+    } else if (around && around.textContent === live.toString()) {
+      around.setAttribute('href', url);
+    } else {
+      var picked = live.extractContents();
+      Array.prototype.slice.call(picked.querySelectorAll('[data-msg-link]')).forEach(unwrapElement);
+      var a = document.createElement('a');
+      a.setAttribute('data-msg-link', '');
+      a.className = 'tma-dash__messages-link';
+      a.setAttribute('href', url);
+      a.appendChild(picked);
+      live.insertNode(a);
+      var caret = document.createRange();
+      caret.setStartAfter(a);
+      caret.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(caret);
+    }
+    hideFormatBar();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  /* Bold, italic, strike, colour, highlight and links off whatever the selection touches. */
+  function clearComposerFormatting(input) {
+    var selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return;
+    var range = selection.getRangeAt(0);
+    Array.prototype.slice.call(input.querySelectorAll('*'))
+      .filter(function (el) {
+        return range.intersectsNode(el) && (FORMAT_TAGS.test(el.tagName) ||
+          el.hasAttribute('data-msg-color') || el.hasAttribute('data-msg-link') ||
+          (el.tagName === 'SPAN' && el.hasAttribute('style')));
+      })
+      .reverse()
+      .forEach(unwrapElement);
+    input.normalize();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
   function renderColorPop() {
     var swatch = function (name, label) {
       return '<button type="button" class="tma-dash__messages-color-swatch ' +
@@ -5432,10 +5742,12 @@
     var from = 0;
 
     (depth < 4 ? emphasisRuns(text) : []).forEach(function (run) {
-      var tag = run.color ? 'span' : COMPOSER_TAGS[run.tag];
-      var open = run.color
-        ? '<span data-msg-color="' + run.color + '" class="' + colorClass(run.color) + '">'
-        : '<' + tag + '>';
+      var tag = run.href ? 'a' : run.color ? 'span' : COMPOSER_TAGS[run.tag];
+      var open = run.href
+        ? '<a data-msg-link class="tma-dash__messages-link" href="' + esc(run.href) + '">'
+        : run.color
+          ? '<span data-msg-color="' + run.color + '" class="' + colorClass(run.color) + '">'
+          : '<' + tag + '>';
       html += esc(text.slice(from, run.start)) +
         open + composerDraftHtml(run.inner, depth + 1) + '</' + tag + '>';
       from = run.end;
@@ -5889,6 +6201,7 @@
       });
     });
 
+    installFormatBar();
     var colorPop = composer.querySelector('[data-messages-color-pop]');
     MORPH.unwired(composer, '[data-messages-color-toggle]').forEach(function (btn) {
       MORPH.on(btn, 'mousedown', function (e) { e.preventDefault(); });

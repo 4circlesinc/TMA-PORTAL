@@ -28,6 +28,8 @@ final class MessageText
     public static function plain(?string $body): string
     {
         $text = (string) preg_replace(self::COLOR_TAG, '', (string) $body);
+        // [words](https://…) reads as its words.
+        $text = (string) preg_replace('/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/', '$1', $text);
 
         // Marks can sit inside marks (*bold _and italic_*), a level at a time.
         for ($i = 0; $i < 3; $i++) {

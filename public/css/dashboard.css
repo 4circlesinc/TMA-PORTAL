@@ -42181,3 +42181,97 @@ mark.tma-msg-hl,
 .tma-dash__messages-color-swatch.tma-msg-hl--yellow { background: rgba(255, 210, 0, 0.45); }
 .tma-dash__messages-color-swatch.tma-msg-hl--green { background: rgba(60, 200, 120, 0.32); }
 .tma-dash__messages-color-swatch.tma-msg-hl--pink { background: rgba(255, 100, 170, 0.3); }
+
+/*
+ * The format bar over selected text in the message box: the text tools in
+ * one row, with a second row for swatches or a link's address when asked.
+ */
+.tma-msg-fbar {
+  position: fixed;
+  z-index: 1000;
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-12);
+  background: var(--color-bg-card);
+  border: 0.5px solid var(--color-border-medium);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.tma-msg-fbar[hidden],
+.tma-msg-fbar__sub[hidden] { display: none; }
+
+.tma-msg-fbar__row,
+.tma-msg-fbar__sub {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.tma-msg-fbar__sub {
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-top: 0.5px solid var(--color-border-medium);
+}
+
+.tma-msg-fbar__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-8);
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+.tma-msg-fbar__btn:hover,
+.tma-msg-fbar__btn:focus-visible { background: var(--color-hover); color: var(--color-text-primary); }
+.tma-msg-fbar__btn.is-on { background: rgba(173, 173, 251, 0.22); color: var(--color-indigo); }
+.tma-msg-fbar__btn .tma-dash__messages-icon { width: 18px; height: 18px; }
+
+.tma-msg-fbar__sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 3px;
+  background: var(--color-border-medium);
+}
+
+.tma-msg-fbar__url {
+  flex: 1;
+  min-width: 200px;
+  height: 30px;
+  padding: 0 var(--space-8);
+  border: 0.5px solid var(--color-border-medium);
+  border-radius: var(--radius-8);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--text-size-14);
+  outline: none;
+}
+.tma-msg-fbar__url:focus { border-color: var(--color-indigo); }
+.tma-msg-fbar__url.is-invalid { border-color: #d22d2d; }
+
+.tma-msg-fbar__apply {
+  height: 30px;
+  padding: 0 var(--space-12);
+  border: none;
+  border-radius: var(--radius-8);
+  background: var(--color-text-primary);
+  color: var(--color-bg-card);
+  font-size: var(--text-size-13, 13px);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Your own bubble is brand blue with white text: the light shades there, and
+   highlights solid enough to carry dark text. */
+.tma-dash__messages-bubble--out .tma-msg-color--red { color: #ffb3b3; }
+.tma-dash__messages-bubble--out .tma-msg-color--orange { color: #ffc994; }
+.tma-dash__messages-bubble--out .tma-msg-color--green { color: #9df0c4; }
+.tma-dash__messages-bubble--out .tma-msg-color--blue { color: #b9dcff; }
+.tma-dash__messages-bubble--out .tma-msg-color--purple { color: #dccaff; }
+.tma-dash__messages-bubble--out .tma-msg-hl { color: #1c1c1c; }
+.tma-dash__messages-bubble--out .tma-msg-hl--yellow { background: #ffe066; }
+.tma-dash__messages-bubble--out .tma-msg-hl--green { background: #a8eec7; }
+.tma-dash__messages-bubble--out .tma-msg-hl--pink { background: #ffc2dd; }
