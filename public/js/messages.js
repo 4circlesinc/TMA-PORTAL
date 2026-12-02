@@ -5183,6 +5183,8 @@
       renderComposerActionBtn('format', 'TextB', 'Bold', ' data-messages-format="*" title="Bold (Ctrl+B)"') +
       renderComposerActionBtn('format', 'TextItalic', 'Italic', ' data-messages-format="_" title="Italic (Ctrl+I)"') +
       renderComposerActionBtn('format', 'TextStrikethrough', 'Strikethrough', ' data-messages-format="~" title="Strikethrough"') +
+      renderComposerActionBtn('format', 'ListBullets', 'Bulleted list', ' data-messages-list="bullet" title="Bulleted list"') +
+      renderComposerActionBtn('format', 'ListNumbers', 'Numbered list', ' data-messages-list="number" title="Numbered list"') +
       renderComposerActionBtn(
         'emoji',
         'Smiley',
@@ -5233,7 +5235,7 @@
    * one, without so much as a space between them. Only pasted text kept its
    * breaks, because that goes in as text with the newlines in it.
    */
-  function composerPlainText(input) {
+  function composerPlainText(input, bare) {
     if (!input) return '';
     var out = '';
 
@@ -5251,7 +5253,7 @@
         }
 
         // Bold, italic and strike as the marks the bubble reads.
-        var mark = COMPOSER_MARKS[child.tagName];
+        var mark = bare ? null : COMPOSER_MARKS[child.tagName];
         if (mark) {
           var before = out;
           out = '';
@@ -5317,6 +5319,150 @@
       done = document.execCommand(FORMAT_COMMANDS[mark], false, null);
     } catch (e) { done = false; }
     if (!done) wrapComposerSelection(input, mark);
+  }
+
+  /*
+   * Lists in the message box, as the text the bubble lays out as a list
+   * (BULLET_LINE and NUMBER_LINE): "• " or "1. " at the start of a line.
+   */
+  var LIST_PREFIX = /^([ \t]*)([*\-\u2022\u2013\u2014\u00b7]|\d{1,3}[.)])[ \t]+/;
+  var LIST_BULLET = '\u2022 ';
+
+  /* The box's text before and after the selection, without marks. */
+  function composerAround(input) {
+    var selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return null;
+    var range = selection.getRangeAt(0);
+    if (!input.contains(range.startContainer) || !input.contains(range.endContainer)) return null;
+
+    var read = function (from) {
+      var holder = document.createElement('div');
+      holder.appendChild(from.cloneContents());
+      return composerPlainText(holder, true);
+    };
+    var head = document.createRange();
+    head.selectNodeContents(input);
+    head.setEnd(range.startContainer, range.startOffset);
+    var tail = document.createRange();
+    tail.selectNodeContents(input);
+    tail.setStart(range.endContainer, range.endOffset);
+
+    return { before: read(head), picked: read(range), after: read(tail) };
+  }
+
+  /* The caret at this many characters of the box's text. */
+  function placeComposerCaret(input, offset) {
+    var walker = document.createTreeWalker(input, NodeFilter.SHOW_TEXT);
+    var range = document.createRange();
+    var node;
+    range.selectNodeContents(input);
+    range.collapse(false);
+    while ((node = walker.nextNode())) {
+      if (offset <= node.data.length) {
+        range.setStart(node, offset);
+        range.collapse(true);
+        break;
+      }
+      offset -= node.data.length;
+    }
+    var selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+
+  /*
+   * Redraw the box with some of its lines rewritten, keeping the caret where
+   * it was in the text. edit(index, markedLine) returns the line's new marked
+   * text and how far the caret moves on it.
+   */
+  function rewriteComposerLines(input, first, last, edit) {
+    var around = composerAround(input);
+    var marked = composerPlainText(input).split('\n');
+    var shown = composerPlainText(input, true).split('\n');
+    if (!around || marked.length !== shown.length) return false;
+
+    var caretLine = around.before.split('\n').length - 1;
+    var column = around.before.length - around.before.lastIndexOf('\n') - 1;
+    var shift = 0;
+
+    for (var i = first; i <= last && i < marked.length; i++) {
+      var change = edit(i, marked[i], shown[i]);
+      marked[i] = change.marked;
+      if (i === caretLine) shift = change.shift(column);
+    }
+
+    var offset = 0;
+    for (var j = 0; j < caretLine; j++) offset += plainMessageText(marked[j]).length + 1;
+
+    input.innerHTML = composerDraftHtml(marked.join('\n'));
+    placeComposerCaret(input, offset + Math.max(0, column + shift));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return true;
+  }
+
+  /* The List and Numbered buttons: the lines picked become items, or stop being them. */
+  function toggleComposerList(input, kind) {
+    input.focus();
+    var around = composerAround(input);
+    if (!around) {
+      placeComposerCaret(input, Infinity);
+      around = composerAround(input);
+      if (!around) return;
+    }
+
+    var first = around.before.split('\n').length - 1;
+    var last = first + around.picked.split('\n').length - 1;
+    var lines = composerPlainText(input, true).split('\n');
+    var isKind = function (line) {
+      var m = LIST_PREFIX.exec(line);
+      return !!m && (/\d/.test(m[2]) ? 'number' : 'bullet') === kind;
+    };
+    var removing = lines.slice(first, last + 1).every(isKind);
+
+    // Numbering carries on from a numbered line straight above.
+    var above = first > 0 ? LIST_PREFIX.exec(lines[first - 1]) : null;
+    var next = above && /\d/.test(above[2]) ? parseInt(above[2], 10) + 1 : 1;
+
+    rewriteComposerLines(input, first, last, function (i, marked) {
+      var old = LIST_PREFIX.exec(marked);
+      var oldLength = old ? old[0].length : 0;
+      var indent = old ? old[1] : (marked.match(/^[ \t]*/) || [''])[0];
+      var prefix = removing ? indent : indent + (kind === 'number' ? (next++) + '. ' : LIST_BULLET);
+      var body = marked.slice(old ? oldLength : indent.length);
+      var grew = prefix.length - (old ? oldLength : indent.length);
+
+      return {
+        marked: prefix + body,
+        shift: function (column) { return column < oldLength ? prefix.length - column : grew; },
+      };
+    });
+  }
+
+  /*
+   * Enter on a list line starts the next item; Enter on an empty item ends
+   * the list. True when it has dealt with the key.
+   */
+  function continueComposerList(input) {
+    var around = composerAround(input);
+    if (!around || around.picked) return false;
+
+    var head = around.before.slice(around.before.lastIndexOf('\n') + 1);
+    var line = head + around.after.split('\n')[0];
+    var m = LIST_PREFIX.exec(line);
+    if (!m || head.length < m[0].length) return false;
+
+    if (!line.slice(m[0].length).trim()) {
+      var at = around.before.split('\n').length - 1;
+      return rewriteComposerLines(input, at, at, function (i, marked) {
+        return { marked: m[1], shift: function (column) { return m[1].length - column; } };
+      });
+    }
+
+    var next = /\d/.test(m[2])
+      ? m[1] + (parseInt(m[2], 10) + 1) + m[2].replace(/\d+/, '') + ' '
+      : m[1] + LIST_BULLET;
+    insertComposerText(input, '\n' + next);
+    return true;
   }
 
   /* Cmd/Ctrl+B is bold and Cmd/Ctrl+I is italic; anything else is null. */
@@ -5486,6 +5632,12 @@
         // Enter accepts it, it is not a send.
         if (e.isComposing) return;
 
+        // In a list, Enter is the next item (or, on an empty one, the end of it).
+        if (!e.metaKey && !e.ctrlKey && !e.altKey && continueComposerList(input)) {
+          e.preventDefault();
+          return;
+        }
+
         // Enter's behaviour follows the user's own setting: either Enter sends
         // and Shift+Enter breaks the line, or Enter always breaks the line and
         // only the send button sends.
@@ -5596,6 +5748,14 @@
       MORPH.on(btn, 'click', function (e) {
         e.preventDefault();
         if (input) formatComposerSelection(input, btn.getAttribute('data-messages-format'));
+      });
+    });
+
+    MORPH.unwired(composer, '[data-messages-list]').forEach(function (btn) {
+      MORPH.on(btn, 'mousedown', function (e) { e.preventDefault(); });
+      MORPH.on(btn, 'click', function (e) {
+        e.preventDefault();
+        if (input) toggleComposerList(input, btn.getAttribute('data-messages-list'));
       });
     });
 
