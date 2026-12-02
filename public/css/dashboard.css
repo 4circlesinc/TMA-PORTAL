@@ -17942,7 +17942,8 @@ html.tma-dash--mail-window .tma-dash__email-detail-tools .tma-dash__toolbar-acti
   max-width: 100%;
   padding: var(--space-8) var(--space-12);
   font-size: var(--text-size-14);
-  line-height: 19px;
+  /* Room between wrapped lines; 19px set them on top of each other. */
+  line-height: 22px;
   color: var(--color-text-primary);
 }
 
@@ -35614,6 +35615,10 @@ button.tma-dash__header-popup-item:focus-visible {
 
 .tma-dash__messages-copy-list {
   display: block;
+}
+
+.tma-dash__messages-copy-item + .tma-dash__messages-copy-item {
+  margin-top: 2px;
 }
 
 .tma-dash__messages-copy-item {
