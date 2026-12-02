@@ -22,7 +22,7 @@
   --dash-sidebar-ease-close: cubic-bezier(0.4, 0, 1, 1);
   /* Same inset the main rail uses for .tma-dash__tabs. Stated here so the
      mailbox drawer can share that rule instead of re-deriving it. */
-  --dash-nav-icon-real-inset: calc(var(--space-2) + 14px + var(--space-10));
+  --dash-nav-icon-real-inset: calc(var(--space-2) + 14px + var(--space-10) - 4px);
   --dash-rightbar-w: 280px;
   --dash-gutter: var(--space-28);
 
@@ -222,7 +222,7 @@
      of the icons. Correcting the old variable would move the nested-item
      indent, the profile row and the logo with it, so this states the real
      figure for the things that must line up with the icon column. */
-  --dash-nav-icon-real-inset: calc(var(--space-2) + 14px + var(--space-10));
+  --dash-nav-icon-real-inset: calc(var(--space-2) + 14px + var(--space-10) - 4px);
 }
 .tma-dash__sidebar-nav::-webkit-scrollbar { display: none; }
 

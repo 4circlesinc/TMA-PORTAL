@@ -4876,56 +4876,192 @@ body::-webkit-scrollbar,
   }
 }
 
-/* Standard sidebar, collapsed: icons centred in the rail (both layouts). */
+/*
+ * The sidebar's icon column: centred in the 72px collapsed rail, and in the
+ * same place open or closed, hover style and standard alike. Nothing is
+ * recentred on collapse, so nothing moves; only the width and the labels do.
+ *
+ * --dash-rail-mid is the rail's middle measured from the sidebar's content
+ * edge: half of 72px, less the sidebar's own 4px padding. The floating rail
+ * is also 72px (its 84px track less the 12px inset), so one figure serves.
+ */
 @media (min-width: 1025px) {
-  /* Standard style, collapsed: the icons centred in the rail. Carets and
-     labels leave the flex line or the column sits left of centre. */
-  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard > .tma-dash__sidebar {
-    padding-left: 0;
-    padding-right: 0;
+  .tma-dash__sidebar { --dash-rail-mid: 32px; }
+
+  /* A nav icon started at 2px padding + 14px caret + 10px gap = 26px from the
+     item, 4px right of centre; the caret gives those 4px back. */
+  .tma-dash__sidebar-nav .tma-dash__nav-caret { margin-right: -4px; }
+
+  .tma-dash__sidebar .tma-dash__logo-collapsed {
+    left: calc(var(--dash-rail-mid) - var(--dash-logo-mark-size) / 2);
+    transform: translateY(-50%);
   }
-  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__sidebar-logo {
-    padding-left: 0;
-    padding-right: 0;
-    justify-content: center;
+
+  .tma-dash__sidebar .tma-dash__profile {
+    padding-left: calc(var(--dash-rail-mid) - var(--dash-profile-avatar) / 2);
   }
-  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__logo-collapsed {
-    left: 50%;
-    transform: translate(-50%, -50%);
+}
+
+/*
+ * Floating layout on phones and tablets: the bar, the menu, the right panel
+ * and every page float on the photo as rounded cards, clear of the edges by
+ * the same gutter the header's pills keep, instead of white sheets glued to
+ * the screen's sides and bottom.
+ */
+@media (max-width: 1024px) {
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) {
+    --dash-float-edge: var(--space-12);
+    /* The bar now stands its own edge off the bottom, so pages clear that too. */
+    --dash-tabbar-clearance: calc(var(--dash-tabbar-block-h) + var(--space-8) + var(--dash-float-edge));
+    --dash-float-shadow: 0 10px 28px rgba(15, 40, 80, 0.12);
   }
-  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__tabs {
-    margin-left: 0;
-    width: 100%;
-    justify-content: center;
+
+  /* The bottom bar: a pill of glass above the photo. */
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__tabbar {
+    left: var(--dash-float-edge);
+    right: var(--dash-float-edge);
+    bottom: calc(var(--dash-float-edge) + env(safe-area-inset-bottom, 0px));
+    padding: var(--space-8);
+    border: 0;
+    border-radius: 26px;
+    background: color-mix(in srgb, var(--color-white, #fff) 82%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    backdrop-filter: blur(20px) saturate(170%);
+    box-shadow:
+      inset 0 0 0 0.5px color-mix(in srgb, var(--color-white, #fff) 85%, transparent),
+      0 12px 32px rgba(15, 40, 80, 0.18);
   }
-  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__nav-item {
-    justify-content: center;
-    gap: 0;
-    padding-left: 0;
-    padding-right: 0;
+  .tma-dash.tma-dash--floating[data-theme="dark"]:not(.tma-dash--desktop-bar) .tma-dash__tabbar {
+    background: color-mix(in srgb, #1c1c1c 82%, transparent);
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.10), 0 12px 32px rgba(0, 0, 0, 0.4);
   }
-  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__nav-caret,
-  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__nav-item > span:not(.tma-dash__nav-count):not(.tma-dash__nav-icon):not(.tma-dash__nav-icon-wrap):not(.tma-dash__nav-caret) {
-    position: absolute;
-    width: 0;
-    flex: 0 0 0;
-    margin: 0;
+
+  /* The menu and the right panel: rounded panes inset from the edges, slid
+     clear of the screen (their width and the inset) when shut. */
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__sidebar,
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__rightbar {
+    top: calc(var(--dash-float-edge) + env(safe-area-inset-top, 0px));
+    bottom: calc(var(--dash-float-edge) + env(safe-area-inset-bottom, 0px));
+    height: auto;
+    padding-top: 0;
+    padding-bottom: 0;
+    border: 0;
+    border-radius: var(--radius-20);
     overflow: hidden;
+    box-shadow: 0 18px 48px rgba(15, 40, 80, 0.22);
   }
-  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__nav-icon,
-  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__nav-icon-wrap {
-    margin-right: 0;
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__sidebar {
+    left: var(--dash-float-edge);
+    transform: translateX(calc(-100% - var(--dash-float-edge) * 2));
   }
-  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__profile {
-    justify-content: center;
-    gap: 0;
-    padding-left: 0;
-    padding-right: 0;
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar).is-nav-open .tma-dash__sidebar { transform: none; }
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__rightbar {
+    right: var(--dash-float-edge);
+    transform: translateX(calc(100% + var(--dash-float-edge) * 2));
   }
-  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__profile-main {
-    flex: 0 0 auto;
-    width: auto;
-    gap: 0;
-    justify-content: center;
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar).is-rb-open .tma-dash__rightbar { transform: none; }
+
+  /* Email's own drawer (mailboxes, labels) lives inside the page, under the
+     header and the bar, so it floats between them, under the menu button. */
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__email-sidebar {
+    top: calc(var(--dash-mobile-header-h) + var(--space-4));
+    bottom: calc(var(--dash-tabbar-clearance) + env(safe-area-inset-bottom, 0px));
+    left: var(--dash-float-edge);
+    padding-top: 0;
+    padding-bottom: 0;
+    border: 0;
+    border-radius: var(--radius-20);
+    box-shadow: 0 18px 48px rgba(15, 40, 80, 0.22);
+    transform: translateX(calc(-100% - var(--dash-float-edge) * 2));
+  }
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__email-sidebar--open { transform: none; }
+
+  /* Email and Messages: the page is one rounded card, inset by the gutter and
+     ending above the bar rather than running under it. */
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__email-layout,
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__messages-layout--mobile {
+    padding: var(--space-4) var(--dash-mobile-gutter) calc(var(--dash-tabbar-clearance) + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+  }
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__email-panel-fit,
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__messages-layout--mobile .tma-dash__messages-list {
+    border-radius: var(--radius-20);
+    overflow: hidden;
+    background: var(--color-white, #fff);
+    box-shadow: var(--dash-float-shadow);
+  }
+
+  /* An open chat on a phone has no header or bar of its own: the card runs
+     from the top edge to the composer, which floats below it at full width. */
+  .tma-dash.tma-dash--floating.tma-dash--messages-mobile-reading:not(.tma-dash--desktop-bar) .tma-dash__messages-layout--mobile {
+    padding: calc(var(--dash-float-edge) + env(safe-area-inset-top, 0px)) var(--dash-mobile-gutter) calc(var(--dash-float-edge) + env(safe-area-inset-bottom, 0px));
+  }
+  .tma-dash.tma-dash--floating.tma-dash--messages-mobile-reading:not(.tma-dash--desktop-bar) .tma-dash__messages-chat-head {
+    border-radius: var(--radius-20) var(--radius-20) 0 0;
+  }
+  .tma-dash.tma-dash--floating.tma-dash--messages-mobile-reading:not(.tma-dash--desktop-bar) .tma-dash__messages-chat-body {
+    border-radius: 0 0 var(--radius-20) var(--radius-20);
+    box-shadow: var(--dash-float-shadow);
+  }
+  .tma-dash.tma-dash--floating.tma-dash--messages-mobile-reading:not(.tma-dash--desktop-bar) .tma-dash__messages-composer {
+    margin: var(--space-12) 0 0;
+    border-radius: var(--radius-20);
+    box-shadow: var(--dash-float-shadow);
+  }
+  /* The composer owns the bottom of an open chat; the assistant's button sat
+     on its send button. It is back on every other screen. */
+  body:has(.tma-dash--messages-mobile-reading) .tma-bespoke:not(.is-open) { display: none; }
+
+  /* Settings ran its menu card from edge to edge: the page keeps the gutter. */
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) [data-view="admin"]:not([hidden]) .tma-portal-admin {
+    padding-left: var(--dash-mobile-gutter);
+    padding-right: var(--dash-mobile-gutter);
+    box-sizing: border-box;
+  }
+  /* A page drawn as one white panel (Reporting) is a rounded card. */
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-dash__view:not([hidden]):not([data-view="admin"]) .tma-portal-admin {
+    border-radius: var(--radius-20);
+    overflow: hidden;
+    box-shadow: var(--dash-float-shadow);
+  }
+  /* Bespoke AI's page: a rounded card inset by the gutter, not a white sheet. */
+  .tma-dash.tma-dash--floating:not(.tma-dash--desktop-bar) .tma-bespoke-page {
+    margin: var(--space-4) var(--dash-mobile-gutter) 0;
+    border-radius: var(--radius-20);
+    overflow: hidden;
+    box-shadow: var(--dash-float-shadow);
+  }
+
+  /* Feed: its column fills the width, the same as the menu card above it. */
+  .tma-dash__feed-layout > .tma-dash__feed-main { align-self: stretch; }
+
+  /* A page's own round button (New Email, New chat) sits just left of the
+     assistant's, which keeps the bottom right corner: 12px edge, its 48px,
+     a 12px gap. Side by side, whatever height each page puts its button at. */
+  body:has(.tma-bespoke__fab) .tma-dash__email-mobile-fab,
+  body:has(.tma-bespoke__fab) .tma-dash__messages-fab {
+    right: calc(var(--space-12) + 48px + var(--space-12));
+  }
+}
+
+/*
+ * The assistant's button on phones in the floating layout, in a row with a
+ * page's own round button.
+ * It lives outside .tma-dash, so it cannot read the bar's variables; these are
+ * those sums written out (bar 68px; floating adds its 12px edge).
+ * shortcut: figures follow the bar's height, recompute them if the bar changes.
+ */
+@media (max-width: 1024px) {
+  /* Floating bar: 12px clear of its top, not 8px. */
+  body:has(.tma-dash--floating:not(.tma-dash--desktop-bar)) .tma-bespoke {
+    bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Email: level with New Email (the bar's clearance + 16px). */
+  body:has(.tma-dash--email-mobile.tma-dash--floating:not(.tma-dash--desktop-bar)) .tma-bespoke:not(.is-open) {
+    bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+  }
+  /* The chat list: level with New chat, above the list's own tabs. */
+  body:has(.tma-dash--messages-mobile.tma-dash--floating:not(.tma-dash--messages-mobile-reading):not(.tma-dash--desktop-bar)) .tma-bespoke:not(.is-open) {
+    bottom: calc(156px + env(safe-area-inset-bottom, 0px));
   }
 }
