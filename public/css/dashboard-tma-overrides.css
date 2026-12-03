@@ -4752,9 +4752,10 @@ body::-webkit-scrollbar,
 .tma-customize__row--static:hover { background: none; }
 .tma-customize__row--static > span { flex: 1 1 auto; }
 
-/* The header's Dashboard options button: only on the Dashboard. */
+/* The header's Dashboard options button: only on the Dashboard, and only in
+   the floating layout. Classic keeps the old buttons in the greeting row. */
 .tma-dash__icon-btn--dash-actions { display: none !important; }
-.tma-dash:has(.tma-dash__view[data-view="dashboard"]:not([hidden])) .tma-dash__icon-btn--dash-actions { display: inline-flex !important; }
+.tma-dash.tma-dash--floating:has(.tma-dash__view[data-view="dashboard"]:not([hidden])) .tma-dash__icon-btn--dash-actions { display: inline-flex !important; }
 /* Its panel pops up from the button: a small rise and scale, springing in. */
 .tma-dash-actions {
   width: 320px;
@@ -4768,22 +4769,24 @@ body::-webkit-scrollbar,
   .tma-dash-actions { transition: opacity 120ms ease; transform: none; }
 }
 
-/* Dashboard, wide screens: the greeting takes the header's left side (the
-   sidebar button and page name stand aside), and the row it used to fill on
-   the page goes, so the board starts higher. */
+/* Dashboard, wide screens, floating layout: the greeting takes the header's
+   left side (the sidebar button and page name stand aside), and the row it
+   used to fill on the page goes, so the board starts higher. Classic keeps
+   the greeting row on the page, as it always was. */
 .tma-dash__header-hello { display: none; align-items: center; gap: var(--space-12); min-width: 0; }
 @media (min-width: 1025px) {
-  .tma-dash:has(.tma-dash__view[data-view="dashboard"]:not([hidden])) .tma-dash__header-left > [data-action="toggle-sidebar"],
-  .tma-dash:has(.tma-dash__view[data-view="dashboard"]:not([hidden])) .tma-dash__header-left > .tma-dash__breadcrumb {
+  .tma-dash.tma-dash--floating:has(.tma-dash__view[data-view="dashboard"]:not([hidden])) .tma-dash__header-left > [data-action="toggle-sidebar"],
+  .tma-dash.tma-dash--floating:has(.tma-dash__view[data-view="dashboard"]:not([hidden])) .tma-dash__header-left > .tma-dash__breadcrumb {
     display: none !important;
   }
-  .tma-dash:has(.tma-dash__view[data-view="dashboard"]:not([hidden])) .tma-dash__header-hello { display: flex; }
-  .tma-dash__view[data-view="dashboard"] .tma-portal-hero > .tma-portal-hello { display: none; }
+  .tma-dash.tma-dash--floating:has(.tma-dash__view[data-view="dashboard"]:not([hidden])) .tma-dash__header-hello { display: flex; }
+  .tma-dash--floating .tma-dash__view[data-view="dashboard"] .tma-portal-hero > .tma-portal-hello,
+  .tma-dash--floating .tma-dash__view[data-view="dashboard"] .tma-portal-page > .tma-portal-hello { display: none; }
   /* With the greeting gone from the page, its empty row and the top padding
      shrink: the KPI cards sit 12px under the header. The row stays in the
      page (hidden) as the marker the backdrop rules look for. */
-  .tma-dash__view[data-view="dashboard"] .tma-portal-hero { display: none; }
-  .tma-dash:has(.tma-dash__view[data-view="dashboard"]:not([hidden]) .tma-portal-hero) > .tma-dash__main { padding-top: var(--space-12); }
+  .tma-dash--floating .tma-dash__view[data-view="dashboard"] .tma-portal-hero { display: none; }
+  .tma-dash.tma-dash--floating:has(.tma-dash__view[data-view="dashboard"]:not([hidden]) .tma-portal-hero) > .tma-dash__main { padding-top: var(--space-12); }
 }
 .tma-dash__header-hello-face {
   position: relative;

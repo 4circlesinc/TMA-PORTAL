@@ -359,6 +359,58 @@ function buildCss(platform = process.platform) {
     display: none;
   }
 
+  /*
+   * Frameless (macOS, floating layout). The portal's floating layout draws
+   * its own glass header, menu and cards over the firm's photos, so the app
+   * drops the blue strip and the page runs to the window's top edge. The
+   * traffic lights stay where AppKit puts them (see windowOptions) and sit in
+   * the top of the floating menu card, which leaves them room; the portal's
+   * header is the drag handle the strip used to be. Switched on by
+   * html.tma-desktop-frameless, which the script toggles with the layout.
+   */
+  html.tma-desktop-frameless #tma-desktop-titlebar { display: none !important; }
+  html.tma-desktop-frameless body { padding-top: 0 !important; }
+  html.tma-desktop-frameless .tma-dash {
+    height: 100vh !important;
+    min-height: 100vh !important;
+    --tma-desktop-titlebar-h: 0px !important;
+  }
+  html.tma-desktop-frameless .tma-auth {
+    --auth-bar: 0px !important;
+    min-height: 100vh !important;
+  }
+  html.tma-desktop-frameless .tma-dash__header { -webkit-app-region: drag; }
+  html.tma-desktop-frameless .tma-dash__header button,
+  html.tma-desktop-frameless .tma-dash__header a,
+  html.tma-desktop-frameless .tma-dash__header input,
+  html.tma-desktop-frameless .tma-dash__header select,
+  html.tma-desktop-frameless .tma-dash__header [role="button"],
+  html.tma-desktop-frameless .tma-dash__header .tma-dash__search,
+  html.tma-desktop-frameless .tma-dash__header .tma-dash__header-presence,
+  html.tma-desktop-frameless .tma-dash__header .tma-dash__header-hello,
+  html.tma-desktop-frameless .tma-dash__header [data-head-dropdown-wrap] {
+    -webkit-app-region: no-drag;
+  }
+  html.tma-desktop-frameless .tma-user-info-overlay .tma-user-info-panel { top: 16px !important; }
+  html.tma-desktop-frameless .tma-dash__email-compose-window--fullscreen { top: 24px !important; }
+  html.tma-desktop-frameless .tma-dash--email-mobile .tma-dash__email-compose-stack { top: 0 !important; }
+  @media (min-width: 1025px) {
+    /* Room for the traffic lights at the top of the floating menu card. */
+    html.tma-desktop-frameless .tma-dash > .tma-dash__sidebar { padding-top: 34px !important; }
+    html.tma-desktop-frameless .tma-dash.is-sidebar-collapsed:not(.tma-dash--sidebar-standard) .tma-dash__sidebar {
+      top: 0 !important;
+    }
+  }
+  @media (max-width: 1024px) {
+    /* A narrow window: the header's pills start clear of the traffic lights,
+       and the drawers float from the top edge like the page's own. */
+    html.tma-desktop-frameless .tma-dash__header { padding-left: 84px !important; }
+    html.tma-desktop-frameless .tma-dash__sidebar,
+    html.tma-desktop-frameless .tma-dash__rightbar {
+      top: calc(12px + env(safe-area-inset-top, 0px)) !important;
+    }
+  }
+
   @media print {
     #tma-desktop-titlebar { display: none !important; }
     body { padding-top: 0 !important; }
@@ -731,7 +783,7 @@ const ICONS = {
  * page (history.length counts entries, not position), so the main process
  * passes it in and the buttons are rebuilt with it on every navigation.
  */
-function script({ canGoBack, canGoForward }) {
+function script({ canGoBack, canGoForward, frameless = false }) {
   const button = (name, label, enabled) => `
     <button class="tma-tb-btn" data-tb="${name}" title="${label}" aria-label="${label}"
       ${enabled ? '' : 'disabled'}>
@@ -779,11 +831,30 @@ function script({ canGoBack, canGoForward }) {
      * .tma-dash and drop the class, and in-page view switches do not fire a
      * navigation for refresh() to run again.
      */
-    const markDesktopBar = () => {
-      const dash = document.querySelector('.tma-dash');
-      if (dash && !dash.classList.contains('tma-dash--desktop-bar')) {
+    const FRAMELESS = ${frameless ? 'true' : 'false'};
+    /*
+     * Blue strip, or frameless. Frameless is macOS with the portal in its
+     * floating layout: the page draws its own header, so the strip and the
+     * header's restyle into it both stand down. Asked again on every class
+     * change, so switching the layout in Customize swaps the chrome at once.
+     */
+    const applyChrome = (dash) => {
+      const root = document.documentElement;
+      const standaloneWin = root.classList.contains('tma-dash--mail-window')
+        || root.classList.contains('tma-dash--compose-popout');
+      const floating = FRAMELESS && !!dash && !standaloneWin
+        && dash.classList.contains('tma-dash--floating');
+      root.classList.toggle('tma-desktop-frameless', floating);
+      if (!dash) return;
+      if (floating) {
+        if (dash.classList.contains('tma-dash--desktop-bar')) dash.classList.remove('tma-dash--desktop-bar');
+      } else if (!dash.classList.contains('tma-dash--desktop-bar')) {
         dash.classList.add('tma-dash--desktop-bar');
       }
+    };
+    const markDesktopBar = () => {
+      const dash = document.querySelector('.tma-dash');
+      applyChrome(dash);
       /*
        * The full-width bar is for pages with no portal header to restyle.
        * Mail and compose still have a .tma-dash (the conversation's <html>
@@ -810,11 +881,7 @@ function script({ canGoBack, canGoForward }) {
         dashClassWatch = null;
       }
       if (!dash) return;
-      dashClassWatch = new MutationObserver(() => {
-        if (!dash.classList.contains('tma-dash--desktop-bar')) {
-          dash.classList.add('tma-dash--desktop-bar');
-        }
-      });
+      dashClassWatch = new MutationObserver(() => applyChrome(dash));
       dashClassWatch.observe(dash, { attributes: true, attributeFilter: ['class'] });
     };
     if (!document.documentElement.dataset.tmaTbClassWatch) {
@@ -1059,6 +1126,7 @@ async function refresh(webContents) {
     await webContents.executeJavaScript(script({
       canGoBack: history.canGoBack(),
       canGoForward: history.canGoForward(),
+      frameless: process.platform === 'darwin',
     }), true);
   } catch {
     // A page that went away mid-injection is not worth reporting; the next

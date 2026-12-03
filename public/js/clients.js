@@ -14177,6 +14177,15 @@
     return ' · until ' + d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
   }
 
+  // Where the person's access comes from: the firm, or a provider's office.
+  function assignedFromLabel(person) {
+    if (!person.companyName) return 'From TMA';
+    var office = person.locationKind === 'branch'
+      ? (person.locationName || 'Branch') + ' branch'
+      : (person.locationName || 'Main office');
+    return 'From ' + person.companyName + ' · ' + office;
+  }
+
   function renderAssignedStaffRow(person) {
     // The role is what they do; the level is what they can open. Both are
     // shown because either alone is misleading.
@@ -14194,6 +14203,7 @@
       '<span class="tma-dash__clients-assigned-title">' + esc(person.name || 'Staff') + '</span>' +
       '<span class="tma-dash__clients-assigned-meta">' + esc(line) +
       (person.email ? ' · ' + esc(person.email) : '') + '</span>' +
+      '<span class="tma-dash__clients-assigned-meta">' + esc(assignedFromLabel(person)) + '</span>' +
       '</span>' +
       ((isClientsAdmin() || (canAssignApplications() && person.canRemove !== false))
         ? '<button type="button" class="tma-dash__clients-row-remove" data-clients-unassign="' +

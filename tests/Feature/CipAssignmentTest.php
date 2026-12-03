@@ -10,6 +10,7 @@ use App\Models\CipProvider;
 use App\Models\Client;
 use App\Models\ClientAssignment;
 use App\Models\Company;
+use App\Models\CompanyLocation;
 use App\Models\CompanyMember;
 use App\Models\CompanyStaffAssignment;
 use App\Models\EmailDelivery;
@@ -623,6 +624,38 @@ class CipAssignmentTest extends TestCase
         $this->actingAs($spAdmin)
             ->deleteJson('/portal/cip/applications/'.$untouched->uuid.'/assignments/'.$john->id)
             ->assertOk();
+    }
+
+    public function test_the_assigned_list_names_the_provider_office_each_person_comes_from(): void
+    {
+        $admin = $this->user(Role::ADMINISTRATOR, 'ada@example.com', 'Ada Admin');
+        $rita = $this->user(Role::REVIEWING_OFFICER, 'rita@example.com', 'Rita Reviewer');
+        $john = $this->user(Role::CLIENT, 'john@galaxy.example', 'John Doe');
+
+        $company = Company::create(['uid' => 'galaxy', 'name' => 'Galaxy']);
+        $branch = CompanyLocation::create([
+            'company_id' => $company->id, 'name' => 'Vieux Fort', 'kind' => CompanyLocation::KIND_BRANCH,
+        ]);
+        CompanyMember::create([
+            'company_id' => $company->id, 'location_id' => $branch->id, 'user_id' => $john->id,
+            'name' => $john->name, 'email' => $john->email, 'role' => 'member',
+            'status' => CompanyMember::STATUS_ACTIVE,
+        ]);
+        $provider = CipProvider::create(['name' => 'Galaxy', 'code' => 'GAL', 'company_id' => $company->id]);
+        $application = $this->filedUnder($provider, $admin, 'chen-wei');
+
+        $this->assign($admin, $application, $rita)->assertCreated();
+        $this->assign($admin, $application, $john)->assertCreated();
+
+        $rows = collect($this->actingAs($admin)
+            ->getJson('/portal/clients/'.$application->client->uid.'/assignments')
+            ->assertOk()
+            ->json('assignments'))->keyBy('userId');
+
+        $this->assertNull($rows[$rita->id]['companyName'], 'firm staff come from no provider');
+        $this->assertSame('Galaxy', $rows[$john->id]['companyName']);
+        $this->assertSame('Vieux Fort', $rows[$john->id]['locationName']);
+        $this->assertSame(CompanyLocation::KIND_BRANCH, $rows[$john->id]['locationKind']);
     }
 
     /** An application filed under a specific provider, with its client. */

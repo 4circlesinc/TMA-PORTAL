@@ -64,7 +64,67 @@
     }).catch(function () { /* not recorded: it is shown again next visit */ });
   }
 
+  function classic() {
+    var dash = document.querySelector('.tma-dash');
+    return !!dash && !dash.classList.contains('tma-dash--floating');
+  }
+
+  // Classic keeps the old greeting row: its buttons, not the header's menu.
+  function classicSteps() {
+    var row = '.tma-portal-hello__actions ';
+    return [
+      {
+        title: 'Welcome to your Dashboard',
+        body: '<p>Here is a quick tour. It takes about a minute.</p>',
+        nextLabel: 'Start',
+      },
+      {
+        target: '.tma-dash__cards',
+        optional: true,
+        title: 'Your numbers',
+        body: '<p>These cards count your work for the period you pick.</p>',
+        placement: 'bottom',
+      },
+      {
+        target: row + '[data-today-dropdown]',
+        optional: true,
+        title: 'Period',
+        body: '<p>Pick Today, Week, Month or Year. Your numbers follow.</p>',
+        placement: 'bottom',
+      },
+      {
+        target: row + '[data-home-edit]',
+        optional: true,
+        title: 'Edit Dashboard',
+        body: '<p>Choose which widgets show and put them in your order.</p>',
+        placement: 'bottom',
+      },
+      {
+        target: row + '[data-send-feedback]',
+        optional: true,
+        title: 'Send feedback',
+        body: '<p>Something wrong, or an idea? Tell us here. The team reads every message.</p>',
+        placement: 'bottom',
+      },
+      {
+        target: row + '[data-home-wf-strip]',
+        optional: true,
+        title: 'Workflows',
+        body: '<p>Show or hide the requests waiting on you, under your numbers.</p>',
+        placement: 'bottom',
+      },
+      {
+        target: row + '[data-home-tutorial]',
+        title: 'Watch it again',
+        body: '<p>Press <strong>Tutorial</strong> to replay this tour anytime.</p>',
+        placement: 'bottom',
+        nextLabel: 'Got it',
+      },
+    ];
+  }
+
   function steps() {
+    if (classic()) return classicSteps();
     var verb = window.matchMedia && window.matchMedia('(hover: none)').matches ? 'Tap' : 'Click';
 
     return [

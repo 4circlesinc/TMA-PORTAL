@@ -3822,6 +3822,8 @@
       if (layout && api && api.setLayoutStyle) {
         api.setLayoutStyle(layout.getAttribute('data-cz-layout'));
         paintCustomize();
+        // Classic and floating draw the greeting row differently.
+        rerender();
         return;
       }
       var sidebar = e.target.closest('[data-cz-sidebar]');
@@ -4694,6 +4696,55 @@
    * Morph of the hello actions only knows about Edit Dashboard, so Today must
    * be moved back to the shell before any patch, or the reconciler deletes it.
    */
+  /*
+   * Classic is the Dashboard as it was before the floating layout: the
+   * greeting row carries the period, Edit Dashboard, Send feedback and the
+   * workflows switch. The floating layout keeps them behind the header's
+   * Dashboard button (openDashActions).
+   */
+  function layoutIsClassic() {
+    var dash = document.querySelector('.tma-dash');
+    return !!dash && !dash.classList.contains('tma-dash--floating');
+  }
+
+  function wfStripToggleVisible() {
+    if (!canReach('workflows.view')) return false;
+    if (!workflowStripVisible()) return true;
+    if (!workListReady('feed')) return true;
+    return wfStripItems().length > 0;
+  }
+
+  function renderClassicHelloActions() {
+    return '<div class="tma-portal-hello__actions">' +
+      ui().btn({ label: 'Edit Dashboard', icon: 'SquaresFour', variant: 'ghost', small: true, attrs: 'data-home-edit' }) +
+      ui().btn({ label: 'Send feedback', icon: 'Megaphone', variant: 'ghost', small: true, attrs: 'data-send-feedback' }) +
+      (wfStripToggleVisible()
+        ? ui().btn({
+            label: workflowStripVisible() ? 'Hide workflows' : 'Show workflows',
+            icon: workflowStripVisible() ? 'EyeSlash' : 'Eye',
+            variant: 'ghost',
+            small: true,
+            attrs: 'data-home-wf-strip',
+          })
+        : '') +
+      ui().btn({ label: 'Tutorial', icon: 'PlayCircle', variant: 'ghost', small: true, attrs: 'data-home-tutorial' }) +
+      '</div>';
+  }
+
+  // The shell's main head is hidden on the Dashboard, so in classic the period
+  // sits in the greeting's actions, one row with the buttons.
+  function parkTodayInHello(el) {
+    var actions = el && el.querySelector('.tma-portal-hello__actions');
+    var today = document.querySelector('.tma-dash [data-today-dropdown]');
+    if (!actions || !today) return;
+    if (today.parentElement !== actions) {
+      actions.insertBefore(today, actions.firstChild);
+    }
+    today.style.display = '';
+    today.hidden = false;
+    today.removeAttribute('hidden');
+  }
+
   function restoreTodayToShell() {
     var today = document.querySelector('[data-today-dropdown]');
     var slot = document.querySelector('.tma-dash__main-head-right');
@@ -4769,8 +4820,9 @@
       heroTitleHtml +
       // No "Change profile picture" link: the face itself opens the picker.
       '</div></div>' +
-      // The period, Customize and Send feedback live behind the header's
-      // Dashboard button now (openDashActions).
+      // Floating: the period, Customize and Send feedback live behind the
+      // header's Dashboard button (openDashActions). Classic: the old row.
+      (layoutIsClassic() ? renderClassicHelloActions() : '') +
       '</div>') +
       renderLogoPrompt() +
       renderKpis() +
@@ -4818,6 +4870,7 @@
 
     homeRerender = rerender;
     paintHeaderHello(heroSrc, me);
+    if (layoutIsClassic()) parkTodayInHello(el);
 
     // Wiring runs after every render, but the nodes it walks now survive across
     // renders, so each binding is registered once per element rather than once
@@ -5042,6 +5095,18 @@
      * post-render patching of the DOM is needed here.
      * The picture picker itself is owned by current-user.js (delegated click). */
 
+    bind(el.querySelector('[data-home-edit]'), 'click', function () { editDashboardModal(rerender); });
+    bind(el.querySelector('[data-home-tutorial]'), 'click', function () {
+      if (window.TMADashboardTour) window.TMADashboardTour.start();
+    });
+    bind(el.querySelector('[data-home-wf-strip]'), 'click', function () {
+      var s = data().state();
+      s.dashboardWorkflowStrip = !workflowStripVisible();
+      data().save();
+      queueLayoutServerSave();
+      refreshWorkForTiles();
+      rerender();
+    });
     bind(el.querySelector('[data-home-logo-later]'), 'click', function () {
       var firm = providerFirm();
       try { if (firm) localStorage.setItem(LOGO_PROMPT_KEY + firm.id, String(Date.now())); } catch (e) { /* session only */ }

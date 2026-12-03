@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Support\Realtime\Live;
 use App\Models\Client;
 use App\Models\ClientAssignment;
+use App\Models\CompanyMember;
 use App\Models\User;
 use App\Support\Access\Role;
 use App\Support\Cip\ApplicationScope;
@@ -246,12 +247,31 @@ class ClientAssignmentController extends Controller
     /** @return array<int, array<string, mixed>> */
     private function present(Client $client): array
     {
-        return ClientAssignment::live()
+        $assignments = ClientAssignment::live()
             ->where('client_id', $client->id)
             ->with(['user', 'assigner'])
             ->orderByDesc('is_primary')
+            ->get();
+
+        // Which provider and office each person comes from. Firm staff have
+        // no membership and come back without one.
+        $offices = CompanyMember::query()
+            ->active()
+            ->whereIn('user_id', $assignments->pluck('user_id')->all())
+            ->with(['company:id,name', 'location:id,name,kind'])
             ->get()
-            ->map(fn (ClientAssignment $a) => $a->toRecord())
+            ->keyBy('user_id');
+
+        return $assignments
+            ->map(function (ClientAssignment $a) use ($offices) {
+                $member = $offices->get($a->user_id);
+
+                return $a->toRecord() + [
+                    'companyName' => $member?->company?->name,
+                    'locationName' => $member?->location?->name,
+                    'locationKind' => $member?->location?->kind,
+                ];
+            })
             ->values()->all();
     }
 

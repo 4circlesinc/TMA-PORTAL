@@ -132,6 +132,19 @@ function checkEmittedScript() {
   check('its regex escapes survived the template', src.includes('\\d+'), true);
   check('mail and compose windows are not treated as the portal shell',
     src.includes('tma-dash--mail-window') && src.includes('tma-dash__header'), true);
+
+  // macOS, floating layout: the frameless form parses too, and turns itself on.
+  const frameless = titlebar.script({ canGoBack: true, canGoForward: false, frameless: true });
+  try {
+    new Function(frameless);
+    check('the frameless script parses', true, true);
+  } catch (error) {
+    check(`the frameless script parses (${error.message})`, false, true);
+  }
+  check('the frameless script follows the floating layout',
+    frameless.includes('const FRAMELESS = true') && frameless.includes('tma-dash--floating'), true);
+  check('frameless drops the strip and its offset',
+    titlebar.buildCss('darwin').includes('html.tma-desktop-frameless body { padding-top: 0 !important; }'), true);
 }
 
 function checkMailWindowCss() {
