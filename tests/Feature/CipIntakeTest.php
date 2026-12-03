@@ -1179,8 +1179,9 @@ class CipIntakeTest extends TestCase
             }
         }
 
-        // Lina still owes hers, so the file waits.
-        $this->assertSame(Status::POST_APPROVAL, $application->fresh()->status);
+        // Lina still owes hers, but a dependant walks on their own: the file
+        // goes on on the main applicant's papers alone.
+        $this->assertSame(Status::APPLY_FOR_COR, $application->fresh()->status);
 
         $this->edit($staff, $application->fresh(), $this->edits($provider, [
             'cipNumber' => '10T1G12681P',

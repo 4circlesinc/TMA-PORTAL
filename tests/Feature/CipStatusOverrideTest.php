@@ -205,7 +205,17 @@ class CipStatusOverrideTest extends TestCase
         Assignments::assign($application->fresh(), $officer, $admin);
         PostApproval::enter($application->fresh(), $admin);
 
-        $person = $application->fresh('people')->people->first();
+        // A dependant: the main applicant's status is the application's own.
+        $person = \App\Models\CipPerson::create([
+            'application_id' => $application->id,
+            'role' => \App\Models\CipPerson::ROLE_DEPENDENT,
+            'relationship' => \App\Models\CipPerson::RELATIONSHIP_SPOUSE,
+            'first_name' => 'Amira',
+            'last_name' => 'Haddad',
+            'date_of_birth' => now()->subYears(38),
+        ]);
+        PersonStatus::settle($application->fresh());
+        $person = $person->fresh();
         $this->assertSame(PersonStatus::POST_APPROVAL, $person->post_approval_status);
 
         $this->actingAs($officer)
@@ -213,8 +223,8 @@ class CipStatusOverrideTest extends TestCase
                 'status' => PersonStatus::POST_DENIED,
             ])
             ->assertOk()
-            ->assertJsonPath('application.applicant.status', PersonStatus::POST_DENIED)
-            ->assertJsonPath('application.applicant.statusApart', true);
+            ->assertJsonPath('application.dependents.0.status', PersonStatus::POST_DENIED)
+            ->assertJsonPath('application.dependents.0.statusApart', true);
 
         $this->actingAs($officer)
             ->postJson('/portal/cip/people/'.$person->uuid.'/status', [
@@ -228,8 +238,8 @@ class CipStatusOverrideTest extends TestCase
                 'status' => PersonStatus::POST_APPROVAL,
             ])
             ->assertOk()
-            ->assertJsonPath('application.applicant.status', PersonStatus::POST_APPROVAL)
-            ->assertJsonPath('application.applicant.statusApart', false);
+            ->assertJsonPath('application.dependents.0.status', PersonStatus::POST_APPROVAL)
+            ->assertJsonPath('application.dependents.0.statusApart', false);
 
         $this->assertNull($person->fresh()->post_approval_apart);
 

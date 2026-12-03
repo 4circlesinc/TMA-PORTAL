@@ -65,11 +65,16 @@ class Package
 
         $slot->loadMissing(['application', 'requirement']);
 
+        $requirement = $slot->requirement;
+        $own = self::dependantLock($slot, ! Pack::staysOpenAfterCorLock($requirement) && self::belongsToCorPackage($slot));
+        if ($own !== null) {
+            return $own;
+        }
+
         if ($slot->application?->isClosed()) {
             return true;
         }
 
-        $requirement = $slot->requirement;
         if (Pack::staysOpenAfterCorLock($requirement)) {
             return false;
         }
@@ -219,6 +224,11 @@ class Package
     public static function locksDocument(CipDocument $document): bool
     {
         $document->loadMissing(['file', 'application', 'requirement']);
+
+        $own = self::dependantLock($document, ! Pack::staysOpenAfterCorLock($document->requirement) && self::belongsToCorPackage($document));
+        if ($own !== null) {
+            return $own;
+        }
 
         if ($document->application?->isClosed()) {
             return true;
@@ -569,5 +579,27 @@ class Package
     private static function ancestorIds(Folder $folder): array
     {
         return $folder->id ? FileAccess::chainIds((int) $folder->id) : [];
+    }
+
+    /**
+     * A dependant's slot freezes on their own steps: their COR papers with
+     * their own COR submission, everything with their own closure. Null for
+     * anybody else, whose slots follow the application as before.
+     */
+    private static function dependantLock(CipDocument $slot, bool $corPack): ?bool
+    {
+        $slot->loadMissing(['person', 'application']);
+        $person = $slot->person;
+
+        if ($person === null || ($slot->application?->phase ?? null) !== Phase::POST_APPROVAL
+            || ! PersonStatus::isIndependent($person)) {
+            return null;
+        }
+
+        if (in_array(PersonStatus::current($person), [PersonStatus::CLOSED, PersonStatus::POST_DENIED, PersonStatus::PASSPORT_DELIVERED], true)) {
+            return true;
+        }
+
+        return $corPack ? PersonStatus::hasOwnCorSubmitted($person) : false;
     }
 }

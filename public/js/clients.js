@@ -10571,6 +10571,7 @@
           }
 
           var body = { document: document_, notes: notes || null };
+          if (app.correctionPersonId) body.personId = app.correctionPersonId;
           if (receiving) { body.receivedAt = date; body.details = text; } else { body.requestedAt = date; body.reason = text; }
 
           save.disabled = true;
@@ -10659,6 +10660,7 @@
           var form = new FormData();
           form.append('document', document_);
           form.append('file', file);
+          if (app.correctionPersonId) form.append('personId', app.correctionPersonId);
           save.disabled = true;
           save.textContent = 'Uploading…';
           clientsFetch('/portal/cip/applications/' + encodeURIComponent(app.id) + '/corrections/file', {
@@ -10862,12 +10864,88 @@
     );
   }
 
+  /*
+   * A dependant in post-approval walks the lane on their own (2026-12-02):
+   * their own next step, their own corrections and their own dates, on their
+   * own tab, the way the main applicant's are on the application's bar.
+   */
+  var CIP_PERSON_OUTCOMES = ['post_denied', 'closed'];
+  var CIP_PERSON_DATES = [
+    ['corSubmittedAt', 'COR submitted'],
+    ['corReceivedAt', 'COR received'],
+    ['nicSubmittedAt', 'NIC submitted'],
+    ['nicReceivedAt', 'NIC received'],
+    ['passportSubmittedAt', 'Passport applied for'],
+    ['passportReceivedAt', 'Passport received'],
+    ['passportDeliveredAt', 'Passport delivered'],
+  ];
+
+  function cipPersonIsOwn(person, app) {
+    return !!(person && person.statusIndependent && app && app.phase === 'post_approval');
+  }
+
+  /* The application's correction flags, narrowed to one dependant's own. */
+  function cipPersonCorrectionScope(app, person) {
+    var mayRecord = !!(app.canRequestCorrection || app.canReceiveCorrection);
+    var own = (app.personCorrections && app.personCorrections[person.id]) || {
+      correction: null, corrections: [], openCorrectionDocuments: [],
+      canRequestCorrection: mayRecord, canReceiveCorrection: false, canUploadCorrection: false,
+    };
+
+    return Object.assign({}, app, own, { correctionPersonId: person.id });
+  }
+
+  function renderCipPersonOwnBar(person, app) {
+    if (!cipPersonIsOwn(person, app)) return '';
+
+    var parts = [];
+    ((person.availableStatuses) || []).forEach(function (item) {
+      if (!item || CIP_PERSON_OUTCOMES.indexOf(item.value) !== -1) return;
+      var stage = item.stage && CIP_STAGES[item.stage];
+      var label = stage ? stage.label : 'Move to ' + item.label;
+      parts.push('<button type="button" class="tma-dash__clients-appbar-action tma-dash__clients-appbar-action--primary"' +
+        ' data-cip-person-step="' + esc(item.value) + '" data-cip-person="' + esc(person.id) + '"' +
+        ' data-cip-person-step-label="' + esc(item.label) + '">' + esc(label) + '</button>');
+    });
+    if (!parts.length && person.statusHold) {
+      parts.push('<p class="tma-dash__clients-appbar-note">' + esc(person.statusHold) + '</p>');
+    }
+
+    var scoped = cipPersonCorrectionScope(app, person);
+    var mark = function (html) {
+      return html.replace(/data-cip-correction="/g, 'data-cip-correction-person="' + esc(person.id) + '" data-cip-correction="');
+    };
+    if (scoped.canRequestCorrection) parts.push(mark(renderCorrectionRequestButton(scoped)));
+    var receive = renderCorrectionActions(scoped);
+    if (receive) parts.push(mark(receive));
+
+    if (!parts.length) return '';
+
+    return '<div class="tma-dash__clients-appbar tma-dash__clients-appbar--person">' + parts.join('') + '</div>';
+  }
+
+  function renderCipPersonOwnDates(person, app) {
+    if (!cipPersonIsOwn(person, app)) return '';
+    var dates = person.statusDates || {};
+    var rows = CIP_PERSON_DATES.filter(function (d) { return dates[d[0]]; });
+    if (!rows.length) return '';
+
+    return '<dl class="tma-dash__cip-person-dates">' + rows.map(function (d) {
+      var day = new Date(dates[d[0]] + 'T00:00:00');
+      var text = isNaN(day.getTime()) ? dates[d[0]]
+        : day.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+      return '<div class="tma-dash__cip-person-date"><dt>' + esc(d[1]) + '</dt><dd>' + esc(text) + '</dd></div>';
+    }).join('') + '</dl>';
+  }
+
   function renderCipPersonCard(person, app) {
     if (!person) return '';
 
     return (
       '<div class="tma-dash__clients-card">' +
       renderCipPersonCardHead(person, app) +
+      renderCipPersonOwnBar(person, app) +
+      renderCipPersonOwnDates(person, app) +
       renderCipPersonProfileColumns(person) +
       renderCipChecklist(person, app) +
       '</div>'
@@ -17229,7 +17307,8 @@
       order[person.status] !== undefined && order[hold.to] !== undefined &&
       order[person.status] >= order[hold.to];
     var waiting = person && !person.statusApart && !ownStep && !fileRows.length;
-    var held = waiting && hold && hold.to && !past;
+    // A dependant is held only by their own papers, never by the file's.
+    var held = waiting && hold && hold.to && !past && !person.statusIndependent;
 
     return {
       next: next.concat(fileRows),
@@ -17268,6 +17347,8 @@
   function cipPersonFileStep(app, person) {
     var action = app && app.stageAction;
     if (!action || !action.to || !person || person.statusApart) return null;
+    // A dependant records their own COR; the file's step is not theirs.
+    if (person.statusIndependent) return null;
     if (CIP_FILE_ONLY_STAGES.indexOf(action.key) === -1) return null;
     if (!canRecordSubmission() || person.status !== app.status) return null;
 
@@ -23310,7 +23391,28 @@
     // Correction Required sits in the toolbar, which the detail page lifts into its head.
     unwiredAllClientsChrome(root, '[data-cip-correction]').forEach(function (btn) {
       MORPH.on(btn, 'click', function () {
-        openCorrectionDialog(applicationFor(state.selectedId), btn.getAttribute('data-cip-correction'));
+        var app = applicationFor(state.selectedId);
+        // A dependant's own correction, from their tab.
+        var personId = btn.getAttribute('data-cip-correction-person');
+        if (app && personId) {
+          var person = [app.applicant, app.sponsor].concat(app.dependents || []).filter(function (p) {
+            return p && p.id === personId;
+          })[0];
+          if (person) app = cipPersonCorrectionScope(app, person);
+        }
+        openCorrectionDialog(app, btn.getAttribute('data-cip-correction'));
+      });
+    });
+
+    // A dependant's own next step, from their tab: the same move as their chip's menu.
+    MORPH.unwired(root, '[data-cip-person-step]').forEach(function (btn) {
+      MORPH.on(btn, 'click', function () {
+        var app = applicationFor(state.selectedId);
+        if (!app) return;
+        changeCipPersonStatus(btn.getAttribute('data-cip-person-step'), {
+          applicationId: app.id,
+          personId: btn.getAttribute('data-cip-person'),
+        }, app.clientUid || state.selectedId, btn.getAttribute('data-cip-person-step-label'));
       });
     });
 

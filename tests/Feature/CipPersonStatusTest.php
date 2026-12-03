@@ -23,6 +23,7 @@ use App\Support\Cip\DocumentTypes;
 use App\Support\Cip\Engine;
 use App\Support\Cip\NicRequirements;
 use App\Support\Cip\Pack;
+use App\Support\Cip\Package;
 use App\Support\Cip\PassportRequirements;
 use App\Support\Cip\PersonStatus;
 use App\Support\Cip\Phase;
@@ -228,7 +229,40 @@ class CipPersonStatusTest extends TestCase
         Stages::record($application->fresh(), $staff, Stages::COR_RECEIVED, Carbon::parse('2026-08-21'));
         Engine::apply($application->fresh(), Status::APPLY_FOR_NIC, $staff);
 
+        // Dependants walk on their own: each records their COR and starts their NIC.
+        foreach ([$spouse, $child] as $person) {
+            $this->walkTo($person->fresh(), PersonStatus::APPLY_FOR_NIC, $staff);
+        }
+
         return $this->reread($application);
+    }
+
+    /**
+     * Take a dependant along their own lane, step by step, to this status,
+     * the way their own buttons would (COR submitted 20 Aug, received 21 Aug).
+     * Stops early where the lane is not theirs (a child under 16 owes no NIC).
+     */
+    private function walkTo(CipPerson $person, string $to, User $staff): void
+    {
+        $days = [
+            PersonStatus::PENDING_COR => '2026-08-20',
+            PersonStatus::COR_RECEIVED => '2026-08-21',
+        ];
+
+        foreach ([PersonStatus::PENDING_COR, PersonStatus::COR_RECEIVED, PersonStatus::APPLY_FOR_NIC] as $step) {
+            $person = $person->fresh(['application']);
+            if (PersonStatus::current($person) === $to) {
+                return;
+            }
+            try {
+                PersonStatus::move($person, $step, $staff, isset($days[$step]) ? Carbon::parse($days[$step]) : null);
+            } catch (\InvalidArgumentException) {
+                return;
+            }
+            if ($step === $to) {
+                return;
+            }
+        }
     }
 
     private function move(User $actor, CipPerson $person, string $status, array $extra = [])
@@ -335,310 +369,18 @@ class CipPersonStatusTest extends TestCase
         $this->assertNotContains('not_started', $offered);
     }
 
-    /** A file denied as it is filed is denied for everyone on it. */
-    public function test_a_file_denied_on_arrival_denies_everyone_on_it(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse, $child] = $this->family($staff);
-
-        PostApproval::denyAtIntake($application->fresh(), $staff);
-
-        foreach ([$main, $spouse, $child] as $person) {
-            $fresh = $person->fresh();
-            $this->assertSame(PersonStatus::POST_DENIED, $fresh->post_approval_status);
-            // With the file, not apart from it: they follow it out again.
-            $this->assertNull($fresh->post_approval_apart);
-        }
-
-        // An appeal takes the file somewhere this lane does not describe;
-        // its people keep the status they last held.
-        Engine::apply($application->fresh(), Status::NEW_APPEAL, $staff);
-        $this->assertSame(PersonStatus::POST_DENIED, $main->fresh()->post_approval_status);
-    }
 
     /* ── documents: the individual rule beside the main one ─────────── */
 
-    public function test_a_person_reaches_apply_for_cor_on_their_own_documents(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse, $child] = $this->family($staff);
-        $this->approve($application, $staff);
 
-        $this->ready($application, $main, $staff);
-
-        [$application, $main, $spouse, $child] = $this->reread($application);
-
-        // One person ready is that person at Apply for COR …
-        $this->assertSame(PersonStatus::APPLY_FOR_COR, $main->post_approval_status);
-        // … the others are where their own documents leave them …
-        $this->assertSame(PersonStatus::POST_APPROVED, $spouse->post_approval_status);
-        $this->assertSame(PersonStatus::POST_APPROVED, $child->post_approval_status);
-        // … and the APPLICATION waits for all of them.
-        $this->assertSame(Status::POST_APPROVED, $application->status);
-        $this->assertFalse(Review::packageReady($application));
-
-        $this->ready($application, $spouse, $staff);
-        $this->assertSame(Status::POST_APPROVED, $application->fresh()->status);
-
-        $this->ready($application, $child, $staff);
-
-        [$application, $main, $spouse, $child] = $this->reread($application);
-
-        $this->assertSame(Status::APPLY_FOR_COR, $application->status);
-        foreach ([$main, $spouse, $child] as $person) {
-            $this->assertSame(PersonStatus::APPLY_FOR_COR, $person->post_approval_status);
-        }
-    }
-
-    public function test_a_document_sent_back_puts_only_its_owner_on_updates_required(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse, $child] = $this->family($staff);
-        $this->approve($application, $staff);
-
-        $slot = $this->slots($application, $spouse, Pack::COR)->first();
-        $this->file($spouse, $slot, $staff);
-
-        $this->actingAs($staff)
-            ->postJson('/portal/cip/documents/'.$slot->uuid.'/request-changes', [
-                'comment' => 'The notary stamp is not legible.',
-            ])
-            ->assertOk();
-
-        [$application, $main, $spouse, $child] = $this->reread($application);
-
-        $this->assertSame(Status::UPDATE_REQUIRED, $application->status);
-        $this->assertSame(PersonStatus::UPDATE_REQUIRED, $spouse->post_approval_status);
-        $this->assertSame(PersonStatus::POST_APPROVED, $main->post_approval_status);
-        $this->assertSame(PersonStatus::POST_APPROVED, $child->post_approval_status);
-
-        // Replaced: the spouse and the file are both collecting again, on
-        // the label a decided file wears, and nobody is told it was
-        // approved a second time.
-        $approvals = fn () => Mail::queued(Postcard::class, fn (Postcard $mail) => str_contains((string) $mail->subjectLine, ' APPROVED '))->count();
-        $before = $approvals();
-
-        $this->file($spouse->fresh(), $slot->fresh(), $staff);
-
-        [$application, $main, $spouse] = $this->reread($application);
-
-        $this->assertSame(Status::POST_APPROVED, $application->status);
-        $this->assertSame(PersonStatus::POST_APPROVED, $spouse->post_approval_status);
-        $this->assertSame($before, $approvals());
-    }
 
     /* ── the application's dated steps carry everyone ───────────────── */
 
-    public function test_everyone_moves_with_the_application_through_its_dated_steps(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse, $child] = $this->atApplyForNic($staff);
-
-        $this->assertSame(Status::APPLY_FOR_NIC, $application->status);
-        foreach ([$main, $spouse, $child] as $person) {
-            $this->assertSame(PersonStatus::APPLY_FOR_NIC, $person->post_approval_status);
-        }
-
-        // The child is under 16 and owes no NIC papers; the adults do.
-        $this->assertCount(0, $this->slots($application, $child, Pack::NIC, false));
-        $this->ready($application, $main, $staff, Pack::NIC);
-        $this->ready($application, $spouse, $staff, Pack::NIC);
-
-        Stages::record($application->fresh(), $staff, Stages::NIC_SUBMITTED, Carbon::parse('2026-08-22'));
-        foreach ($this->reread($application) as $i => $person) {
-            if ($i > 0) {
-                $this->assertSame(PersonStatus::PENDING_NIC, $person->post_approval_status);
-            }
-        }
-
-        Stages::record($application->fresh(), $staff, Stages::NIC_RECEIVED, Carbon::parse('2026-08-23'));
-        [$application, $main, $spouse, $child] = $this->reread($application);
-        foreach ([$main, $spouse, $child] as $person) {
-            $this->assertSame(PersonStatus::NIC_RECEIVED, $person->post_approval_status);
-        }
-
-        Engine::apply($application->fresh(), Status::APPLY_FOR_PASSPORT, $staff);
-        [$application, $main, $spouse, $child] = $this->reread($application);
-        foreach ([$main, $spouse, $child] as $person) {
-            $this->assertSame(PersonStatus::APPLY_FOR_PASSPORT, $person->post_approval_status);
-            $this->ready($application, $person, $staff, Pack::PASSPORT);
-        }
-
-        Stages::record($application->fresh(), $staff, Stages::PASSPORT_SUBMITTED, Carbon::parse('2026-08-24'));
-        Stages::record($application->fresh(), $staff, Stages::PASSPORT_RECEIVED, Carbon::parse('2026-08-25'));
-        Stages::record($application->fresh(), $staff, Stages::PASSPORT_DELIVERED, Carbon::parse('2026-08-26'));
-
-        [$application, $main, $spouse, $child] = $this->reread($application);
-        $this->assertSame(Status::PASSPORT_DELIVERED, $application->status);
-        foreach ([$main, $spouse, $child] as $person) {
-            $this->assertSame(PersonStatus::PASSPORT_DELIVERED, $person->post_approval_status);
-        }
-
-        // Each person, like the file, has Closed left and nothing else.
-        $body = $this->actingAs($staff)
-            ->getJson('/portal/cip/applications/'.$application->uuid)
-            ->json('application');
-        $this->assertSame([PersonStatus::CLOSED], array_column($body['applicant']['availableStatuses'], 'value'));
-        $this->assertSame([], $body['applicant']['lockedStatuses']);
-    }
 
     /* ── a step recorded for one person ─────────────────────────────── */
 
-    public function test_a_persons_own_step_needs_their_documents_ready_for_submission(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse] = $this->atApplyForNic($staff);
 
-        // Nothing filed yet: not offered on the file's own page …
-        $body = $this->actingAs($staff)
-            ->getJson('/portal/cip/applications/'.$application->uuid)
-            ->json('application');
-        $this->assertNotContains(PersonStatus::PENDING_NIC, array_column($body['applicant']['availableStatuses'], 'value'));
-        $this->assertContains(PersonStatus::PENDING_NIC, array_column($body['applicant']['lockedStatuses'], 'value'));
 
-        // … and refused by name if it is asked for anyway.
-        $refused = $this->move($staff, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])
-            ->assertStatus(422);
-        $refusal = $refused->json('message');
-
-        $this->assertStringContainsString('Not yet Ready for submission', $refusal);
-        $this->assertStringContainsString('Completed R3 Form', $refusal);
-        $this->assertSame(PersonStatus::APPLY_FOR_NIC, $main->fresh()->post_approval_status);
-
-        // And as rows for the dialog that lists them: his documents alone,
-        // though the spouse has filed nothing either.
-        $rows = $refused->json('blockers');
-        $this->assertContains('Completed R3 Form', array_column($rows, 'label'));
-        $this->assertSame([$main->uuid], array_values(array_unique(array_column($rows, 'personId'))));
-        $this->assertSame(['Pending upload'], array_values(array_unique(array_column($rows, 'statusLabel'))));
-
-        // Filed but not yet read is still not ready.
-        foreach ($this->slots($application, $main, Pack::NIC) as $slot) {
-            $this->file($main, $slot, $staff);
-        }
-        $this->move($staff, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])->assertStatus(422);
-
-        $this->ready($application, $main, $staff, Pack::NIC);
-
-        $body = $this->actingAs($staff)
-            ->getJson('/portal/cip/applications/'.$application->uuid)
-            ->json('application');
-        $next = collect($body['applicant']['availableStatuses'])->firstWhere('value', PersonStatus::PENDING_NIC);
-        $this->assertNotNull($next);
-        $this->assertSame(Stages::NIC_SUBMITTED, $next['stage']);
-        $this->assertSame('NIC submission date', $next['dateLabel']);
-
-        $moved = $this->move($staff, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])
-            ->assertOk()
-            ->json('application');
-
-        // The person moved; the family and the file did not.
-        $this->assertSame(PersonStatus::PENDING_NIC, $moved['applicant']['status']);
-        $this->assertSame('Pending NIC', $moved['applicant']['statusLabel']);
-        $this->assertSame(Status::APPLY_FOR_NIC, $moved['status']);
-        $this->assertSame(PersonStatus::APPLY_FOR_NIC, $spouse->fresh()->post_approval_status);
-        $this->assertSame(['nic_submitted' => '2026-08-22'], $main->fresh()->post_approval_dates);
-
-        $this->assertDatabaseHas('cip_events', [
-            'application_id' => $application->id,
-            'action' => PersonStatus::ACTION_CHANGED,
-            'from_status' => PersonStatus::APPLY_FOR_NIC,
-            'to_status' => PersonStatus::PENDING_NIC,
-        ]);
-
-        $lines = array_column(Timeline::for($application->fresh(), $staff), 'what');
-        $this->assertContains(
-            $staff->name.' moved ASEM HADDAD to Pending NIC on 2026-08-22',
-            $lines,
-        );
-    }
-
-    public function test_the_application_follows_once_every_person_has_moved_on(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse, $child] = $this->atApplyForNic($staff);
-
-        $this->ready($application, $main, $staff, Pack::NIC);
-        $this->ready($application, $spouse, $staff, Pack::NIC);
-
-        $this->move($staff, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])->assertOk();
-
-        // The spouse is still on the file's step, so the file stays.
-        $this->assertSame(Status::APPLY_FOR_NIC, $application->fresh()->status);
-        $this->assertNull($application->fresh()->nic_submitted_at);
-
-        // The child is under 16 and is asked for no NIC papers: there is no
-        // NIC step of her own to record, and she does not hold the file.
-        $body = $this->actingAs($staff)->getJson('/portal/cip/applications/'.$application->uuid)->json('application');
-        $childRow = collect($body['dependents'])->firstWhere('id', $child->uuid);
-        $this->assertNotContains(PersonStatus::PENDING_NIC, array_column($childRow['availableStatuses'], 'value'));
-        $this->move($staff, $child, PersonStatus::PENDING_NIC, ['date' => '2026-08-23'])->assertStatus(422);
-
-        // The last person with NIC papers moves on, and the file goes too.
-        $this->move($staff, $spouse, PersonStatus::PENDING_NIC, ['date' => '2026-08-24'])
-            ->assertOk()
-            ->assertJsonPath('application.status', Status::PENDING_NIC);
-
-        $application = $application->fresh();
-        $this->assertSame(Status::PENDING_NIC, $application->status);
-        // On the last date recorded for anyone, and announced once.
-        $this->assertSame('2026-08-24', $application->nic_submitted_at->toDateString());
-        $this->assertSame(1, CipEvent::query()
-            ->where('application_id', $application->id)
-            ->where('action', CipEvent::ACTION_NIC_SUBMITTED)
-            ->count());
-        Mail::assertQueued(Postcard::class, fn (Postcard $mail) => str_contains((string) $mail->subjectLine, 'PENDING NIC'));
-        // And the child goes with it.
-        $this->assertSame(PersonStatus::PENDING_NIC, $child->fresh()->post_approval_status);
-    }
-
-    public function test_a_person_ahead_of_the_file_gets_their_passport_slots_early(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse] = $this->atApplyForNic($staff);
-
-        $this->ready($application, $main, $staff, Pack::NIC);
-        $this->move($staff, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])->assertOk();
-        $this->move($staff, $main, PersonStatus::NIC_RECEIVED, ['date' => '2026-08-25'])->assertOk();
-        $this->move($staff, $main, PersonStatus::APPLY_FOR_PASSPORT)
-            ->assertOk()
-            ->assertJsonPath('application.applicant.status', PersonStatus::APPLY_FOR_PASSPORT)
-            ->assertJsonPath('application.status', Status::APPLY_FOR_NIC);
-
-        // Their own passport papers are on their checklist …
-        $mainKeys = $main->fresh()->documents()->pluck('type')->all();
-        $this->assertContains(PassportRequirements::EPP_FORM, $mainKeys);
-        $this->assertContains(NicRequirements::R3_FORM, $mainKeys);
-        // … and nobody else's, who are still on the NIC step with the file.
-        $this->assertNotContains(PassportRequirements::EPP_FORM, $spouse->fresh()->documents()->pluck('type')->all());
-        $this->assertFalse(Pack::hasReachedPassport($application->fresh()));
-        $this->assertSame(Pack::NIC, Pack::current($application->fresh()));
-
-        // The next step for them asks for the passport pack, by name.
-        $refusal = $this->move($staff, $main, PersonStatus::PENDING_PASSPORT, ['date' => '2026-08-26'])
-            ->assertStatus(422)
-            ->json('message');
-        $this->assertStringContainsString('Completed ePP Form', $refusal);
-
-        // A passport paper of theirs sent back is theirs alone: the file is
-        // still judged on the NIC pack it is collecting.
-        $epp = $this->slots($application, $main->fresh(), Pack::PASSPORT)->firstWhere('type', PassportRequirements::EPP_FORM);
-        $this->file($main->fresh(), $epp, $staff);
-        $this->actingAs($staff)
-            ->postJson('/portal/cip/documents/'.$epp->uuid.'/request-changes', ['comment' => 'Section 13 is not stamped.'])
-            ->assertOk();
-
-        $this->assertSame(PersonStatus::UPDATE_REQUIRED, $main->fresh()->post_approval_status);
-        $this->assertSame(Status::APPLY_FOR_NIC, $application->fresh()->status);
-        $this->assertSame(PersonStatus::APPLY_FOR_NIC, $spouse->fresh()->post_approval_status);
-    }
 
     public function test_the_cor_steps_are_the_applications_alone(): void
     {
@@ -732,80 +474,7 @@ class CipPersonStatusTest extends TestCase
         $this->assertSame(PersonStatus::APART_CLOSED, $spouse->fresh()->post_approval_apart);
     }
 
-    /**
-     * The other order: everybody else is ready first, and the hold-out is
-     * denied afterwards.
-     *
-     * No document is left to judge by then, so no verdict would ever tell
-     * the application its package is ready. The outcome itself has to, or
-     * the file sits at Approved over a family that all reads Apply for COR.
-     * Taking the outcome back is the same question the other way round.
-     */
-    public function test_denying_the_hold_out_moves_the_ready_family_on_and_taking_it_back_returns_them(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse, $child] = $this->family($staff);
-        $this->approve($application, $staff);
 
-        $this->ready($application, $main, $staff);
-        $this->ready($application, $child, $staff);
-        $this->assertSame(Status::POST_APPROVED, $application->fresh()->status);
-
-        $this->move($staff, $spouse, PersonStatus::POST_DENIED)
-            ->assertOk()
-            ->assertJsonPath('application.status', Status::APPLY_FOR_COR)
-            ->assertJsonPath('application.applicant.status', PersonStatus::APPLY_FOR_COR);
-
-        $this->assertSame(Status::APPLY_FOR_COR, $application->fresh()->status);
-        Mail::assertQueued(Postcard::class, fn (Postcard $mail) => str_contains((string) $mail->subjectLine, 'APPLY FOR COR'));
-
-        // Back in step, with papers still owed: the unconfirmed file is no
-        // longer ready, and says so.
-        $this->move($staff, $spouse, PersonStatus::POST_APPROVED)
-            ->assertOk()
-            ->assertJsonPath('application.status', Status::POST_APPROVED);
-
-        [$application, $main, $spouse] = $this->reread($application);
-        $this->assertSame(Status::POST_APPROVED, $application->status);
-        $this->assertSame(PersonStatus::POST_APPROVED, $spouse->post_approval_status);
-        $this->assertSame(PersonStatus::APPLY_FOR_COR, $main->post_approval_status);
-    }
-
-    /**
-     * Somebody who owes nothing has no documents to speak for them.
-     *
-     * A sponsor is on the file and is asked for no COR papers. "Every
-     * document accepted" is true of none, and must not stand them at Apply
-     * for COR ahead of a family that is still filing.
-     */
-    public function test_a_person_who_owes_nothing_wears_the_files_own_label(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse, $child] = $this->family($staff);
-
-        $sponsor = CipPerson::create([
-            'application_id' => $application->id,
-            'role' => CipPerson::ROLE_SPONSOR,
-            'first_name' => 'Karim',
-            'last_name' => 'Haddad',
-            'date_of_birth' => now()->subYears(66),
-        ]);
-        PostApproval::prepare($application->fresh(), $staff);
-
-        $this->assertCount(0, $this->slots($application, $sponsor, Pack::COR, false));
-
-        $this->ready($application, $main, $staff);
-        $this->assertSame(PersonStatus::APPLY_FOR_COR, $main->fresh()->post_approval_status);
-        $this->assertSame(PersonStatus::POST_APPROVAL, $sponsor->fresh()->post_approval_status);
-
-        $this->ready($application, $spouse, $staff);
-        $this->ready($application, $child, $staff);
-
-        $this->assertSame(Status::APPLY_FOR_COR, $application->fresh()->status);
-        $this->assertSame(PersonStatus::APPLY_FOR_COR, $sponsor->fresh()->post_approval_status);
-    }
 
     /**
      * Taken back, a person stands where their own documents put them, not
@@ -838,81 +507,7 @@ class CipPersonStatusTest extends TestCase
         $this->assertNull($spouse->fresh()->post_approval_apart);
     }
 
-    public function test_a_person_can_be_pulled_back_into_step_with_the_file(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse] = $this->atApplyForNic($staff);
 
-        // An outcome taken back: they stand where the file stands again.
-        $this->move($staff, $spouse, PersonStatus::POST_DENIED)->assertOk();
-
-        $body = $this->actingAs($staff)->getJson('/portal/cip/applications/'.$application->uuid)->json('application');
-        $offered = collect($body['dependents'])->firstWhere('id', $spouse->uuid)['availableStatusOverrides'];
-        $this->assertSame([PersonStatus::APPLY_FOR_NIC], array_column($offered, 'value'));
-
-        $this->move($staff, $spouse, PersonStatus::APPLY_FOR_NIC)->assertOk();
-        $this->assertNull($spouse->fresh()->post_approval_apart);
-        $this->assertSame(PersonStatus::APPLY_FOR_NIC, $spouse->fresh()->post_approval_status);
-
-        // A step recorded for them alone, taken back.
-        $this->ready($application, $main, $staff, Pack::NIC);
-        $this->move($staff, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])->assertOk();
-        $this->move($staff, $main, PersonStatus::NIC_RECEIVED, ['date' => '2026-08-25'])->assertOk();
-        $this->move($staff, $main, PersonStatus::APPLY_FOR_PASSPORT)->assertOk();
-
-        $body = $this->actingAs($staff)->getJson('/portal/cip/applications/'.$application->uuid)->json('application');
-        $this->assertSame(
-            [PersonStatus::APPLY_FOR_NIC, PersonStatus::PENDING_NIC, PersonStatus::NIC_RECEIVED],
-            array_column($body['applicant']['availableStatusOverrides'], 'value'),
-        );
-
-        $this->move($staff, $main, PersonStatus::PENDING_NIC)
-            ->assertOk()
-            ->assertJsonPath('application.applicant.status', PersonStatus::PENDING_NIC);
-
-        $this->assertSame(['nic_submitted' => '2026-08-22'], $main->fresh()->post_approval_dates);
-
-        $lines = array_column(Timeline::for($application->fresh(), $staff), 'what');
-        $this->assertContains($staff->name.' pulled ASEM HADDAD back to Pending NIC', $lines);
-
-        // But never below where the application itself stands.
-        $this->move($staff, $main, PersonStatus::APPLY_FOR_COR)->assertStatus(422);
-    }
-
-    /**
-     * A person who went ahead on their own still answers for a paper of
-     * theirs sent back in the pack the file is collecting.
-     */
-    public function test_a_person_ahead_reads_updates_required_when_their_paper_is_sent_back(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse] = $this->atApplyForNic($staff);
-
-        $this->ready($application, $main, $staff, Pack::NIC);
-        $this->move($staff, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])->assertOk();
-
-        $r3 = $this->slots($application, $main, Pack::NIC)->firstWhere('type', NicRequirements::R3_FORM);
-        $this->actingAs($staff)
-            ->postJson('/portal/cip/documents/'.$r3->uuid.'/request-changes', ['comment' => 'The witness has not signed.'])
-            ->assertOk();
-
-        // The file is Updates Required, and so is the person whose paper it was.
-        $this->assertSame(Status::UPDATE_REQUIRED, $application->fresh()->status);
-        $this->assertSame(PersonStatus::UPDATE_REQUIRED, $main->fresh()->post_approval_status);
-        $this->assertSame(PersonStatus::APPLY_FOR_NIC, $spouse->fresh()->post_approval_status);
-
-        // NIC received is not theirs to record while that stands.
-        $this->move($staff, $main, PersonStatus::NIC_RECEIVED, ['date' => '2026-08-25'])->assertStatus(422);
-
-        // Replaced and accepted: back where their own date had put them.
-        $this->file($main->fresh(), $r3->fresh(), $staff);
-        $this->actingAs($staff)->postJson('/portal/cip/documents/'.$r3->uuid.'/approve')->assertOk();
-
-        $this->assertSame(PersonStatus::PENDING_NIC, $main->fresh()->post_approval_status);
-        $this->assertSame(Status::APPLY_FOR_NIC, $application->fresh()->status);
-    }
 
     /** Somebody's part of the file finished or withdrawn, with no refusal. */
     public function test_a_person_can_be_closed_on_their_own_without_being_denied(): void
@@ -931,419 +526,19 @@ class CipPersonStatusTest extends TestCase
         $this->assertSame(PersonStatus::POST_APPROVAL, $main->fresh()->post_approval_status);
     }
 
-    /**
-     * The last person still on the file's step is set apart: everybody who
-     * is left has already moved on, so the file goes after them.
-     */
-    public function test_setting_the_last_straggler_apart_lets_the_file_follow_the_rest(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse] = $this->atApplyForNic($staff);
 
-        $this->ready($application, $main, $staff, Pack::NIC);
-        $this->move($staff, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])->assertOk();
-        $this->assertSame(Status::APPLY_FOR_NIC, $application->fresh()->status);
 
-        $this->move($staff, $spouse, PersonStatus::POST_DENIED)
-            ->assertOk()
-            ->assertJsonPath('application.status', Status::PENDING_NIC);
 
-        $this->assertSame('2026-08-22', $application->fresh()->nic_submitted_at->toDateString());
-    }
 
-    /**
-     * Denied, the family's package confirmed without them, and then the
-     * denial taken back: the one way a person could ride past the COR step
-     * on documents nobody accepted. There is no way back into a confirmed
-     * package for somebody whose own papers were not in it.
-     */
-    public function test_a_person_set_apart_cannot_rejoin_a_package_confirmed_without_their_documents(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse, $child] = $this->family($staff);
 
-        $this->move($staff, $spouse, PersonStatus::POST_DENIED)->assertOk();
-        $this->ready($application, $main, $staff);
-        $this->ready($application, $child, $staff);
-        $this->assertSame(Status::APPLY_FOR_COR, $application->fresh()->status);
 
-        // Before the package is confirmed she may still be taken back.
-        $body = $this->actingAs($staff)->getJson('/portal/cip/applications/'.$application->uuid)->json('application');
-        $this->assertNotEmpty(collect($body['dependents'])->firstWhere('id', $spouse->uuid)['availableStatusOverrides']);
 
-        Confirmation::confirm($application->fresh(), $this->contactOn($application, $staff));
-        Stages::record($application->fresh(), $staff, Stages::COR_SUBMITTED, Carbon::parse('2026-08-20'));
 
-        $body = $this->actingAs($staff)->getJson('/portal/cip/applications/'.$application->uuid)->json('application');
-        $this->assertSame([], collect($body['dependents'])->firstWhere('id', $spouse->uuid)['availableStatusOverrides']);
 
-        $message = $this->move($staff, $spouse, PersonStatus::PENDING_COR)
-            ->assertStatus(422)
-            ->json('message');
-
-        $this->assertStringContainsString('cannot rejoin this application', $message);
-        $this->assertSame(PersonStatus::POST_DENIED, $spouse->fresh()->post_approval_status);
-        $this->assertSame(PersonStatus::PENDING_COR, $main->fresh()->post_approval_status);
-    }
-
-    /**
-     * The same door one pack later. Set apart at Apply for NIC with nothing
-     * filed, the family's NIC goes in without her, and she cannot then be
-     * put back on Pending NIC with an R3 form nobody ever saw.
-     */
-    public function test_a_person_set_apart_cannot_rejoin_after_the_nic_went_in_without_their_documents(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse] = $this->atApplyForNic($staff);
-
-        $this->ready($application, $main, $staff, Pack::NIC);
-        $this->move($staff, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])->assertOk();
-        $this->move($staff, $spouse, PersonStatus::POST_DENIED)
-            ->assertOk()
-            ->assertJsonPath('application.status', Status::PENDING_NIC);
-
-        $this->assertSame(Pack::NIC, $spouse->fresh()->post_approval_missed);
-
-        $body = $this->actingAs($staff)->getJson('/portal/cip/applications/'.$application->uuid)->json('application');
-        $this->assertSame([], collect($body['dependents'])->firstWhere('id', $spouse->uuid)['availableStatusOverrides']);
-
-        $this->move($staff, $spouse, PersonStatus::PENDING_NIC)
-            ->assertStatus(422)
-            ->assertJsonFragment(['message' => 'AMIRA HADDAD cannot rejoin this application; it has moved on without their documents.']);
-        $this->assertSame(PersonStatus::POST_DENIED, $spouse->fresh()->post_approval_status);
-    }
-
-    /**
-     * Only somebody apart AT the hand-over missed it. An outcome pressed by
-     * mistake on a person who was in the package can be taken straight back,
-     * though the confirmed package has frozen their slots since.
-     */
-    public function test_an_outcome_set_after_the_package_went_can_still_be_taken_back(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse, $child] = $this->family($staff);
-
-        foreach ([$main, $spouse, $child] as $person) {
-            $this->ready($application, $person, $staff);
-        }
-        Confirmation::confirm($application->fresh(), $this->contactOn($application, $staff));
-        Stages::record($application->fresh(), $staff, Stages::COR_SUBMITTED, Carbon::parse('2026-08-20'));
-
-        $this->move($staff, $spouse, PersonStatus::CLOSED)->assertOk();
-        $this->assertNull($spouse->fresh()->post_approval_missed);
-
-        $this->move($staff, $spouse, PersonStatus::PENDING_COR)
-            ->assertOk();
-        $this->assertSame(PersonStatus::PENDING_COR, $spouse->fresh()->post_approval_status);
-        $this->assertNull($spouse->fresh()->post_approval_apart);
-    }
-
-    /**
-     * A lift refused on the day is made when what refused it clears.
-     *
-     * The last person with NIC papers is recorded while somebody else has
-     * an optional paper still unread: the application's own gate says no,
-     * rightly, and the person's step stands. Once that paper is accepted
-     * nothing is left to hold the file, and it goes after its people.
-     */
-    public function test_the_application_follows_its_people_once_what_held_it_back_clears(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse] = $this->atApplyForNic($staff);
-
-        $this->ready($application, $main, $staff, Pack::NIC);
-        $this->ready($application, $spouse, $staff, Pack::NIC);
-        $this->move($staff, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])->assertOk();
-
-        // An optional NIC paper of his arrives and is not yet read.
-        $optional = $this->slots($application, $main, Pack::NIC, false)->firstWhere('required', false);
-        $this->assertNotNull($optional);
-        $this->file($main->fresh(), $optional, $staff);
-
-        $this->move($staff, $spouse, PersonStatus::PENDING_NIC, ['date' => '2026-08-24'])->assertOk();
-        $this->assertSame(PersonStatus::PENDING_NIC, $spouse->fresh()->post_approval_status);
-        $this->assertSame(Status::APPLY_FOR_NIC, $application->fresh()->status);
-
-        $this->actingAs($staff)->postJson('/portal/cip/documents/'.$optional->uuid.'/approve')->assertOk();
-
-        $fresh = $application->fresh();
-        $this->assertSame(Status::PENDING_NIC, $fresh->status);
-        $this->assertSame('2026-08-24', $fresh->nic_submitted_at->toDateString());
-        // The file following is the system's, not whoever accepted the paper.
-        $this->assertDatabaseHas('cip_events', [
-            'application_id' => $application->id,
-            'action' => CipEvent::ACTION_NIC_SUBMITTED,
-            'actor_id' => null,
-        ]);
-    }
-
-    /**
-     * The other thing that refuses a lift: the file standing on Updates
-     * Required when the last person is recorded. It has no step of its own
-     * there, and takes it once the paper is put right.
-     */
-    public function test_the_application_follows_its_people_after_coming_off_updates_required(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse] = $this->atApplyForNic($staff);
-
-        $this->ready($application, $main, $staff, Pack::NIC);
-        $this->ready($application, $spouse, $staff, Pack::NIC);
-        $this->move($staff, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])->assertOk();
-
-        $r3 = $this->slots($application, $main, Pack::NIC)->firstWhere('type', NicRequirements::R3_FORM);
-        $this->actingAs($staff)
-            ->postJson('/portal/cip/documents/'.$r3->uuid.'/request-changes', ['comment' => 'The witness has not signed.'])
-            ->assertOk();
-        $this->assertSame(Status::UPDATE_REQUIRED, $application->fresh()->status);
-
-        // The spouse has nothing wrong and can still be recorded.
-        $this->move($staff, $spouse, PersonStatus::PENDING_NIC, ['date' => '2026-08-24'])->assertOk();
-        $this->assertSame(Status::UPDATE_REQUIRED, $application->fresh()->status);
-
-        $this->file($main->fresh(), $r3->fresh(), $staff);
-        $this->actingAs($staff)->postJson('/portal/cip/documents/'.$r3->uuid.'/approve')->assertOk();
-
-        $fresh = $application->fresh();
-        $this->assertSame(Status::PENDING_NIC, $fresh->status);
-        $this->assertSame('2026-08-24', $fresh->nic_submitted_at->toDateString());
-        $this->assertSame(PersonStatus::PENDING_NIC, $main->fresh()->post_approval_status);
-    }
-
-    /**
-     * A page of records for the offline copy is built the way a table row
-     * is: each person's next step offered, their documents not counted.
-     */
-    public function test_the_offline_sync_carries_each_persons_status_without_counting_documents(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main] = $this->atApplyForNic($staff);
-
-        $record = collect($this->actingAs($staff)
-            ->getJson('/portal/cip/applications/sync')
-            ->assertOk()
-            ->json('applications'))->firstWhere('id', $application->uuid);
-
-        $this->assertNotNull($record);
-        $this->assertSame(PersonStatus::APPLY_FOR_NIC, $record['applicant']['status']);
-        $this->assertSame('Apply for NIC', $record['applicant']['statusLabel']);
-        // Offered here although nothing is filed; the write is what judges.
-        $this->assertContains(PersonStatus::PENDING_NIC, array_column($record['applicant']['availableStatuses'], 'value'));
-        $this->move($staff, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])->assertStatus(422);
-    }
-
-    /**
-     * A passport paper sent back while the family was still on its NIC is
-     * the file's business the moment the file reaches the passport step.
-     */
-    public function test_a_file_arriving_at_a_collecting_step_reads_what_is_already_waiting_there(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse] = $this->atApplyForNic($staff);
-
-        $this->ready($application, $main, $staff, Pack::NIC);
-        $this->ready($application, $spouse, $staff, Pack::NIC);
-        $this->move($staff, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])->assertOk();
-        $this->move($staff, $main, PersonStatus::NIC_RECEIVED, ['date' => '2026-08-25'])->assertOk();
-        $this->move($staff, $main, PersonStatus::APPLY_FOR_PASSPORT)->assertOk();
-
-        $epp = $this->slots($application, $main->fresh(), Pack::PASSPORT)->firstWhere('type', PassportRequirements::EPP_FORM);
-        $this->file($main->fresh(), $epp, $staff);
-        $this->actingAs($staff)
-            ->postJson('/portal/cip/documents/'.$epp->uuid.'/request-changes', ['comment' => 'Section 13 is not stamped.'])
-            ->assertOk();
-        $this->assertSame(Status::APPLY_FOR_NIC, $application->fresh()->status);
-
-        // The rest of the family catches up through the application's own dates.
-        Stages::record($application->fresh(), $staff, Stages::NIC_SUBMITTED, Carbon::parse('2026-08-26'));
-        Stages::record($application->fresh(), $staff, Stages::NIC_RECEIVED, Carbon::parse('2026-08-28'));
-        Engine::apply($application->fresh(), Status::APPLY_FOR_PASSPORT, $staff);
-
-        $this->assertSame(Status::UPDATE_REQUIRED, $application->fresh()->status);
-        $this->assertSame(PersonStatus::UPDATE_REQUIRED, $main->fresh()->post_approval_status);
-        $this->assertSame(PersonStatus::APPLY_FOR_PASSPORT, $spouse->fresh()->post_approval_status);
-    }
-
-    /** Every passport step for one person, with the file following the last of them. */
-    public function test_a_persons_passport_steps_run_to_closed_and_the_file_closes_after_everyone(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse, $child] = $this->atApplyForNic($staff);
-
-        $this->ready($application, $main, $staff, Pack::NIC);
-        $this->ready($application, $spouse, $staff, Pack::NIC);
-        Stages::record($application->fresh(), $staff, Stages::NIC_SUBMITTED, Carbon::parse('2026-08-22'));
-        Stages::record($application->fresh(), $staff, Stages::NIC_RECEIVED, Carbon::parse('2026-08-23'));
-        Engine::apply($application->fresh(), Status::APPLY_FOR_PASSPORT, $staff);
-
-        [$application, $main, $spouse, $child] = $this->reread($application);
-        $people = [$main, $spouse, $child];
-
-        foreach ($people as $person) {
-            $this->ready($application, $person, $staff, Pack::PASSPORT);
-        }
-
-        $walk = [
-            PersonStatus::PENDING_PASSPORT => '2026-09-01',
-            PersonStatus::PASSPORT_RECEIVED => '2026-09-10',
-            PersonStatus::PASSPORT_DELIVERED => '2026-09-12',
-        ];
-
-        // The first two all the way; the file stays for the third.
-        foreach ([$main, $spouse] as $person) {
-            foreach ($walk as $to => $date) {
-                $this->move($staff, $person, $to, ['date' => $date])->assertOk();
-            }
-            $this->assertSame(PersonStatus::PASSPORT_DELIVERED, $person->fresh()->post_approval_status);
-            // Closed by a delivery date, not set apart.
-            $this->assertNull($person->fresh()->post_approval_apart);
-        }
-        $this->assertSame(Status::APPLY_FOR_PASSPORT, $application->fresh()->status);
-
-        foreach ($walk as $to => $date) {
-            $this->move($staff, $child, $to, ['date' => '2026-09-2'.substr($date, -1)])->assertOk();
-        }
-
-        $fresh = $application->fresh();
-        $this->assertSame(Status::PASSPORT_DELIVERED, $fresh->status);
-        $this->assertSame('2026-09-21', $fresh->passport_submitted_at->toDateString());
-        $this->assertSame('2026-09-22', $fresh->passport_delivered_at->toDateString());
-    }
-
-    /**
-     * The checklist changes with no document judged: a dependant is added
-     * on Edit application while the file stands on an unconfirmed Apply for
-     * COR. It can no longer say every document is ready, and does not.
-     */
-    public function test_an_unconfirmed_apply_for_cor_steps_back_when_somebody_new_owes_documents(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse, $child] = $this->family($staff);
-
-        foreach ([$main, $spouse, $child] as $person) {
-            $this->ready($application, $person, $staff);
-        }
-        $this->assertSame(Status::APPLY_FOR_COR, $application->fresh()->status);
-
-        CipPerson::create([
-            'application_id' => $application->id,
-            'role' => CipPerson::ROLE_DEPENDENT,
-            'relationship' => CipPerson::RELATIONSHIP_QUALIFIED,
-            'first_name' => 'Sami',
-            'last_name' => 'Haddad',
-            'date_of_birth' => now()->subYears(19),
-        ]);
-
-        // Opening the file is enough: that is when the new checklist appears.
-        $body = $this->actingAs($staff)
-            ->getJson('/portal/cip/applications/'.$application->uuid)
-            ->assertOk()
-            ->json('application');
-
-        $this->assertSame(Status::POST_APPROVAL, $body['status']);
-        $this->assertSame(Status::POST_APPROVAL, $application->fresh()->status);
-        // The three who are ready still say so; the newcomer is collecting.
-        $this->assertSame(PersonStatus::APPLY_FOR_COR, $main->fresh()->post_approval_status);
-        $sami = CipPerson::query()->where('first_name', 'SAMI')->first();
-        $this->assertSame(PersonStatus::POST_APPROVAL, $sami->post_approval_status);
-    }
 
     /* ── the lane's decision and the label a file collects under ─────── */
 
-    /**
-     * Undoing the lane's decision takes the decision with it.
-     *
-     * A file pulled from Approved back to Post-Approval used to keep the
-     * approval on its row, so its people went on reading Approved under a
-     * chip that said Post-Approval, and the next paper sent back and
-     * replaced walked the file to Approved again with nobody having decided
-     * anything.
-     */
-    public function test_pulling_an_approved_file_back_to_post_approval_undoes_the_decision(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse] = $this->family($staff);
-        // The Unit's grant, on the trail the way the decision verb leaves it.
-        Engine::record($application, CipEvent::ACTION_DECISION_RECORDED, $staff, [
-            'decision' => Status::GRANTED,
-            'decidedAt' => '2026-07-14',
-        ]);
-        $this->approve($application, $staff);
-        $this->assertSame(Status::POST_APPROVED, $application->fresh()->decision);
 
-        $this->actingAs($staff)
-            ->postJson('/portal/cip/applications/'.$application->uuid.'/status', [
-                'status' => Status::POST_APPROVAL,
-                'note' => 'The approval was recorded on the wrong file.',
-            ])
-            ->assertOk()
-            ->assertJsonPath('application.status', Status::POST_APPROVAL);
-
-        // Everybody reads what the file reads again …
-        $this->assertSame(PersonStatus::POST_APPROVAL, $main->fresh()->post_approval_status);
-        $this->assertSame(PersonStatus::POST_APPROVAL, $spouse->fresh()->post_approval_status);
-        // … and the lane's approval is off the row, with the trail saying
-        // so: what stands there again is the grant it held before.
-        $this->assertSame(CipApplication::DECISION_GRANTED, $application->fresh()->decision);
-        $this->assertSame('2026-07-14', $application->fresh()->decided_at->toDateString());
-        $undo = CipEvent::query()
-            ->where('application_id', $application->id)
-            ->where('action', CipEvent::ACTION_STATUS_CHANGED)
-            ->where('to_status', Status::POST_APPROVAL)
-            ->orderByDesc('id')
-            ->first();
-        $this->assertSame(Status::POST_APPROVED, $undo->meta['clearedDecision'] ?? null);
-
-        // A paper sent back and replaced brings it back to Post-Approval.
-        $slot = $this->slots($application, $spouse, Pack::COR)->first();
-        $this->file($spouse, $slot, $staff);
-        $this->actingAs($staff)
-            ->postJson('/portal/cip/documents/'.$slot->uuid.'/request-changes', ['comment' => 'Not legible.'])
-            ->assertOk();
-        $this->assertSame(Status::UPDATE_REQUIRED, $application->fresh()->status);
-        $this->file($spouse->fresh(), $slot->fresh(), $staff);
-
-        $this->assertSame(Status::POST_APPROVAL, $application->fresh()->status);
-        $this->assertSame(PersonStatus::POST_APPROVAL, $main->fresh()->post_approval_status);
-    }
-
-    public function test_a_decided_file_on_updates_required_is_not_offered_post_approval_as_its_next_step(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, , $spouse] = $this->family($staff);
-        $this->approve($application, $staff);
-
-        $slot = $this->slots($application, $spouse, Pack::COR)->first();
-        $this->file($spouse, $slot, $staff);
-        $this->actingAs($staff)
-            ->postJson('/portal/cip/documents/'.$slot->uuid.'/request-changes', ['comment' => 'Not legible.'])
-            ->assertOk();
-
-        $fresh = $application->fresh();
-        $this->assertSame(Status::UPDATE_REQUIRED, $fresh->status);
-        $this->assertNotContains(Status::POST_APPROVAL, Engine::availableTransitions($fresh, $staff));
-
-        // An undecided one still is: Post-Approval is its collecting label.
-        [$undecided, , $other] = $this->family($staff);
-        $slot = $this->slots($undecided, $other, Pack::COR)->first();
-        $this->file($other, $slot, $staff);
-        $this->actingAs($staff)
-            ->postJson('/portal/cip/documents/'.$slot->uuid.'/request-changes', ['comment' => 'Not legible.'])
-            ->assertOk();
-        $this->assertContains(Status::POST_APPROVAL, Engine::availableTransitions($undecided->fresh(), $staff));
-    }
 
     /* ── the day the rules arrive ───────────────────────────────────── */
 
@@ -1403,69 +598,6 @@ class CipPersonStatusTest extends TestCase
     }
 
 
-    /**
-     * What the deploy finds: a file the old rules left standing at Approved
-     * with every paper already accepted, and people on the old vocabulary.
-     *
-     * Nothing is left to judge on it, so nothing would ever move it. The
-     * one pass that settles people also walks that file, and the provider
-     * is told to confirm, as on the day it should have happened.
-     */
-    public function test_the_settle_pass_moves_a_file_left_stranded_at_approved(): void
-    {
-        Mail::fake();
-        $staff = $this->staff();
-        [$application, $main, $spouse, $child] = $this->family($staff);
-
-        foreach ([$main, $spouse, $child] as $person) {
-            $this->ready($application, $person, $staff);
-        }
-
-        // Put back the way the old code left it: at Approved, deaf to the
-        // accepted checklist, everybody on a status nothing ever moved.
-        $application->fresh()->forceFill([
-            'status' => Status::POST_APPROVED,
-            'decision' => Status::POST_APPROVED,
-        ])->saveQuietly();
-        CipPerson::query()->where('application_id', $application->id)->update(['post_approval_status' => null]);
-
-        // A second file somebody set to Updates Required by hand, with no
-        // paper sent back, and a third already closed.
-        [$manual] = $this->family($staff);
-        Engine::apply($manual->fresh(), Status::UPDATE_REQUIRED, $staff);
-        [$closed] = $this->family($staff);
-        $closed->forceFill(['status' => Status::CLOSED, 'updated_at' => '2026-01-05 10:00:00'])->saveQuietly();
-        CipPerson::query()->where('application_id', $closed->id)->update(['post_approval_status' => null]);
-
-        Mail::fake();
-
-        $this->artisan('cip:settle-people')->assertSuccessful();
-
-        [$application, $main, $spouse, $child] = $this->reread($application);
-        $this->assertSame(Status::APPLY_FOR_COR, $application->status);
-        foreach ([$main, $spouse, $child] as $person) {
-            $this->assertSame(PersonStatus::APPLY_FOR_COR, $person->post_approval_status);
-        }
-        Mail::assertQueued(Postcard::class, fn (Postcard $mail) => str_contains((string) $mail->subjectLine, 'APPLY FOR COR')
-            && str_contains((string) $mail->subjectLine, $application->displayNumber()));
-
-        // A status somebody chose is not second-guessed by the pass …
-        $this->assertSame(Status::UPDATE_REQUIRED, $manual->fresh()->status);
-        // … and a finished file gets its people's status without being
-        // stamped as changed today.
-        $this->assertSame(Status::CLOSED, $closed->fresh()->status);
-        $this->assertSame('2026-01-05', $closed->fresh()->updated_at->toDateString());
-        $this->assertSame(
-            [PersonStatus::CLOSED],
-            CipPerson::query()->where('application_id', $closed->id)->pluck('post_approval_status')->unique()->values()->all(),
-        );
-
-        // Nothing left to do the second time.
-        Mail::fake();
-        $this->artisan('cip:settle-people')->assertSuccessful();
-        Mail::assertNothingQueued();
-        $this->assertSame(Status::APPLY_FOR_COR, $application->fresh()->status);
-    }
 
     /**
      * The schema migration's own three updates, and its way back.
@@ -1602,30 +734,6 @@ class CipPersonStatusTest extends TestCase
         $this->assertNull($main->fresh()->post_approval_apart);
     }
 
-    public function test_a_reviewing_officer_records_a_persons_step_but_only_an_administrator_takes_it_back(): void
-    {
-        Mail::fake();
-        $admin = $this->staff();
-        $officer = $this->staff(Role::REVIEWING_OFFICER);
-        [$application, $main] = $this->atApplyForNic($admin);
-        \App\Support\Cip\Assignments::assign($application->fresh(), $officer, $admin);
-
-        $this->ready($application, $main, $admin, Pack::NIC);
-
-        $this->move($officer, $main, PersonStatus::PENDING_NIC, ['date' => '2026-08-22'])
-            ->assertOk()
-            ->assertJsonPath('application.applicant.status', PersonStatus::PENDING_NIC);
-
-        // Taking a step back is an override: the administrator's alone.
-        $this->move($officer, $main, PersonStatus::APPLY_FOR_NIC)->assertForbidden();
-        $this->assertNotNull($main->fresh()->post_approval_dates);
-
-        $this->move($admin, $main, PersonStatus::APPLY_FOR_NIC)
-            ->assertOk()
-            ->assertJsonPath('application.applicant.status', PersonStatus::APPLY_FOR_NIC);
-
-        $this->assertNull($main->fresh()->post_approval_dates);
-    }
 
     /* ── the optional file that rides with a move ───────────────────── */
 
@@ -1728,5 +836,177 @@ class CipPersonStatusTest extends TestCase
         $this->assertSame(PersonStatus::POST_APPROVAL, $main->fresh()->post_approval_status);
         $this->assertNull($main->fresh()->post_approval_apart);
         $this->assertSame(0, FileItem::query()->where('name', 'notes.docx')->count());
+    }
+
+    /* ── dependants walk on their own (2026-12-02) ─────────────────── */
+
+    public function test_the_application_reaches_apply_for_cor_on_the_main_applicants_documents_alone(): void
+    {
+        $staff = $this->staff();
+        [$application, $main, $spouse, $child] = $this->family($staff);
+        $this->approve($application, $staff);
+
+        $this->ready($application, $main, $staff);
+
+        [$application, $main, $spouse, $child] = $this->reread($application);
+        $this->assertSame(Status::APPLY_FOR_COR, $application->status, 'the dependants do not hold the file');
+        $this->assertSame(PersonStatus::POST_APPROVED, $spouse->post_approval_status);
+        $this->assertSame(PersonStatus::POST_APPROVED, $child->post_approval_status);
+    }
+
+    public function test_moving_the_application_does_not_move_a_dependant(): void
+    {
+        $staff = $this->staff();
+        [$application, $main, $spouse] = $this->family($staff);
+        $this->approve($application, $staff);
+        $this->ready($application, $main, $staff);
+
+        Confirmation::confirm($application->fresh(), $this->contactOn($application, $staff));
+        Stages::record($application->fresh(), $staff, Stages::COR_SUBMITTED, Carbon::parse('2026-08-20'));
+        Stages::record($application->fresh(), $staff, Stages::COR_RECEIVED, Carbon::parse('2026-08-21'));
+
+        [$application, $main, $spouse] = $this->reread($application);
+        $this->assertSame(Status::COR_RECEIVED, $application->status);
+        $this->assertSame(PersonStatus::COR_RECEIVED, $main->post_approval_status, 'the main applicant is the file');
+        $this->assertSame(PersonStatus::POST_APPROVED, $spouse->post_approval_status, 'a dependant stays on their own step');
+    }
+
+    public function test_a_dependants_paper_sent_back_puts_only_them_on_updates_required(): void
+    {
+        $staff = $this->staff();
+        [$application, $main, $spouse, $child] = $this->family($staff);
+        $this->approve($application, $staff);
+
+        $slot = $this->slots($application, $spouse, Pack::COR)->first();
+        $this->file($spouse, $slot, $staff);
+        $this->actingAs($staff)
+            ->postJson('/portal/cip/documents/'.$slot->uuid.'/request-changes', ['comment' => 'The notary stamp is not legible.'])
+            ->assertOk();
+
+        [$application, $main, $spouse, $child] = $this->reread($application);
+        $this->assertSame(Status::POST_APPROVED, $application->status, 'the file is not held by a dependant\'s paper');
+        $this->assertSame(PersonStatus::UPDATE_REQUIRED, $spouse->post_approval_status);
+        $this->assertSame(PersonStatus::POST_APPROVED, $child->post_approval_status);
+    }
+
+    public function test_a_dependant_records_their_own_cor_steps_with_their_own_dates(): void
+    {
+        $staff = $this->staff();
+        [$application, $main, $spouse] = $this->family($staff);
+        $this->approve($application, $staff);
+        $this->ready($application, $spouse, $staff);
+
+        $this->assertSame(PersonStatus::APPLY_FOR_COR, $this->reread($application)[2]->post_approval_status);
+
+        $this->move($staff, $spouse, PersonStatus::PENDING_COR, ['date' => '2026-09-01'])->assertOk();
+        $this->move($staff, $spouse, PersonStatus::COR_RECEIVED, ['date' => '2026-09-15'])->assertOk();
+
+        [$application, $main, $spouse] = $this->reread($application);
+        $this->assertSame(PersonStatus::COR_RECEIVED, $spouse->post_approval_status);
+        $this->assertSame(Status::POST_APPROVED, $application->status, 'the file did not follow');
+        $this->assertSame(PersonStatus::POST_APPROVED, $main->post_approval_status);
+
+        $dates = PersonStatus::datesPayload($spouse);
+        $this->assertSame('2026-09-01', $dates['corSubmittedAt']);
+        $this->assertSame('2026-09-15', $dates['corReceivedAt']);
+
+        // Shown on the record, with the person's own buttons.
+        $record = $this->actingAs($staff)->getJson('/portal/cip/applications/'.$application->uuid)->assertOk()->json('application');
+        $shown = collect($record['dependents'])->firstWhere('id', $spouse->uuid);
+        $this->assertSame('2026-09-15', $shown['statusDates']['corReceivedAt']);
+        $this->assertTrue($shown['statusIndependent']);
+        $this->assertContains(PersonStatus::APPLY_FOR_NIC, array_column($shown['availableStatuses'], 'value'));
+    }
+
+    public function test_a_dependants_cor_submission_waits_for_their_own_documents(): void
+    {
+        $staff = $this->staff();
+        [$application, $main, $spouse] = $this->family($staff);
+        $this->approve($application, $staff);
+
+        $this->move($staff, $spouse, PersonStatus::PENDING_COR, ['date' => '2026-09-01'])->assertStatus(422);
+        $this->assertSame(PersonStatus::POST_APPROVED, $this->reread($application)[2]->post_approval_status);
+    }
+
+    public function test_a_dependants_nic_papers_open_on_their_own_cor_and_their_cor_papers_lock_on_their_own_submission(): void
+    {
+        $staff = $this->staff();
+        [$application, $main, $spouse] = $this->family($staff);
+        $this->approve($application, $staff);
+        $this->ready($application, $spouse, $staff);
+
+        $corSlot = $this->slots($application, $spouse, Pack::COR)->first();
+        $mainSlot = $this->slots($application, $main, Pack::COR)->first();
+        $this->assertFalse(Package::locksDocument($corSlot->fresh()));
+
+        $this->walkTo($spouse->fresh(), PersonStatus::APPLY_FOR_NIC, $staff);
+
+        $this->assertTrue(Package::locksDocument($corSlot->fresh()), 'their COR papers froze with their own submission');
+        $this->assertFalse(Package::locksDocument($mainSlot->fresh()), 'the main applicant\'s did not');
+        $this->assertNotEmpty($this->slots($application, $spouse->fresh(), Pack::NIC), 'their NIC papers are open');
+        $this->assertEmpty($this->slots($application, $main->fresh(), Pack::NIC), 'the main applicant\'s are not');
+        $this->assertSame(PersonStatus::APPLY_FOR_NIC, $this->reread($application)[2]->post_approval_status);
+    }
+
+    public function test_the_main_applicant_has_no_buttons_of_their_own_and_a_dependant_has_theirs(): void
+    {
+        $staff = $this->staff();
+        [$application, $main, $spouse] = $this->family($staff);
+        $this->approve($application, $staff);
+        $this->ready($application, $spouse, $staff);
+        [$application, $main, $spouse] = $this->reread($application);
+
+        $this->assertSame([], PersonStatus::availableTransitions($main->setRelation('application', $application), $staff));
+        $this->assertContains(
+            PersonStatus::PENDING_COR,
+            array_column(PersonStatus::availableTransitions($spouse->setRelation('application', $application), $staff), 'value'),
+        );
+    }
+
+    public function test_a_child_owed_no_nic_goes_from_their_cor_to_their_passport(): void
+    {
+        $staff = $this->staff();
+        [$application, , , $child] = $this->family($staff);
+        $this->approve($application, $staff);
+        $this->ready($application, $child, $staff);
+
+        $this->walkTo($child->fresh(), PersonStatus::APPLY_FOR_NIC, $staff);
+        $child = $this->reread($application)[3];
+        $this->assertSame(PersonStatus::COR_RECEIVED, $child->post_approval_status);
+
+        $this->move($staff, $child, PersonStatus::APPLY_FOR_PASSPORT)->assertOk();
+        $this->assertSame(PersonStatus::APPLY_FOR_PASSPORT, $this->reread($application)[3]->post_approval_status);
+        $this->assertNotEmpty($this->slots($application, $child->fresh(), Pack::PASSPORT));
+    }
+
+    public function test_dependants_on_a_live_file_keep_their_place_at_the_switch(): void
+    {
+        $staff = $this->staff();
+        [$application, $main, $spouse, $child] = $this->family($staff);
+        $this->approve($application, $staff);
+        foreach ([$main, $spouse, $child] as $person) {
+            $this->ready($application, $person, $staff);
+        }
+        Confirmation::confirm($application->fresh(), $this->contactOn($application, $staff));
+        Stages::record($application->fresh(), $staff, Stages::COR_SUBMITTED, Carbon::parse('2026-08-20'));
+        Stages::record($application->fresh(), $staff, Stages::COR_RECEIVED, Carbon::parse('2026-08-21'));
+        Engine::apply($application->fresh(), Status::APPLY_FOR_NIC, $staff);
+
+        // As the old rule left them: on the file's step, no days of their own.
+        $spouse->fresh()->forceFill(['post_approval_status' => PersonStatus::APPLY_FOR_NIC, 'post_approval_dates' => null])->save();
+        $child->fresh()->forceFill(['post_approval_status' => PersonStatus::APPLY_FOR_NIC, 'post_approval_dates' => null])->save();
+
+        $application = $application->fresh(['people']);
+        foreach ($application->people as $person) {
+            PersonStatus::seedIndependent($person->setRelation('application', $application), $application);
+        }
+        PersonStatus::settle($application->fresh());
+
+        [, , $spouse, $child] = $this->reread($application);
+        $this->assertSame(PersonStatus::APPLY_FOR_NIC, $spouse->post_approval_status, 'nobody moves at the switch');
+        $this->assertSame('2026-08-20', PersonStatus::datesPayload($spouse)['corSubmittedAt']);
+        $this->assertSame('2026-08-21', PersonStatus::datesPayload($spouse)['corReceivedAt']);
+        // The child owes no NIC: their COR is in, their passport is theirs to start.
+        $this->assertSame(PersonStatus::COR_RECEIVED, $child->post_approval_status);
     }
 }

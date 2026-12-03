@@ -748,7 +748,10 @@ class Review
             ->whereNotIn('type', AdditionalDocuments::types())
             ->whereHas('person', function (Builder $person) use ($postApproval) {
                 if ($postApproval) {
-                    $person->whereNull('post_approval_apart');
+                    $person->whereNull('post_approval_apart')
+                        // Dependants walk post-approval on their own: their
+                        // papers are theirs to submit, not the file's to wait on.
+                        ->where('role', '!=', CipPerson::ROLE_DEPENDENT);
                 }
             });
     }

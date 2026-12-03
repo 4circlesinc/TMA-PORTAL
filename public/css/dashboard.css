@@ -42289,3 +42289,30 @@ mark.tma-msg-hl,
 .tma-dash__messages-bubble--out .tma-msg-hl--yellow { background: #ffe066; }
 .tma-dash__messages-bubble--out .tma-msg-hl--green { background: #a8eec7; }
 .tma-dash__messages-bubble--out .tma-msg-hl--pink { background: #ffc2dd; }
+
+/*
+ * A dependant's own post-approval bar and dates, under their card's head:
+ * their next step and corrections, then the days each step was recorded.
+ */
+.tma-dash__clients-appbar--person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8);
+  margin: 0 0 var(--space-12);
+}
+.tma-dash__cip-person-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8) var(--space-24);
+  margin: 0 0 var(--space-16);
+}
+.tma-dash__cip-person-date dt {
+  font-size: var(--text-size-12);
+  color: var(--color-text-secondary);
+}
+.tma-dash__cip-person-date dd {
+  margin: 0;
+  font-size: var(--text-size-14);
+  color: var(--color-text-primary);
+}

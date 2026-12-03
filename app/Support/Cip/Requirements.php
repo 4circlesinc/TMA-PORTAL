@@ -229,7 +229,7 @@ class Requirements
     {
         $person->loadMissing('application');
 
-        if (! self::isOpen($person->application)) {
+        if (! self::isOpen($person->application) && ! self::isOpenForDependant($person)) {
             return;
         }
 
@@ -516,6 +516,22 @@ class Requirements
      * Post-Approval still opens COR slots; after the COR package is confirmed
      * it still opens NIC slots. Closed and denied files do not grow.
      */
+    /**
+     * A dependant's checklist in post-approval stays open on their own
+     * status, whatever the main applicant's file has reached.
+     */
+    private static function isOpenForDependant(CipPerson $person): bool
+    {
+        $application = $person->application;
+
+        if ($application === null || $application->phase !== Phase::POST_APPROVAL
+            || $application->status === Status::DENIED || ! PersonStatus::isIndependent($person)) {
+            return false;
+        }
+
+        return ! in_array(PersonStatus::current($person), [PersonStatus::CLOSED, PersonStatus::POST_DENIED, PersonStatus::PASSPORT_DELIVERED], true);
+    }
+
     private static function isOpen(?CipApplication $application): bool
     {
         if ($application === null) {

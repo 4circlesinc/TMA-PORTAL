@@ -66,6 +66,17 @@ class Pack
     {
         $open = self::open($application);
 
+        // A dependant's packs follow their own steps, not the main applicant's
+        // file: NIC on their own COR received, passport on their own NIC
+        // received (or their passport started straight from the COR).
+        if ($open !== [] && $person !== null && PersonStatus::isIndependent($person)) {
+            return array_values(array_filter([
+                self::COR,
+                PersonStatus::hasOwnCor($person) ? self::NIC : null,
+                PersonStatus::hasOwnPassportStart($person) ? self::PASSPORT : null,
+            ]));
+        }
+
         if ($open === [] || $person === null || in_array(self::PASSPORT, $open, true)) {
             return $open;
         }

@@ -33,6 +33,12 @@ class CipCorrection extends Model
         return $this->belongsTo(CipApplication::class, 'application_id');
     }
 
+    /** The dependant whose document this is; null for the application's (main applicant's). */
+    public function person(): BelongsTo
+    {
+        return $this->belongsTo(CipPerson::class, 'person_id');
+    }
+
     public function requester(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requested_by');

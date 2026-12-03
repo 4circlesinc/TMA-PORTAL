@@ -11,6 +11,7 @@ use App\Support\Access\Role;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -67,12 +68,15 @@ class Corrections
         string $reason,
         ?string $notes = null,
         ?UploadedFile $attachment = null,
+        ?CipPerson $person = null,
     ): CipCorrection {
         self::guard($actor, $application, $document);
+        $person = self::ownPerson($application, $person);
 
-        return DB::transaction(function () use ($application, $actor, $document, $requestedAt, $reason, $notes, $attachment) {
+        return DB::transaction(function () use ($application, $actor, $document, $requestedAt, $reason, $notes, $attachment, $person) {
             $correction = CipCorrection::create([
                 'application_id' => $application->id,
+                'person_id' => $person?->id,
                 'document' => $document,
                 'requested_at' => $requestedAt->toDateString(),
                 'reason' => $reason,
@@ -87,6 +91,7 @@ class Corrections
 
             Engine::record($application, CipEvent::ACTION_CORRECTION_REQUESTED, $actor, [
                 'correctionId' => $correction->id,
+                ...self::personMeta($person),
                 'document' => $document,
                 'requestedAt' => $requestedAt->toDateString(),
                 'reason' => $reason,
@@ -113,11 +118,14 @@ class Corrections
         string $details,
         ?string $notes = null,
         ?UploadedFile $attachment = null,
+        ?CipPerson $person = null,
     ): CipCorrection {
         self::guard($actor, $application, $document);
+        $person = self::ownPerson($application, $person);
 
-        return DB::transaction(function () use ($application, $actor, $document, $receivedAt, $details, $notes, $attachment) {
+        return DB::transaction(function () use ($application, $actor, $document, $receivedAt, $details, $notes, $attachment, $person) {
             $correction = CipCorrection::where('application_id', $application->id)
+                ->where('person_id', $person?->id)
                 ->where('document', $document)
                 ->whereNull('received_at')
                 ->orderBy('id')
@@ -144,6 +152,7 @@ class Corrections
 
             Engine::record($application, CipEvent::ACTION_CORRECTION_RECEIVED, $actor, [
                 'correctionId' => $correction->id,
+                ...self::personMeta($person),
                 'document' => $document,
                 'receivedAt' => $receivedAt->toDateString(),
                 'details' => $details,
@@ -168,6 +177,7 @@ class Corrections
         User $actor,
         string $document,
         UploadedFile $upload,
+        ?CipPerson $person = null,
     ): CipCorrection {
         if (! array_key_exists($document, self::DOCUMENTS)) {
             throw new \InvalidArgumentException('Choose which document you are uploading.');
@@ -181,8 +191,11 @@ class Corrections
             throw new \InvalidArgumentException('Corrections can be recorded once the application is approved.');
         }
 
-        return DB::transaction(function () use ($application, $actor, $document, $upload) {
+        $own = self::ownPerson($application, $person);
+
+        return DB::transaction(function () use ($application, $actor, $document, $upload, $own) {
             $correction = CipCorrection::where('application_id', $application->id)
+                ->where('person_id', $own?->id)
                 ->where('document', $document)
                 ->whereNull('received_at')
                 ->orderBy('id')
@@ -196,7 +209,8 @@ class Corrections
             }
 
             $application->loadMissing('people');
-            $person = $application->people->firstWhere('role', CipPerson::ROLE_MAIN_APPLICANT);
+            // Filed under the dependant it is for, or the main applicant.
+            $person = $own ?? $application->people->firstWhere('role', CipPerson::ROLE_MAIN_APPLICANT);
             if ($person === null) {
                 throw new \InvalidArgumentException('This application has no main applicant to file the document under.');
             }
@@ -206,6 +220,7 @@ class Corrections
 
             Engine::record($application, CipEvent::ACTION_CORRECTION_FILED, $actor, [
                 'correctionId' => $correction->id,
+                ...self::personMeta($own),
                 'document' => $document,
                 'file_id' => $file->uuid,
                 'file_name' => $file->name,
@@ -229,8 +244,36 @@ class Corrections
     {
         $rows = $application->relationLoaded('corrections')
             ? $application->corrections
-            : $application->corrections()->with(['requester:id,name', 'receiver:id,name', 'file:id,uuid,name'])->get();
+            : $application->corrections()->with(['requester:id,name', 'receiver:id,name', 'file:id,uuid,name', 'person:id,uuid'])->get();
 
+        $mayRecord = self::mayRecord($viewer, $application);
+        $mayUpload = $viewer !== null && ! Role::isStaff($viewer)
+            && CipAccess::isProviderContact($viewer) && self::applies($application);
+
+        // A dependant's own corrections, keyed by their uuid, for their tab.
+        $byPerson = [];
+        foreach ($rows->filter(fn (CipCorrection $c) => $c->person_id !== null)->groupBy('person_id') as $group) {
+            $uuid = $group->first()->person?->uuid;
+            if ($uuid !== null) {
+                $byPerson[$uuid] = self::shape($group->values(), $mayRecord, $mayUpload);
+            }
+        }
+
+        return self::shape($rows->filter(fn (CipCorrection $c) => $c->person_id === null)->values(), $mayRecord, $mayUpload)
+            + ['personCorrections' => (object) $byPerson];
+    }
+
+    /**
+     * One set of corrections (the application's, or one dependant's): the
+     * flag beside the status, the history, and what this reader may do.
+     *
+     * The flag is the open corrections if any; otherwise the latest received
+     * one, so "Correction Received · COR" shows until the next request.
+     *
+     * @return array<string, mixed>
+     */
+    private static function shape(Collection $rows, bool $mayRecord, bool $mayUpload): array
+    {
         $open = $rows->filter(fn (CipCorrection $c) => $c->isOpen())->values();
         $latest = $rows->sortByDesc('id')->first();
 
@@ -248,8 +291,6 @@ class Corrections
                 'documents' => [self::documentLabel($latest->document)],
             ];
         }
-
-        $mayRecord = self::mayRecord($viewer, $application);
 
         return [
             'correction' => $flag,
@@ -270,12 +311,34 @@ class Corrections
             ])->all(),
             'canRequestCorrection' => $mayRecord && $open->isEmpty(),
             'canReceiveCorrection' => $mayRecord && $open->isNotEmpty(),
-            'canUploadCorrection' => $open->isNotEmpty()
-                && $viewer !== null
-                && ! Role::isStaff($viewer)
-                && CipAccess::isProviderContact($viewer)
-                && self::applies($application),
+            'canUploadCorrection' => $open->isNotEmpty() && $mayUpload,
             'openCorrectionDocuments' => $open->pluck('document')->unique()->values()->all(),
+        ];
+    }
+
+    /**
+     * The dependant a correction is for, checked to be on this application;
+     * null (the application's own) for nobody, or for the main applicant.
+     */
+    private static function ownPerson(CipApplication $application, ?CipPerson $person): ?CipPerson
+    {
+        if ($person === null || $person->role === CipPerson::ROLE_MAIN_APPLICANT) {
+            return null;
+        }
+
+        if ((int) $person->application_id !== (int) $application->id) {
+            throw new \InvalidArgumentException('That person is not on this application.');
+        }
+
+        return $person;
+    }
+
+    /** @return array<string, string> */
+    private static function personMeta(?CipPerson $person): array
+    {
+        return $person === null ? [] : [
+            'personId' => $person->uuid,
+            'personName' => $person->fullName(),
         ];
     }
 

@@ -2196,6 +2196,9 @@ class CipPostApprovalTest extends TestCase
             'cor_locked_at' => now(),
             'cor_received_at' => now(),
         ])->save();
+        // Dependants' NIC papers open on their own COR received.
+        $application->people()->where('role', CipPerson::ROLE_DEPENDENT)->get()->each(fn (CipPerson $person) => $person
+            ->forceFill(['post_approval_dates' => ['cor_submitted' => now()->toDateString(), 'cor_received' => now()->toDateString()]])->save());
         Requirements::flush();
         Requirements::materialiseApplication($application->fresh(['people']));
 
@@ -2502,6 +2505,9 @@ class CipPostApprovalTest extends TestCase
             'cor_received_at' => now(),
             'nic_received_at' => now(),
         ])->save();
+        // Dependants' passport papers open on their own steps.
+        $application->people()->where('role', CipPerson::ROLE_DEPENDENT)->get()->each(fn (CipPerson $person) => $person
+            ->forceFill(['post_approval_dates' => ['cor_received' => now()->toDateString(), 'nic_received' => now()->toDateString(), 'start_passport' => now()->toDateString()]])->save());
         Requirements::flush();
         Requirements::materialiseApplication($application->fresh(['people']));
 
@@ -3198,16 +3204,12 @@ class CipPostApprovalTest extends TestCase
             ->assertOk()
             ->json('application.applicant');
 
+        // The main applicant's status is the application's: the person has
+        // no buttons of their own to hold or offer; the file's own do that.
         $owing = $applicant();
-        $this->assertSame('Every document must be Ready for submission first.', $owing['statusHold']);
-        $this->assertNotContains(Status::PENDING_NIC, array_column($owing['availableStatuses'], 'value'));
-
-        $this->fileRequiredCor($application->fresh(['people']), $staff);
-        $this->approveRequiredCor($application->fresh(), $staff);
-
-        $ready = $applicant();
-        $this->assertNull($ready['statusHold']);
-        $this->assertContains(Status::PENDING_NIC, array_column($ready['availableStatuses'], 'value'));
+        $this->assertNull($owing['statusHold']);
+        $this->assertSame([], $owing['availableStatuses']);
+        $this->assertFalse($owing['statusIndependent']);
     }
 
     /**

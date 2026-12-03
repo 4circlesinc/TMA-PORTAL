@@ -320,4 +320,48 @@ class CipCorrectionTest extends TestCase
         $this->assertSame('Main Applicant', Folder::find($file->folder_id)?->name);
         $this->assertSame($file->id, CipCorrection::first()->file_id);
     }
+
+    /** A dependant's COR is their own, and so is a correction of it. */
+    public function test_a_dependant_has_corrections_of_their_own(): void
+    {
+        $staff = $this->user(Role::ADMINISTRATOR);
+        $application = $this->application($staff, Status::POST_APPROVED, Phase::POST_APPROVAL);
+        $spouse = CipPerson::create([
+            'application_id' => $application->id,
+            'role' => CipPerson::ROLE_DEPENDENT,
+            'relationship' => CipPerson::RELATIONSHIP_SPOUSE,
+            'first_name' => 'Mei', 'last_name' => 'Wei',
+        ]);
+
+        $this->request($staff, $application, ['personId' => $spouse->uuid])
+            ->assertOk()
+            ->assertJsonPath('application.correction', null)
+            ->assertJsonPath('application.canRequestCorrection', true)
+            ->assertJsonPath('application.personCorrections.'.$spouse->uuid.'.correction.state', 'pending')
+            ->assertJsonPath('application.personCorrections.'.$spouse->uuid.'.canReceiveCorrection', true);
+
+        $this->assertDatabaseHas('cip_corrections', ['application_id' => $application->id, 'person_id' => $spouse->id, 'document' => 'cor']);
+
+        // The application's own COR correction is a separate one.
+        $this->request($staff, $application)->assertOk()->assertJsonPath('application.correction.state', 'pending');
+
+        // Receiving the dependant's closes theirs, not the application's.
+        $this->actingAs($staff)->postJson('/portal/cip/applications/'.$application->uuid.'/corrections/received', [
+            'document' => 'cor', 'receivedAt' => '2026-11-25', 'details' => 'Reissued', 'personId' => $spouse->uuid,
+        ])->assertOk()
+            ->assertJsonPath('application.correction.state', 'pending')
+            ->assertJsonPath('application.personCorrections.'.$spouse->uuid.'.correction.state', 'received');
+    }
+
+    public function test_a_correction_cannot_name_somebody_on_another_file(): void
+    {
+        $staff = $this->user(Role::ADMINISTRATOR);
+        $application = $this->application($staff, Status::POST_APPROVED, Phase::POST_APPROVAL);
+        $other = Applications::create(CipProvider::first(), $staff);
+        $stranger = CipPerson::create([
+            'application_id' => $other->id, 'role' => CipPerson::ROLE_DEPENDENT, 'first_name' => 'Lee', 'last_name' => 'Wong',
+        ]);
+
+        $this->request($staff, $application, ['personId' => $stranger->uuid])->assertNotFound();
+    }
 }

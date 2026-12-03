@@ -20,6 +20,14 @@ use Illuminate\Support\Facades\DB;
  * vocabularies nothing connected, which is how a file standing at Approved
  * showed its main applicant as Not started.
  *
+ * Dependants walk the lane on their own (2026-12-02, the firm's decision).
+ * Each dependant has a status of their own, moved by their own buttons and
+ * dated by their own days, every step from the COR submission to Closed:
+ * the main applicant's file moving does not move them, and their documents
+ * do not hold the file. {@see isIndependent()} names who; {@see independent()}
+ * is their rule. What follows below is still the rule for the main
+ * applicant, whose status IS the application's, and for a sponsor.
+ *
  * A person's status is READ, not typed. Three things decide it:
  *
  *  1. The application. A person stands where the file stands. When the
@@ -93,6 +101,12 @@ class PersonStatus
      * back, so it is stored beside those dates.
      */
     private const START_PASSPORT = 'start_passport';
+
+    /** A dependant's own move from COR Received to Apply for NIC, undated like the one above. */
+    private const START_NIC = 'start_nic';
+
+    /** The steps only a dependant records for themself: the application records these for everyone else. */
+    private const INDEPENDENT_ONLY = [Stages::COR_SUBMITTED, Stages::COR_RECEIVED, self::START_NIC];
 
     /** `post_approval_apart`: this person was refused, the file was not. */
     public const APART_DENIED = 'denied';
@@ -178,6 +192,9 @@ class PersonStatus
      * @var array<string, array{from:string, to:string, about:string, pack:?string}>
      */
     private const OWN_STEPS = [
+        Stages::COR_SUBMITTED => ['from' => self::APPLY_FOR_COR, 'to' => self::PENDING_COR, 'about' => Pack::COR, 'pack' => Pack::COR],
+        Stages::COR_RECEIVED => ['from' => self::PENDING_COR, 'to' => self::COR_RECEIVED, 'about' => Pack::COR, 'pack' => null],
+        self::START_NIC => ['from' => self::COR_RECEIVED, 'to' => self::APPLY_FOR_NIC, 'about' => Pack::NIC, 'pack' => null, 'dated' => false],
         Stages::NIC_SUBMITTED => ['from' => self::APPLY_FOR_NIC, 'to' => self::PENDING_NIC, 'about' => Pack::NIC, 'pack' => Pack::NIC],
         Stages::NIC_RECEIVED => ['from' => self::PENDING_NIC, 'to' => self::NIC_RECEIVED, 'about' => Pack::NIC, 'pack' => null],
         self::START_PASSPORT => ['from' => self::NIC_RECEIVED, 'to' => self::APPLY_FOR_PASSPORT, 'about' => Pack::PASSPORT, 'pack' => null, 'dated' => false],
@@ -278,6 +295,9 @@ class PersonStatus
             'availableStatusOverrides' => self::availableOverrides($person, $viewer),
             'lockedStatuses' => self::lockedStatuses($person, $viewer, $forListing),
             'statusHold' => self::hold($person, $viewer, $forListing),
+            // A dependant's own dates, keyed like the application's.
+            'statusDates' => self::isIndependent($person) ? self::datesPayload($person) : null,
+            'statusIndependent' => self::isIndependent($person),
         ];
     }
 
@@ -583,7 +603,11 @@ class PersonStatus
          * reverse is true. Either way the file is walked here, the way a
          * verdict would walk it, after the move itself has been committed.
          */
-        if ($apartChanged) {
+        // A dependant's move is theirs alone: their documents do not hold the
+        // file, so there is nothing for the file to re-read or follow.
+        $independent = self::isIndependent($person);
+
+        if ($apartChanged && ! $independent) {
             Review::settle($application->fresh(), $actor);
         }
 
@@ -591,7 +615,7 @@ class PersonStatus
 
         // Recorded for the last person still on the step, or the last one
         // still on it set apart: the file has no one left there, so it goes.
-        if (isset($meta['stage']) || $apartChanged) {
+        if (! $independent && (isset($meta['stage']) || $apartChanged)) {
             self::liftFile($application);
         }
 
@@ -691,11 +715,188 @@ class PersonStatus
         return ! empty(self::dates($person)[Stages::NIC_RECEIVED]);
     }
 
+    /**
+     * Does this person walk the post-approval lane on their own?
+     *
+     * Dependants do. The main applicant's status is the application's, set by
+     * its own buttons, and a sponsor owes nothing in post-approval and goes
+     * with the file.
+     */
+    public static function isIndependent(CipPerson $person): bool
+    {
+        return $person->role === CipPerson::ROLE_DEPENDENT;
+    }
+
+    /** Has this person's COR been recorded as received on their own? */
+    public static function hasOwnCor(CipPerson $person): bool
+    {
+        return ! empty(self::dates($person)[Stages::COR_RECEIVED]);
+    }
+
+    /** Has this person's COR been recorded as submitted on their own? Their COR papers freeze with it. */
+    public static function hasOwnCorSubmitted(CipPerson $person): bool
+    {
+        return ! empty(self::dates($person)[Stages::COR_SUBMITTED]);
+    }
+
+    /** Has this person started their passport on their own (by NIC received, or straight from the COR)? */
+    public static function hasOwnPassportStart(CipPerson $person): bool
+    {
+        $dates = self::dates($person);
+
+        return ! empty($dates[Stages::NIC_RECEIVED]) || ! empty($dates[self::START_PASSPORT]);
+    }
+
+    /**
+     * The day each of this person's own steps was recorded, keyed the way
+     * the application's own dates are ({@see Stages::dates()}), so a screen
+     * draws a dependant's dates the way it draws the file's.
+     *
+     * @return array<string, ?string>
+     */
+    public static function datesPayload(CipPerson $person): array
+    {
+        $dates = self::dates($person);
+        $out = [];
+
+        foreach ([
+            Stages::COR_SUBMITTED => 'corSubmittedAt',
+            Stages::COR_RECEIVED => 'corReceivedAt',
+            Stages::NIC_SUBMITTED => 'nicSubmittedAt',
+            Stages::NIC_RECEIVED => 'nicReceivedAt',
+            Stages::PASSPORT_SUBMITTED => 'passportSubmittedAt',
+            Stages::PASSPORT_RECEIVED => 'passportReceivedAt',
+            Stages::PASSPORT_DELIVERED => 'passportDeliveredAt',
+        ] as $key => $name) {
+            $out[$name] = $dates[$key] ?? null;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Give a dependant on a live file the days of their own that the old
+     * rule kept on the application, up to the step they stood on, so the
+     * switch to walking on their own leaves them where they were.
+     *
+     * Read with the rule they followed until now ({@see stage()}: the
+     * file's step, or their own further along). Each step up to it that
+     * concerns them gets the application's day for it, or failing that the
+     * day the file last moved. A step that is not theirs (NIC papers for a
+     * child under 16) is left out, and their passport then starts straight
+     * from the COR. Days already their own are kept. Returns true when
+     * anything was written.
+     */
+    public static function seedIndependent(CipPerson $person, CipApplication $application): bool
+    {
+        if (! self::isIndependent($person) || ($application->phase ?? null) !== Phase::POST_APPROVAL) {
+            return false;
+        }
+
+        $stage = self::stage($person, $application);
+        if ($stage === null || ! isset(self::RANK[$stage])) {
+            return false;
+        }
+
+        $columns = [
+            Stages::COR_SUBMITTED => 'cor_submitted_at',
+            Stages::COR_RECEIVED => 'cor_received_at',
+            self::START_NIC => 'cor_received_at',
+            Stages::NIC_SUBMITTED => 'nic_submitted_at',
+            Stages::NIC_RECEIVED => 'nic_received_at',
+            self::START_PASSPORT => 'nic_received_at',
+            Stages::PASSPORT_SUBMITTED => 'passport_submitted_at',
+            Stages::PASSPORT_RECEIVED => 'passport_received_at',
+            Stages::PASSPORT_DELIVERED => 'passport_delivered_at',
+        ];
+        $fallback = Carbon::parse($application->updated_at ?? now())->toDateString();
+        $dates = self::dates($person);
+        $before = $dates;
+
+        // Whether they owe NIC papers is read off their open packs, and a
+        // dependant's NIC pack opens on their own COR: ask as if it were in.
+        $person->post_approval_dates = $dates + [Stages::COR_RECEIVED => $fallback];
+        $owesNic = self::owes($person, $application, Pack::NIC);
+        $person->post_approval_dates = $before === [] ? null : $before;
+
+        foreach (self::OWN_STEPS as $key => $step) {
+            if (self::RANK[$step['to']] > self::RANK[$stage] || ! empty($dates[$key])) {
+                continue;
+            }
+            if ($step['about'] === Pack::NIC && ! $owesNic) {
+                continue;
+            }
+            $column = $columns[$key] ?? null;
+            $day = $column && $application->{$column} ? Carbon::parse($application->{$column})->toDateString() : $fallback;
+            $dates[$key] = $day;
+        }
+
+        // No NIC of their own: their passport started from the COR.
+        if (! $owesNic && self::RANK[$stage] >= self::RANK[self::APPLY_FOR_PASSPORT] && empty($dates[self::START_PASSPORT])) {
+            $dates[self::START_PASSPORT] = $application->cor_received_at
+                ? Carbon::parse($application->cor_received_at)->toDateString()
+                : $fallback;
+        }
+
+        if ($dates === $before) {
+            return false;
+        }
+
+        $person->forceFill(['post_approval_dates' => $dates])->save();
+
+        return true;
+    }
+
     /* ── the rules ─────────────────────────────────── */
+
+    /**
+     * Where a dependant stands, by their own steps and documents alone.
+     *
+     * An outcome of their own first; then the furthest step recorded for
+     * them; failing that, the COR collection the file was approved into
+     * (Post-Approval, or Approved once the decision is in). A collecting
+     * step is read through their own checklist, the way the file's is.
+     */
+    private static function independent(CipPerson $person, CipApplication $application): ?string
+    {
+        if ($person->post_approval_apart === self::APART_DENIED) {
+            return self::POST_DENIED;
+        }
+
+        if ($person->post_approval_apart === self::APART_CLOSED) {
+            return self::CLOSED;
+        }
+
+        if (($application->phase ?? Phase::PRE_APPROVAL) !== Phase::POST_APPROVAL) {
+            return null;
+        }
+
+        $stage = self::ownStage($person) ?? self::base($application);
+        $collecting = self::COLLECTING[$stage] ?? null;
+
+        if ($collecting === null) {
+            return $stage;
+        }
+
+        $own = Review::tallyByPerson($application, $collecting)[(int) $person->getKey()] ?? null;
+
+        if ($own !== null && $own[DocumentStatus::UPDATE_REQUIRED]['total'] > 0) {
+            return self::UPDATE_REQUIRED;
+        }
+
+        // Every COR paper of theirs accepted: ready to have their COR recorded.
+        return $collecting === Pack::COR && $own !== null && self::ready($own)
+            ? self::APPLY_FOR_COR
+            : $stage;
+    }
 
     /** Where the rules put this person, or null to leave them be. */
     private static function resolve(CipPerson $person, CipApplication $application): ?string
     {
+        if (self::isIndependent($person)) {
+            return self::independent($person, $application);
+        }
+
         return match ($person->post_approval_apart) {
             self::APART_DENIED => self::POST_DENIED,
             self::APART_CLOSED => self::CLOSED,
@@ -905,7 +1106,8 @@ class PersonStatus
 
         $status = self::current($person);
 
-        if ($person->post_approval_apart !== null || $status === self::CLOSED || $file === self::POST_DENIED) {
+        if ($person->post_approval_apart !== null || $status === self::CLOSED
+            || ($file === self::POST_DENIED && ! self::isIndependent($person))) {
             return [];
         }
 
@@ -914,14 +1116,31 @@ class PersonStatus
             return [self::CLOSED => null];
         }
 
+        $independent = self::isIndependent($person);
+
+        // The main applicant's status is the application's: its own buttons move it.
+        if (! $independent && $person->role === CipPerson::ROLE_MAIN_APPLICANT) {
+            return [];
+        }
+
         $next = [];
 
         foreach (self::OWN_STEPS as $key => $step) {
+            if (! $independent && in_array($key, self::INDEPENDENT_ONLY, true)) {
+                continue;
+            }
+
             // Nothing of theirs is in this step: they go through it with
             // the file, and have no day of their own to record for it.
             if ($step['from'] === $status && self::owes($person, $application, $step['about'])) {
                 $next[$step['to']] = $key;
             }
+        }
+
+        // A dependant asked for no NIC (a child under 16) goes from their COR
+        // straight on to their passport.
+        if ($independent && $status === self::COR_RECEIVED && ! self::owes($person, $application, Pack::NIC)) {
+            $next[self::APPLY_FOR_PASSPORT] = self::START_PASSPORT;
         }
 
         // One member of the family refused while the rest go through …
@@ -946,6 +1165,10 @@ class PersonStatus
             return [];
         }
 
+        if (self::isIndependent($person)) {
+            return self::independentBackSteps($person, $application);
+        }
+
         // An outcome of their own: the one way back is into step with the file.
         if ($person->post_approval_apart !== null) {
             if (self::missedThePackage($person)) {
@@ -967,6 +1190,37 @@ class PersonStatus
             array_keys(self::RANK),
             fn (string $status) => self::RANK[$status] >= self::RANK[$file]
                 && self::RANK[$status] < self::RANK[$own],
+        ));
+    }
+
+    /**
+     * The earlier statuses a dependant can be pulled back to: out of an
+     * outcome of their own, back to where their steps put them; otherwise
+     * any step between the COR collection and the one they stand on.
+     *
+     * @return list<string>
+     */
+    private static function independentBackSteps(CipPerson $person, CipApplication $application): array
+    {
+        if ($person->post_approval_apart !== null) {
+            $held = $person->post_approval_apart;
+            $person->post_approval_apart = null;
+            $to = self::independent($person, $application);
+            $person->post_approval_apart = $held;
+
+            return $to !== null && $to !== self::current($person) ? [$to] : [];
+        }
+
+        $own = self::ownStage($person);
+        if ($own === null) {
+            return [];
+        }
+
+        $floor = self::RANK[self::base($application)];
+
+        return array_values(array_filter(
+            array_keys(self::RANK),
+            fn (string $status) => self::RANK[$status] >= $floor && self::RANK[$status] < self::RANK[$own],
         ));
     }
 
@@ -1038,7 +1292,8 @@ class PersonStatus
             }
 
             $people = $application->people()->get()
-                ->filter(fn (CipPerson $person) => $person->post_approval_apart === null);
+                ->filter(fn (CipPerson $person) => $person->post_approval_apart === null
+                    && ! self::isIndependent($person));
 
             /*
              * Everybody with papers in this step, that is. A child under 16
