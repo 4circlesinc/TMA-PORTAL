@@ -112,6 +112,43 @@ class Notices
     }
 
     /**
+     * A dependant moved on their own lane: the same status email the
+     * application's own move sends, to the same recipients, with the
+     * dependant named as the applicant. "AA - PENDING COR - GAL26-00002 -
+     * AMIRA HADDAD (F3) - 03.12.2026". The status's own template on the
+     * Templates page, and the dialog's file on it when there is one.
+     */
+    public static function announcePerson(
+        CipPerson $person,
+        string $to,
+        ?User $actor,
+        ?FileItem $attachment = null,
+        array $copies = [],
+    ): void {
+        $application = $person->application;
+        if ($application === null) {
+            return;
+        }
+
+        $facts = ['applicant' => $person->fullName()] + Contacts::facts($application);
+        $url = Contacts::url($application);
+        $initials = self::initials($actor, $application);
+        $subject = self::line($facts, $to, $actor, $initials);
+
+        self::fanOut(
+            $application,
+            fn (?string $name) => Postcards::cipStatus($facts, $to, $url, $name, $subject, attachment: $attachment),
+            self::template($to),
+            self::bellType($to),
+            $actor,
+            Contacts::label($facts).': '.$person->fullName().' · '.PersonStatus::label($to),
+            $person->fullName().' moved to '.PersonStatus::label($to).'.',
+            $to,
+            copies: $copies,
+        );
+    }
+
+    /**
      * One person moved, and the application did not.
      *
      * The dialog's file still belongs on a notice. When the file follows

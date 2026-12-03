@@ -86,7 +86,31 @@ class CipPersonStatusController extends Controller
             // person, already carried the upload. A step that leaves the
             // file where it is still has a notice of its own, and the file
             // goes on that one.
-            if (! $request->attributes->get('cip.status_notice_sent')) {
+            if (PersonStatus::isIndependent($person)) {
+                /*
+                 * A dependant walks on their own: every move of theirs sends
+                 * the status email the application's own move would, named
+                 * for them, with the dialog's file on it when there is one.
+                 */
+                $file = StatusAttachment::alreadyClaimed()
+                    ?? StatusAttachment::claimForNotice($application, $user);
+                $copies = $request->attributes->has('cip.status_copies')
+                    ? StatusCopies::taken()
+                    : StatusCopies::take();
+
+                try {
+                    Notices::announcePerson($person, $moved['to'], $user, $file, $copies);
+                    if ($file !== null) {
+                        StatusAttachment::consumeClaim();
+                    }
+                } catch (Throwable $e) {
+                    Log::error('CIP dependant status notice failed after the person was saved.', [
+                        'person' => $person->getKey(),
+                        'status' => $moved['to'],
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            } elseif (! $request->attributes->get('cip.status_notice_sent')) {
                 $file = StatusAttachment::alreadyClaimed()
                     ?? StatusAttachment::claimForNotice($application, $user);
 

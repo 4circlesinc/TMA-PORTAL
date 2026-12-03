@@ -427,8 +427,8 @@ class CipPersonStatusTest extends TestCase
     /**
      * One member of the family refused while the rest go through.
      *
-     * Not the application's decision: no decision columns are written and
-     * nothing is sent. And from then on that person's unfiled papers stop
+     * Not the application's decision: no decision columns are written, and
+     * the only mail is their own status email. And from then on that person's unfiled papers stop
      * holding everybody else's package.
      */
     public function test_a_person_denied_on_their_own_stops_holding_the_family(): void
@@ -453,8 +453,10 @@ class CipPersonStatusTest extends TestCase
         $this->assertSame(Status::POST_APPROVAL, $fresh->status);
         $this->assertSame(CipApplication::DECISION_GRANTED, $fresh->decision);
         $this->assertNull($fresh->decision_letter_file_id);
-        Mail::assertNothingQueued();
-        Mail::assertNothingSent();
+        // Their own step, told the way every dependant's step is: one status
+        // email, naming them, and no decision of the application's.
+        $this->assertCount(1, Mail::queued(Postcard::class, fn (Postcard $mail) => str_contains((string) $mail->subjectLine, 'AMIRA HADDAD')));
+        $this->assertCount(0, Mail::queued(Postcard::class, fn (Postcard $mail) => ! str_contains((string) $mail->subjectLine, 'AMIRA HADDAD')));
 
         // The rest of the family, ready: the file goes to Apply for COR
         // without the paper the denied spouse never filed.
@@ -1072,5 +1074,25 @@ class CipPersonStatusTest extends TestCase
 
         $this->move($staff, $child, PersonStatus::POST_DENIED)->assertOk();
         $this->assertSame(Status::CLOSED, $application->fresh()->status, 'closed or denied, everyone is finished');
+    }
+
+    /* ── a dependant's own steps are emailed (2026-12-03) ─────────── */
+
+    public function test_a_dependants_own_step_is_emailed_with_them_named(): void
+    {
+        Mail::fake();
+        $staff = $this->staff();
+        [$application, , $spouse] = $this->family($staff);
+        $this->approve($application, $staff);
+        $contact = $this->contactOn($application, $staff);
+        $this->ready($application, $spouse, $staff);
+
+        $this->move($staff, $spouse, PersonStatus::PENDING_COR, ['date' => '2026-12-01'])->assertOk();
+
+        $mails = Mail::queued(Postcard::class, fn (Postcard $mail) => $mail->hasTo($contact->email)
+            && str_contains((string) $mail->subjectLine, 'AMIRA HADDAD'));
+        $this->assertCount(1, $mails, 'the provider hears of the dependant\'s step');
+        $this->assertStringContainsString('PENDING COR', strtoupper((string) $mails->first()->subjectLine));
+        $this->assertStringContainsString($application->displayNumber(), (string) $mails->first()->subjectLine);
     }
 }
