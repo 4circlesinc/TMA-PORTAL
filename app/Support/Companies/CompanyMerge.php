@@ -142,7 +142,7 @@ class CompanyMerge
                 }
 
                 self::retargetInvitations($duplicate, $keeper, $member, $moved);
-                CompanyMembers::remove($duplicate, $member, $by, notify: false);
+                CompanyMembers::remove($duplicate, $member, $by, notify: false, suspend: false);
             });
     }
 

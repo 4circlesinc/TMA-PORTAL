@@ -23,8 +23,8 @@ use Illuminate\Database\Eloquent\Builder;
  * slice: a Service Provider contact (an active member of the firm a provider
  * is linked to) sees their firm's applications; a private client sees the
  * applications on their own client record. A contact who sits on a branch
- * sees only the applications assigned to that branch. The main office and a
- * service provider admin still see the firm's book. A parked Employee cannot
+ * sees only the applications they are assigned to (and ones they filed);
+ * everyone else at the provider, main office and admins, sees its whole book. A parked Employee cannot
  * reach the portal and sees nothing here either.
  *
  * Use {@see self::query()} anywhere applications are listed, counted or
@@ -150,20 +150,17 @@ class ApplicationScope
                 $first = false;
                 $outer->{$method}(function (Builder $one) use ($ids, $rule, $user, $companyId, $assignedOnly) {
                     $one->whereIn('cip_applications.provider_id', $ids);
-                    if (in_array($companyId, $assignedOnly, true)) {
+                    /*
+                     * The firm's rule (2026-12-03): everyone at the provider
+                     * sees every application of it, whichever office it was
+                     * sent to, except branch people, who see only the files
+                     * they are assigned to, and the ones they filed. A firm
+                     * that keeps every contact to their own files does that
+                     * for everybody.
+                     */
+                    if (! $rule['firm'] || in_array($companyId, $assignedOnly, true)) {
                         self::onlyTheirs($one, $user);
                     }
-                    $one->where(function (Builder $visible) use ($rule, $user) {
-                        $visible->where(function (Builder $office) use ($rule) {
-                            self::applyOfficeRule($office, $rule);
-                        })->orWhere(function (Builder $own) use ($user) {
-                            // Filed, not yet sent to an office. The author's
-                            // own table has to show it; the firm book still
-                            // has it too, until somebody names an office.
-                            $own->where('cip_applications.created_by', $user->id)
-                                ->whereNull('cip_applications.location_id');
-                        });
-                    });
                 });
             }
 
@@ -183,7 +180,6 @@ class ApplicationScope
                         ->from('cip_application_assignments')
                         ->whereColumn('cip_application_assignments.application_id', 'cip_applications.id')
                         ->where('cip_application_assignments.user_id', $user->id)
-                        ->where('cip_application_assignments.role', Assignments::SERVICE_PROVIDER_CONTACT)
                         ->where('cip_application_assignments.status', CipApplicationAssignment::STATUS_ACTIVE)
                         ->whereNull('cip_application_assignments.ended_at');
                 });

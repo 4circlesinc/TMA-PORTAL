@@ -15734,7 +15734,13 @@
     }
 
     clientsPop.fields.classList.toggle('tma-filter-popover--stable', field === 'assignee');
-    clientsPop.fields.innerHTML = group +
+    // People and firms run long: a search box narrows the list as you type.
+    var searchable = field === 'assignee' || field === 'provider';
+    clientsPop.fields.innerHTML = (searchable
+      ? '<input type="search" class="tma-filter-popover__search" data-filter-search autocomplete="off"' +
+        ' placeholder="' + (field === 'provider' ? 'Search service providers' : 'Search people') + '"' +
+        ' aria-label="' + (field === 'provider' ? 'Search service providers' : 'Search people') + '">'
+      : '') + group +
       (filterValues(field).length
         ? '<div class="tma-filter-popover__divider"></div>' +
           '<button type="button" class="tma-filter-popover__item tma-filter-popover__item--clear"' +
@@ -15845,6 +15851,19 @@
         '<div class="tma-filter-popover__note">Nobody to assign</div>') +
       '</div>';
   }
+
+  // The filter menus' search box: hides the rows whose name does not match.
+  document.addEventListener('input', function (e) {
+    var box = e.target && e.target.closest && e.target.closest('[data-filter-search]');
+    if (!box) return;
+    var term = String(box.value || '').trim().toLowerCase();
+    var pop = box.parentNode;
+    pop.querySelectorAll('.tma-filter-popover__item--check').forEach(function (row) {
+      var label = row.querySelector('.tma-filter-popover__item-label');
+      var text = (label ? label.textContent : row.textContent || '').toLowerCase();
+      row.hidden = term !== '' && text.indexOf(term) === -1;
+    });
+  });
 
   function filterGroup(field, items) {
     if (!items || !items.length) return '';

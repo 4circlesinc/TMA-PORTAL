@@ -114,7 +114,8 @@ class CipBranchAssignmentTest extends TestCase
 
         $this->assertSees($this->northUser, [$northFile]);
         $this->assertSees($this->southUser, []);
-        $this->assertSees($this->firmUser, [$firmFile, $southFile]);
+        // The main office sees the whole book, whichever office a file went to.
+        $this->assertSees($this->firmUser, [$firmFile, $northFile, $southFile]);
         $this->assertSees($this->spAdmin, [$firmFile, $northFile, $southFile]);
         $this->assertSame(
             [$northFile->client_id],
@@ -129,7 +130,8 @@ class CipBranchAssignmentTest extends TestCase
 
         $northFile->refresh();
         $this->assertSame($this->main->id, $northFile->location_id);
-        $this->assertSees($this->northUser, []);
+        // Still assigned to it, so the North person keeps it.
+        $this->assertSees($this->northUser, [$northFile]);
         $this->assertSees($this->firmUser, [$firmFile, $northFile, $southFile]);
 
         $this->actingAs($this->spAdmin)
@@ -139,7 +141,8 @@ class CipBranchAssignmentTest extends TestCase
         $northFile->refresh();
         $this->assertSame($this->north->id, $northFile->location_id);
         $this->assertSees($this->northUser, [$northFile]);
-        $this->assertSees($this->firmUser, [$firmFile, $southFile]);
+        // The main office sees the whole book, whichever office a file went to.
+        $this->assertSees($this->firmUser, [$firmFile, $northFile, $southFile]);
     }
 
     public function test_a_firm_can_keep_each_contact_to_the_applications_assigned_to_them(): void
@@ -189,9 +192,11 @@ class CipBranchAssignmentTest extends TestCase
 
         $filed->forceFill(['location_id' => $this->south->id])->save();
 
-        $this->assertSees($this->northUser, []);
-        $this->assertSees($this->southUser, [$filed]);
-        $this->assertSees($this->firmUser, []);
+        // Sent to another branch: its author keeps it, a branch person sees
+        // only what they are assigned to, and the main office sees it all.
+        $this->assertSees($this->northUser, [$filed]);
+        $this->assertSees($this->southUser, []);
+        $this->assertSees($this->firmUser, [$filed]);
     }
 
     public function test_a_branch_is_notified_only_for_applications_assigned_to_it(): void

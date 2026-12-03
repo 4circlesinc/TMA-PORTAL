@@ -42354,3 +42354,20 @@ mark.tma-msg-hl,
   outline: none;
   cursor: text;
 }
+
+/* The search box at the top of the Assigned to and Service provider filters. */
+.tma-filter-popover__search {
+  width: 100%;
+  box-sizing: border-box;
+  height: 32px;
+  margin: 0 0 var(--space-8);
+  padding: 0 var(--space-12);
+  border: 0.5px solid var(--color-border-medium);
+  border-radius: var(--radius-8);
+  background: var(--color-bg-card);
+  color: var(--color-text-primary);
+  font-size: var(--text-size-13, 13px);
+  outline: none;
+}
+.tma-filter-popover__search:focus { border-color: var(--color-indigo); }
+.tma-filter-popover__item--check[hidden] { display: none; }

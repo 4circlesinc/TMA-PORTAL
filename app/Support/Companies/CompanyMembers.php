@@ -7,6 +7,8 @@ use App\Models\Company;
 use App\Models\CompanyMember;
 use App\Models\Invitation;
 use App\Models\User;
+use App\Support\Access\AccessSync;
+use App\Support\Access\Role;
 use App\Support\Activity\ActivityLogger;
 use App\Support\Cip\Pages;
 use App\Support\Clients\ClientDirectory;
@@ -475,7 +477,62 @@ final class CompanyMembers
      * cancelled, so re-entering the same address later starts clean instead
      * of reviving a stale name.
      */
-    public static function remove(Company $company, CompanyMember $member, User $by, bool $notify = true): CompanyMember
+    /**
+     * Removed from their only firm, an outside account is suspended
+     * (the firm's call, 2026-12-03): a provider admin taking somebody off is
+     * the account being retired, and it should stop signing in, not linger
+     * as an active account in the firm's Users list. The account and its
+     * history stay; an administrator can reactivate it from Users.
+     *
+     * Not firm staff, whose accounts are the firm's own, and not anybody who
+     * still belongs to another firm.
+     */
+    private static function wouldSuspend(User $user): bool
+    {
+        return ! Role::isStaff($user)
+            && $user->status !== User::STATUS_SUSPENDED
+            && ! CompanyMember::query()->active()->where('user_id', $user->id)->exists()
+            // Somebody who is also an applicant with a file of their own keeps it
+            // (every contact has a hub record; only an application makes it theirs).
+            && ! Client::query()->where('user_id', $user->id)->has('cipApplications')->exists();
+    }
+
+    private static function suspendNow(User $user, Company $company, User $by): void
+    {
+        $user->forceFill(['status' => User::STATUS_SUSPENDED])->save();
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+        AccessSync::userSuspended($user, $by);
+
+        ActivityLogger::log([
+            'actor' => $by,
+            'type' => 'account.suspended',
+            'module' => 'users',
+            'description' => $user->name.' was suspended on being removed from '.$company->name,
+            'subject' => $user,
+        ]);
+
+        Live::staffAnd(Live::USERS, [$user->id]);
+
+        // The firm's administrators are told: an account was retired by a
+        // provider, and they are the ones who can bring it back.
+        User::query()
+            ->where('account_type', 'Administrator')
+            ->where('status', 'approved')
+            ->get()
+            ->each(fn (User $admin) => Notifier::send([
+                'user' => $admin,
+                'actor' => $by,
+                'type' => 'account.suspended_by_provider',
+                'title' => $user->name.'’s account was suspended',
+                'message' => $by->name.' removed '.$user->name.' from '.$company->name
+                    .', their only firm, so their account was suspended. Reactivate it from Users if that was a mistake.',
+                'action_url' => '/users',
+                'subject' => $user,
+                'email' => true,
+            ]));
+    }
+
+    public static function remove(Company $company, CompanyMember $member, User $by, bool $notify = true, bool $suspend = true): CompanyMember
     {
         if (! $member->user_id) {
             Invitation::query()
@@ -516,8 +573,15 @@ final class CompanyMembers
             'metadata' => ['companyUid' => $company->uid],
         ]);
 
+        // A merge moves people across firms; only a real removal retires them.
+        $suspending = $member->user && $suspend && self::wouldSuspend($member->user);
+
         if ($member->user && $notify) {
-            self::mailRemoved($company, $member, $by);
+            self::mailRemoved($company, $member, $by, $suspending);
+        }
+
+        if ($suspending) {
+            self::suspendNow($member->user, $company, $by);
         }
 
         return $member->fresh();
@@ -888,7 +952,7 @@ final class CompanyMembers
     }
 
     /** Bell + postcard when company access is taken away. */
-    private static function mailRemoved(Company $company, CompanyMember $member, User $by): void
+    private static function mailRemoved(Company $company, CompanyMember $member, User $by, bool $suspended = false): void
     {
         $user = $member->user;
         $provider = self::isProvider($company);
@@ -916,6 +980,7 @@ final class CompanyMembers
                 url('/'),
                 $by->name,
                 $provider,
+                $suspended,
             ),
             $user->email,
             $company,

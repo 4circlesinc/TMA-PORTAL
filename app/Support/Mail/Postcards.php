@@ -494,12 +494,14 @@ class Postcards
         string $url,
         ?string $removedBy = null,
         bool $isProvider = false,
+        bool $suspended = false,
     ): Postcard {
         return self::postcard('company-member-removed', [
             'name' => $name,
             'company' => $companyName,
             'removedBy' => $removedBy,
             'isProvider' => $isProvider,
+            'suspended' => $suspended,
             'url' => $url,
         ], [
             'url' => $url,

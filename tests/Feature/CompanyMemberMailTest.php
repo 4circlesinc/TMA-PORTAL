@@ -180,6 +180,7 @@ class CompanyMemberMailTest extends TestCase
     {
         Mail::fake();
         $admin = $this->admin();
+        $other = $this->person('Administrator', ['email' => 'mo@tma.test', 'name' => 'Mo Admin']);
         $company = $this->providerCompany();
         $existing = $this->person('Client', [
             'email' => 'dana@galaxy.test',
@@ -202,11 +203,15 @@ class CompanyMemberMailTest extends TestCase
             'Tanya Antoine has removed you',
             'Galaxy Consultancy',
             'access',
-            'personal account is unchanged',
+            // Their only firm: the account is suspended, and the mail says so.
+            'portal account has been suspended',
             'restore',
             'Removed by',
-            'Sign in to the portal',
+            'Open the portal',
         ]);
+        $this->assertSame(User::STATUS_SUSPENDED, $existing->fresh()->status);
+        // The firm's other administrators hear of it (the remover is not told of their own act).
+        $this->assertTrue(Notification::where('user_id', $other->id)->where('type', 'account.suspended_by_provider')->exists());
         $this->assertStringContainsString('applications', $mail->payload['bodyHtml'] ?? '');
 
         $bell = Notification::where('user_id', $existing->id)->where('type', 'company.member_removed')->first();
@@ -252,5 +257,28 @@ class CompanyMemberMailTest extends TestCase
 
         Mail::assertNothingSent();
         $this->assertSame(0, CompanyMember::where('status', 'active')->count());
+    }
+
+    /** Still in another firm: only this firm's access goes, the account stays. */
+    public function test_removing_someone_who_belongs_to_another_firm_keeps_their_account(): void
+    {
+        Mail::fake();
+        $admin = $this->admin();
+        $company = $this->providerCompany();
+        $other = $this->company(['uid' => 'orbit', 'name' => 'Orbit Partners']);
+        $this->person('Client', ['email' => 'dana@galaxy.test', 'name' => 'Dana Reed']);
+
+        $uuid = $this->actingAs($admin)->postJson("/portal/companies/{$company->uid}/members", [
+            'name' => 'Dana Reed', 'email' => 'dana@galaxy.test', 'role' => 'member',
+        ])->assertCreated()->json('member.id');
+        $this->actingAs($admin)->postJson("/portal/companies/{$other->uid}/members", [
+            'name' => 'Dana Reed', 'email' => 'dana@galaxy.test', 'role' => 'member',
+        ])->assertCreated();
+
+        $this->actingAs($admin)->deleteJson("/portal/companies/{$company->uid}/members/{$uuid}")->assertOk();
+
+        $this->assertSame('approved', User::where('email', 'dana@galaxy.test')->first()->status);
+        $mail = $this->sent(fn (Postcard $m) => str_contains($m->subjectLine, 'has been removed'));
+        $this->assertNoticeHas($mail, ['personal account is unchanged']);
     }
 }
