@@ -22448,13 +22448,20 @@ a.tma-dash__clients-edit-btn--accent:visited {
 
 /* Correction Required: amber, white type (amber-700 keeps 12px white at ~5:1).
    Three classes deep for the same reason as the green one above. */
-.tma-dash__clients-profile-actions .tma-dash__clients-message-btn.tma-dash__clients-message-btn--correction {
+.tma-dash__clients-profile-actions .tma-dash__clients-message-btn.tma-dash__clients-message-btn--correction,
+.tma-dash__cip-person-head-actions .tma-dash__clients-message-btn.tma-dash__clients-message-btn--correction {
   background: #b45309;
   color: #fff;
 }
 
-.tma-dash__clients-profile-actions .tma-dash__clients-message-btn.tma-dash__clients-message-btn--correction:hover {
+.tma-dash__clients-profile-actions .tma-dash__clients-message-btn.tma-dash__clients-message-btn--correction:hover,
+.tma-dash__cip-person-head-actions .tma-dash__clients-message-btn.tma-dash__clients-message-btn--correction:hover {
   background: #92400e;
+}
+
+/* The arrow on amber reads white, as in the header. */
+.tma-dash__cip-person-head-actions .tma-dash__clients-message-btn--correction img {
+  filter: brightness(0) invert(1);
 }
 
 /* The file header's pills, a touch taller and wider than the shared 4px/12px.
@@ -42294,12 +42301,20 @@ mark.tma-msg-hl,
  * A dependant's own post-approval bar and dates, under their card's head:
  * their next step and corrections, then the days each step was recorded.
  */
+.tma-dash__cip-person-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-8);
+  margin-left: auto;
+}
 .tma-dash__clients-appbar--person {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-8);
-  margin: 0 0 var(--space-12);
+  margin: 0;
 }
 .tma-dash__cip-person-dates {
   display: flex;

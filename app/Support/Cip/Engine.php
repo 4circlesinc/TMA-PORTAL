@@ -1232,6 +1232,12 @@ class Engine
             $extra['decided_at'] = $earlierAt;
         }
 
+        // A post-approval file closes only once every dependant on it has.
+        if (! $client && $to === Status::CLOSED
+            && ($application->phase ?? Phase::PRE_APPROVAL) === Phase::POST_APPROVAL) {
+            PersonStatus::assertDependantsClosed($application);
+        }
+
         $from = $application->status;
         $extra = $client ? $extra : self::lockFollowsStage($application, $to, $extra, $meta);
         $lockMoved = array_key_exists('locked_at', $extra) || array_key_exists('cor_locked_at', $extra);
@@ -1381,6 +1387,12 @@ class Engine
             && ($meta['reason'] ?? null) !== 'checklist')
             || ($enteringPost && $to === Status::POST_APPROVAL))) {
             $application = Review::settle($application, $actor);
+        }
+
+        // The main applicant's passport is delivered: if every dependant is
+        // already closed, the file is finished and closes.
+        if (! $client && $to === Status::PASSPORT_DELIVERED) {
+            $application = PersonStatus::closeFileIfDone($application);
         }
 
         return $application;

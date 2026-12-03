@@ -1009,4 +1009,68 @@ class CipPersonStatusTest extends TestCase
         // The child owes no NIC: their COR is in, their passport is theirs to start.
         $this->assertSame(PersonStatus::COR_RECEIVED, $child->post_approval_status);
     }
+
+    /* ── the file closes after everyone (2026-12-03) ─────────────── */
+
+    public function test_the_file_cannot_close_while_a_dependant_is_still_open(): void
+    {
+        $staff = $this->staff();
+        [$application, , $spouse] = $this->family($staff);
+        $this->approve($application, $staff);
+        $application->fresh()->forceFill(['status' => Status::PASSPORT_DELIVERED])->save();
+
+        $this->move($staff, $spouse, PersonStatus::CLOSED)->assertOk();
+
+        try {
+            Engine::apply($application->fresh(), Status::CLOSED, $staff);
+            $this->fail('The file closed with a dependant still open.');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('NOOR HADDAD', $e->getMessage());
+            $this->assertStringNotContainsString('AMIRA', $e->getMessage());
+        }
+        $this->assertSame(Status::PASSPORT_DELIVERED, $application->fresh()->status);
+    }
+
+    public function test_closing_the_last_dependant_closes_a_file_whose_passport_is_delivered(): void
+    {
+        $staff = $this->staff();
+        [$application, , $spouse, $child] = $this->family($staff);
+        $this->approve($application, $staff);
+        $application->fresh()->forceFill(['status' => Status::PASSPORT_DELIVERED])->save();
+
+        $this->move($staff, $spouse, PersonStatus::CLOSED)->assertOk();
+        $this->assertSame(Status::PASSPORT_DELIVERED, $application->fresh()->status, 'one is still open');
+
+        $this->move($staff, $child, PersonStatus::CLOSED)->assertOk();
+        $this->assertSame(Status::CLOSED, $application->fresh()->status, 'everyone closed: the file closes');
+    }
+
+    public function test_delivering_the_main_passport_closes_a_file_whose_dependants_are_closed(): void
+    {
+        $staff = $this->staff();
+        [$application, , $spouse, $child] = $this->family($staff);
+        $this->approve($application, $staff);
+        $this->move($staff, $spouse, PersonStatus::CLOSED)->assertOk();
+        $this->move($staff, $child, PersonStatus::CLOSED)->assertOk();
+        $this->assertSame(Status::POST_APPROVED, $application->fresh()->status, 'the main applicant is not done yet');
+
+        $application->fresh()->forceFill(['status' => Status::PASSPORT_RECEIVED, 'passport_received_at' => now()])->save();
+        Stages::record($application->fresh(), $staff, Stages::PASSPORT_DELIVERED, Carbon::parse('2026-12-03'));
+
+        $this->assertSame(Status::CLOSED, $application->fresh()->status);
+    }
+
+    public function test_a_denied_dependant_counts_as_finished(): void
+    {
+        $staff = $this->staff();
+        [$application, , $spouse, $child] = $this->family($staff);
+        $this->approve($application, $staff);
+        $application->fresh()->forceFill(['status' => Status::PASSPORT_DELIVERED])->save();
+
+        $this->move($staff, $spouse, PersonStatus::CLOSED)->assertOk();
+        $this->assertSame(Status::PASSPORT_DELIVERED, $application->fresh()->status, 'the child is still open');
+
+        $this->move($staff, $child, PersonStatus::POST_DENIED)->assertOk();
+        $this->assertSame(Status::CLOSED, $application->fresh()->status, 'closed or denied, everyone is finished');
+    }
 }

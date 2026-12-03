@@ -619,6 +619,11 @@ class PersonStatus
             self::liftFile($application);
         }
 
+        // The last dependant closed or denied after the main applicant's passport was delivered.
+        if ($independent && in_array($to, [self::CLOSED, self::POST_DENIED], true)) {
+            self::closeFileIfDone($application);
+        }
+
         return ['from' => $from, 'to' => self::current($person->refresh()), 'changed' => true];
     }
 
@@ -725,6 +730,61 @@ class PersonStatus
     public static function isIndependent(CipPerson $person): bool
     {
         return $person->role === CipPerson::ROLE_DEPENDENT;
+    }
+
+    /**
+     * Refuse to close a post-approval file while a dependant on it is still
+     * open. A dependant who is Closed or Denied is finished (the firm's call,
+     * 2026-12-03).
+     *
+     * @throws \InvalidArgumentException naming who is still open
+     */
+    public static function assertDependantsClosed(CipApplication $application): void
+    {
+        $open = self::openDependants($application);
+
+        if ($open !== []) {
+            throw new \InvalidArgumentException(
+                'Close or deny every dependant first. Still open: '.implode(', ', $open).'.',
+            );
+        }
+    }
+
+    /**
+     * The file is finished once the main applicant's passport is delivered
+     * and every dependant is closed: close it, as the system. Whichever of
+     * the two happens last calls this.
+     */
+    public static function closeFileIfDone(CipApplication $application): CipApplication
+    {
+        $application = $application->fresh() ?? $application;
+
+        if (($application->phase ?? null) !== Phase::POST_APPROVAL
+            || $application->status !== Status::PASSPORT_DELIVERED
+            || self::openDependants($application) !== []
+            || ! $application->people()->where('role', CipPerson::ROLE_DEPENDENT)->exists()) {
+            return $application;
+        }
+
+        try {
+            return Engine::apply($application, Status::CLOSED, null, ['reason' => 'everyone_closed']);
+        } catch (\InvalidArgumentException|AuthorizationException) {
+            return $application;
+        }
+    }
+
+    /** @return list<string> the names of dependants neither Closed nor Denied */
+    private static function openDependants(CipApplication $application): array
+    {
+        return $application->people()->where('role', CipPerson::ROLE_DEPENDENT)->get()
+            ->filter(fn (CipPerson $person) => ! in_array(
+                self::current($person->setRelation('application', $application)),
+                [self::CLOSED, self::POST_DENIED],
+                true,
+            ))
+            ->map(fn (CipPerson $person) => $person->fullName())
+            ->values()
+            ->all();
     }
 
     /** Has this person's COR been recorded as received on their own? */

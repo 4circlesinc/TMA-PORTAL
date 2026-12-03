@@ -5323,7 +5323,8 @@
       '<h3 class="tma-dash__clients-card-title">' + esc(cipPersonTitle(person)) + '</h3>' +
       '<span class="tma-dash__clients-card-person-name">' + esc(cipUpperName(person.name) || '-') + '</span>' +
       '</div></div>' +
-      status +
+      // A dependant's own buttons sit beside their status.
+      '<div class="tma-dash__cip-person-head-actions">' + renderCipPersonOwnBar(person, appRecord) + status + '</div>' +
       '</header>';
   }
 
@@ -10944,7 +10945,6 @@
     return (
       '<div class="tma-dash__clients-card">' +
       renderCipPersonCardHead(person, app) +
-      renderCipPersonOwnBar(person, app) +
       renderCipPersonOwnDates(person, app) +
       renderCipPersonProfileColumns(person) +
       renderCipChecklist(person, app) +
