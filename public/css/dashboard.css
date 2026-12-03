@@ -42331,3 +42331,26 @@ mark.tma-msg-hl,
   font-size: var(--text-size-14);
   color: var(--color-text-primary);
 }
+
+/*
+ * A dialog's message box with the message box's tools (Announcement, Forward):
+ * the tool row above a box that looks like the portal's textarea.
+ */
+.tma-msg-rich {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.tma-msg-rich__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.tma-msg-rich__input {
+  max-height: 240px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  outline: none;
+  cursor: text;
+}

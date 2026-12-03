@@ -5982,6 +5982,66 @@
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
 
+  /*
+   * A dialog's message box (an announcement, a forward's caption) with the
+   * message box's own tools: a row of bold, italic, underline, strike and the
+   * two lists, and the floating format bar on a selection (it finds any
+   * [data-messages-composer-input]). What it holds goes out as the same marks
+   * the bubbles draw; read it with composerPlainText.
+   */
+  var RICH_TOOLS = [
+    ['format', '*', 'TextB', 'Bold (Ctrl+B)'],
+    ['format', '_', 'TextItalic', 'Italic (Ctrl+I)'],
+    ['format', '++', 'TextUnderline', 'Underline (Ctrl+U)'],
+    ['format', '~', 'TextStrikethrough', 'Strikethrough'],
+    ['list', 'bullet', 'ListBullets', 'Bulleted list'],
+    ['list', 'number', 'ListNumbers', 'Numbered list'],
+  ];
+
+  function renderRichField(attrs, value, rows) {
+    return '<div class="tma-msg-rich">' +
+      '<div class="tma-msg-rich__tools">' + RICH_TOOLS.map(function (t) {
+        return '<button type="button" class="tma-dash__messages-composer-btn" data-msg-rich-' + t[0] + '="' + t[1] + '"' +
+          ' aria-label="' + esc(t[3]) + '" title="' + esc(t[3]) + '">' + renderMessagesIcon(t[2]) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="tma-portal-textarea tma-msg-rich__input" contenteditable="true" role="textbox" aria-multiline="true"' +
+      ' data-messages-composer-input ' + attrs + ' style="min-height:' + ((rows || 3) * 22 + 16) + 'px">' +
+      composerDraftHtml(value || '') + '</div></div>';
+  }
+
+  function wireRichField(input) {
+    if (!input) return;
+    var tools = input.parentNode.querySelector('.tma-msg-rich__tools');
+    if (tools) {
+      tools.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      tools.addEventListener('click', function (e) {
+        var fmt = e.target.closest('[data-msg-rich-format]');
+        var list = e.target.closest('[data-msg-rich-list]');
+        if (fmt) formatComposerSelection(input, fmt.getAttribute('data-msg-rich-format'));
+        else if (list) toggleComposerList(input, list.getAttribute('data-msg-rich-list'));
+      });
+    }
+    input.addEventListener('keydown', function (e) {
+      var mark = emphasisKey(e);
+      if (mark) {
+        e.preventDefault();
+        e.stopPropagation();
+        formatComposerSelection(input, mark);
+        return;
+      }
+      if (e.key === 'Enter' && !e.isComposing && !e.metaKey && !e.ctrlKey && !e.altKey && continueComposerList(input)) {
+        e.preventDefault();
+      }
+    });
+    // Pasted as words, the way the message box takes it.
+    input.addEventListener('paste', function (e) {
+      if (!e.clipboardData) return;
+      e.preventDefault();
+      insertComposerText(input, e.clipboardData.getData('text/plain'));
+    });
+    installFormatBar();
+  }
+
   /* The same two keys in a dialog's text field (an announcement, a caption). */
   function bindEmphasisKeys(field) {
     if (!field) return;
@@ -10052,10 +10112,8 @@
       body:
         filesLine +
         (editable
-          ? portal.field(files.length ? 'Caption' : 'Message', portal.textarea({
-              value: msg.body || '',
-              attrs: 'data-messages-forward-body rows="3" maxlength="20000"',
-            }))
+          ? portal.field(files.length ? 'Caption' : 'Message',
+              renderRichField('data-messages-forward-body aria-label="' + (files.length ? 'Caption' : 'Message') + '"', msg.body || '', 3))
           : '') +
         '<div class="tma-dash__messages-forward-to">' +
         portal.field(
@@ -10087,7 +10145,7 @@
         '</div>',
       onMount: function (host) {
         var body = host.querySelector('[data-messages-forward-body]');
-        bindEmphasisKeys(body);
+        wireRichField(body);
         var search = host.querySelector('[data-messages-forward-search]');
         var list = host.querySelector('[data-messages-forward-list]');
         var save = host.querySelector('[data-messages-forward-save]');
@@ -10135,7 +10193,7 @@
           var picked = chosen();
           if (!picked.length) return;
 
-          var text = body ? body.value : undefined;
+          var text = body ? composerPlainText(body) : undefined;
           if (!files.length && !(text || '').trim()) {
             fail('A message needs some text');
             body.focus();
@@ -11738,9 +11796,7 @@
     portal.openModal({
       title: 'Announcement',
       body:
-        portal.field('Message', portal.textarea({
-          attrs: 'data-messages-announce-body rows="4" maxlength="20000"',
-        })) +
+        portal.field('Message', renderRichField('data-messages-announce-body aria-label="Message"', '', 4)) +
         portal.field('Send', portal.select(
           [{ value: 'now', label: 'Now' }, { value: 'later', label: 'At a set time' }],
           'now',
@@ -11763,7 +11819,7 @@
         '</div>',
       onMount: function (host) {
         var body = host.querySelector('[data-messages-announce-body]');
-        bindEmphasisKeys(body);
+        wireRichField(body);
         var when = host.querySelector('[data-messages-announce-when]');
         var atField = host.querySelector('[data-messages-announce-at-field]');
         var at = host.querySelector('[data-messages-announce-at]');
@@ -11820,7 +11876,7 @@
         });
 
         save.addEventListener('click', function () {
-          var text = (body.value || '').trim();
+          var text = composerPlainText(body).trim();
           if (!text) {
             body.focus();
             return;
