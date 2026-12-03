@@ -21404,7 +21404,10 @@
      * grid and left the application table showing the results of the term
      * before it. Either table on screen means this is that view.
      */
-    var fullTable = root.querySelector('[data-clients-body]') || root.querySelector('.tma-cip-table');
+    // The empty state counts too: a term that matched nothing swaps the table
+    // for it, and erasing that term must still repaint the table.
+    var fullTable = root.querySelector('[data-clients-body]') || root.querySelector('.tma-cip-table') ||
+      root.querySelector('.tma-dash__clients-directory-empty');
     if (fullTable && state.viewMode === 'list') {
       if (root._clientsController && root._clientsController.render) {
         root._clientsController.render({ forceFull: true });

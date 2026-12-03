@@ -91,6 +91,9 @@
 .tma-portal-btn--ghost:hover { filter: none; background: var(--color-hover-deep); }
 
 .tma-portal-btn--ghost .tma-no-data__btn-icon { filter: none; opacity: 0.7; }
+/* The icons are black artwork: white on a dark page, like the label. */
+.tma-dash[data-theme="dark"] .tma-portal-btn--ghost .tma-no-data__btn-icon,
+:root[data-theme="dark"] .tma-portal-btn--ghost .tma-no-data__btn-icon { filter: invert(1); opacity: 0.85; }
 
 /* The file going on to its next stage (Move on to post-approval). Green
    with white type; #15803d rather than the status chips' lighter green so
