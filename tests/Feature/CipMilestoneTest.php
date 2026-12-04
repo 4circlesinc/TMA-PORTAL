@@ -302,6 +302,10 @@ class CipMilestoneTest extends TestCase
                 'value' => Status::REVIEW_APPLICATION,
                 'label' => 'Review Applications',
                 'tone' => 'indigo',
+            ], [
+                'value' => Status::WITHDRAWN,
+                'label' => 'Withdrawn',
+                'tone' => 'neutral',
             ]],
             $body['availableTransitions'],
             'the status chip on the file offers the edges this reader may drive',

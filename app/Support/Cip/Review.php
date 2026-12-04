@@ -301,6 +301,11 @@ class Review
      */
     public static function settle(CipApplication $application, ?User $actor = null): CipApplication
     {
+        // A withdrawn file has ended: the checklist may not walk it on again.
+        if ($application->status === Status::WITHDRAWN) {
+            return $application;
+        }
+
         /*
          * The pack's checklist has to exist before it is judged. A
          * post-approval file whose slots have not materialised yet would

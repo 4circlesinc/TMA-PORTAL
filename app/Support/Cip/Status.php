@@ -79,6 +79,13 @@ class Status
     public const CLOSED = 'closed';
 
     /*
+     * The applicant or provider has withdrawn the application. It ends the
+     * file's processing: no status is mapped out of it, so nobody moves it on
+     * by any route. Only an administrator can set it back, as an override.
+     */
+    public const WITHDRAWN = 'withdrawn';
+
+    /*
      * The post-approval lane's own outcomes.
      *
      * Separate constants rather than reusing GRANTED / DENIED, because the
@@ -147,6 +154,7 @@ class Status
         self::NEW_APPEAL,
         self::APPEAL_READY,
         self::APPEAL_SUBMITTED,
+        self::WITHDRAWN,
     ];
 
     /**
@@ -214,6 +222,7 @@ class Status
         self::PASSPORT_DELIVERED,
         self::READY_FOR_DELIVERY,
         self::CLOSED,
+        self::WITHDRAWN,
         self::DENIED,
     ];
 
@@ -251,6 +260,7 @@ class Status
         self::POST_APPROVED => 'Approved',
         self::POST_DENIED => 'Denied',
         self::CLOSED => 'Closed',
+        self::WITHDRAWN => 'Withdrawn',
         self::DENIED => 'Denied',
         self::NEW_APPEAL => 'New Appeal',
         self::APPEAL_READY => 'Appeal Ready',
@@ -293,6 +303,7 @@ class Status
         self::POST_APPROVED => 'APPROVED',
         self::POST_DENIED => 'DENIED',
         self::CLOSED => 'FILE CLOSED',
+        self::WITHDRAWN => 'WITHDRAWN',
         self::DENIED => 'DENIED',
         self::NEW_APPEAL => 'NEW APPEAL',
         self::APPEAL_READY => 'APPEAL READY',
@@ -341,6 +352,9 @@ class Status
         self::POST_APPROVED => 'laurel',
         self::POST_DENIED => 'garnet',
         self::CLOSED => 'stone',
+        // Ended by the applicant's or provider's request. Grey, as Draft is:
+        // it is a file that has stopped, not a decision.
+        self::WITHDRAWN => 'neutral',
         self::DENIED => 'danger',
         // The lane reads as one family, warm and distinct from the queues it
         // sits after. There is no purple in the design system.
@@ -423,7 +437,7 @@ class Status
          * post-approval file in front of the pre-approval rule.
          */
         if (in_array($status, self::APPEAL_LANE, true)
-            || $status === self::UPDATE_REQUIRED) {
+            || in_array($status, [self::UPDATE_REQUIRED, self::WITHDRAWN], true)) {
             return null;
         }
 

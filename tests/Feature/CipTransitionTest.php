@@ -446,7 +446,7 @@ class CipTransitionTest extends TestCase
 
         $reviewing = $this->at($this->application($admin), Status::REVIEW_APPLICATION);
         $this->assertSame(
-            [Status::ASSESSMENT_FEEDBACK, Status::READY_TO_SUBMIT],
+            [Status::ASSESSMENT_FEEDBACK, Status::READY_TO_SUBMIT, Status::WITHDRAWN],
             Engine::availableTransitions($reviewing, $officer),
         );
         $this->assertSame([], Engine::availableTransitions($reviewing, $employee));
@@ -456,14 +456,14 @@ class CipTransitionTest extends TestCase
         // Officers hold both review and compliance verbs; parked employees hold
         // neither.
         $this->assertSame(
-            [Status::UPDATE_REQUIRED, Status::READY_TO_SUBMIT],
+            [Status::UPDATE_REQUIRED, Status::READY_TO_SUBMIT, Status::WITHDRAWN],
             Engine::availableTransitions($application, $officer),
         );
         $this->assertSame([], Engine::availableTransitions($application, $employee));
 
         $ready = $this->at($this->application($admin), Status::READY_TO_SUBMIT);
         $this->assertEqualsCanonicalizing(
-            [Status::PENDING_REVIEW, Status::UPDATE_REQUIRED],
+            [Status::PENDING_REVIEW, Status::UPDATE_REQUIRED, Status::WITHDRAWN],
             Engine::availableTransitions($ready, $officer),
         );
         $this->assertSame([], Engine::availableTransitions($ready, $employee));
@@ -474,11 +474,11 @@ class CipTransitionTest extends TestCase
         // its terms or over somebody left off the file.
         $granted = $this->at($this->application($admin), Status::GRANTED);
         $this->assertSame(
-            [Status::POST_APPROVAL, Status::NEW_APPEAL],
+            [Status::POST_APPROVAL, Status::NEW_APPEAL, Status::WITHDRAWN],
             Engine::availableTransitions($granted, $admin),
         );
         $this->assertSame(
-            [Status::POST_APPROVAL, Status::NEW_APPEAL],
+            [Status::POST_APPROVAL, Status::NEW_APPEAL, Status::WITHDRAWN],
             Engine::availableTransitions($granted, $officer),
         );
         $this->assertContains(Status::ASSESSMENT_FEEDBACK, Engine::availableOverrides($granted, $admin));
@@ -491,7 +491,7 @@ class CipTransitionTest extends TestCase
         // The decision gates the lane: a file that has just crossed over is
         // approved or denied before it collects any COR paper.
         $this->assertSame(
-            [Status::UPDATE_REQUIRED, Status::POST_APPROVED, Status::POST_DENIED],
+            [Status::UPDATE_REQUIRED, Status::POST_APPROVED, Status::POST_DENIED, Status::WITHDRAWN],
             Engine::availableTransitions($post, $officer),
         );
         $this->assertNotContains(Status::ASSESSMENT_FEEDBACK, Engine::availableTransitions($post, $officer));
@@ -502,7 +502,7 @@ class CipTransitionTest extends TestCase
         $apply = $this->at($this->application($admin), Status::APPLY_FOR_COR);
         $apply->forceFill(['phase' => Phase::POST_APPROVAL])->save();
         $this->assertSame(
-            [Status::UPDATE_REQUIRED, Status::POST_APPROVED],
+            [Status::UPDATE_REQUIRED, Status::POST_APPROVED, Status::WITHDRAWN],
             Engine::availableTransitions($apply, $officer),
         );
         $this->assertNotContains(Status::PENDING_COR, Engine::availableTransitions($apply, $admin));
@@ -608,7 +608,7 @@ class CipTransitionTest extends TestCase
 
         // A new file's next step is still the officer's to drive.
         $fresh = $this->application($admin);
-        $this->assertSame([Status::REVIEW_APPLICATION], Engine::availableTransitions($fresh, $officer));
+        $this->assertSame([Status::REVIEW_APPLICATION, Status::WITHDRAWN], Engine::availableTransitions($fresh, $officer));
 
         // Post-approval reads the same way.
         $post = $this->at($this->application($admin), Status::POST_APPROVAL);
@@ -648,7 +648,7 @@ class CipTransitionTest extends TestCase
             ->json('application.availableTransitions');
 
         $this->assertSame(
-            [Status::UPDATE_REQUIRED, Status::READY_TO_SUBMIT],
+            [Status::UPDATE_REQUIRED, Status::READY_TO_SUBMIT, Status::WITHDRAWN],
             array_column($next, 'value'),
         );
         $this->assertSame('Updates Required', $next[0]['label']);

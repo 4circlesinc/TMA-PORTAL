@@ -162,6 +162,30 @@ class Engine
     ];
 
     /**
+     * Statuses a file can be withdrawn from: any open one. A closed, refused
+     * or delivered file has already ended, and Withdrawn itself has nowhere
+     * to go but back by an administrator's override. An appeal is left out
+     * too: withdrawing mid-appeal would leave the file with no decided outcome.
+     */
+    private const NOT_WITHDRAWABLE = [
+        Status::DRAFT,
+        Status::WITHDRAWN,
+        Status::CLOSED,
+        Status::PASSPORT_DELIVERED,
+        Status::READY_FOR_DELIVERY,
+        Status::DENIED,
+        Status::POST_DENIED,
+        Status::NEW_APPEAL,
+        Status::APPEAL_READY,
+        Status::APPEAL_SUBMITTED,
+    ];
+
+    private static function withdrawable(string $status): bool
+    {
+        return ! in_array($status, self::NOT_WITHDRAWABLE, true);
+    }
+
+    /**
      * Entering this status needs this capability (through CipAccess, so
      * officer grants count). Only administrators and CRO / Reviewing officers
      * may drive any edge; see {@see CipAccess::canChangeApplicationStatus()}.
@@ -185,6 +209,7 @@ class Engine
         Status::PASSPORT_RECEIVED => 'cip.compliance',
         Status::PASSPORT_DELIVERED => 'cip.compliance',
         Status::CLOSED => 'cip.compliance',
+        Status::WITHDRAWN => 'cip.compliance',
         Status::PENDING_REVIEW => 'cip.compliance',
         Status::NON_COMPLIANT => 'cip.compliance',
         Status::QR_SUBMITTED => 'cip.compliance',
@@ -233,6 +258,18 @@ class Engine
      * @return list<string>
      */
     private static function transitionsFrom(CipApplication $application): array
+    {
+        $edges = self::lifecycleEdges($application);
+
+        if (self::withdrawable($application->status)) {
+            $edges[] = Status::WITHDRAWN;
+        }
+
+        return $edges;
+    }
+
+    /** The lifecycle's own edges from here, before Withdrawn is added. */
+    private static function lifecycleEdges(CipApplication $application): array
     {
         $from = $application->status;
         $base = self::TRANSITIONS[$from] ?? [];
@@ -941,6 +978,13 @@ class Engine
 
         if ($application->status === $to) {
             return $application;
+        }
+
+        // A withdrawn file ends here for everyone but an administrator. The
+        // system (a null actor) is refused too, so no checklist or scheduled
+        // job can move it on.
+        if ($application->status === Status::WITHDRAWN && ! CipAccess::canOverrideStatus($actor)) {
+            throw new AuthorizationException('A withdrawn application can only be reopened by an administrator.');
         }
 
         if ($actor !== null && ! CipAccess::canOverrideStatus($actor)) {

@@ -1040,8 +1040,9 @@ class CipApplicationController extends Controller
 
         if (! empty($data['phase'])) {
             if ($data['phase'] === 'closed') {
-                // The archive tab: finished files, whatever lane closed them.
-                $query->where('status', Status::CLOSED);
+                // The archive tab: finished files, whatever lane closed them, and
+                // a withdrawn file is finished too.
+                $query->whereIn('status', [Status::CLOSED, Status::WITHDRAWN]);
             } elseif ($data['phase'] === 'appeal') {
                 /*
                  * Not a lane either. An appeal runs after a decision and from
@@ -1058,12 +1059,12 @@ class CipApplicationController extends Controller
                 $query->where('phase', $data['phase']);
 
                 /*
-                 * Lane tabs are work in flight. Closed and Appeals are tabs
-                 * of their own, so a file standing on either status is not
+                 * Lane tabs are work in flight. Closed, Withdrawn and Appeals
+                 * are tabs of their own, so a file standing on one of them is not
                  * also a row of the lane it was filed in. phaseCounts() uses
                  * the same cut.
                  */
-                $query->where('status', '!=', Status::CLOSED)
+                $query->whereNotIn('status', [Status::CLOSED, Status::WITHDRAWN])
                     ->whereNotIn('status', Status::APPEAL_LANE);
             }
         }
@@ -1237,7 +1238,7 @@ class CipApplicationController extends Controller
             $n = (int) $row->aggregate;
             $status = (string) $row->status;
 
-            if ($status === Status::CLOSED) {
+            if (in_array($status, [Status::CLOSED, Status::WITHDRAWN], true)) {
                 $closed += $n;
 
                 continue;

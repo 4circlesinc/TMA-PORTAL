@@ -81,6 +81,7 @@ final class Copies
         Status::POST_APPROVED,
         Status::POST_DENIED,
         Status::CLOSED,
+        Status::WITHDRAWN,
         Status::NEW_APPEAL,
         Status::APPEAL_READY,
         Status::APPEAL_SUBMITTED,

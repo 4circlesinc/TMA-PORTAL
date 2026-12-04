@@ -1583,6 +1583,7 @@
       { id: 'post_approved', label: 'Approved' },
       { id: 'post_denied', label: 'Denied' },
       { id: 'closed', label: 'Closed' },
+      { id: 'withdrawn', label: 'Withdrawn' },
     ] },
     { label: 'Appeals', kinds: [
       { id: 'new_appeal', label: 'New Appeal' },

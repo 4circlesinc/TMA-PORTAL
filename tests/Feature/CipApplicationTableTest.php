@@ -110,6 +110,10 @@ class CipApplicationTableTest extends TestCase
                 'value' => Status::REVIEW_APPLICATION,
                 'label' => 'Review Applications',
                 'tone' => 'indigo',
+            ], [
+                'value' => Status::WITHDRAWN,
+                'label' => 'Withdrawn',
+                'tone' => 'neutral',
             ]],
             $row['availableTransitions'],
             'the row menu’s Change status list is the edges this reader may drive',
