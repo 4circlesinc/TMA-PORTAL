@@ -159,6 +159,12 @@ class FolderProvisioner
             ]);
         }
 
+        // Found in the recycle bin: bring it back rather than hand back a
+        // deleted folder that every drawer is then built inside, unseen.
+        if ($existing->trashed()) {
+            self::restoreClientFolder($existing);
+        }
+
         if ($client->folder_id !== $existing->id) {
             $client->forceFill(['folder_id' => $existing->id])->save();
         }
@@ -166,6 +172,39 @@ class FolderProvisioner
         self::ensureSubfolders($existing, FileLibrarySetting::clientSubfolders());
 
         return $existing;
+    }
+
+    /**
+     * Restore a binned client folder: itself, everything deleted with it or
+     * after (what went to the bin together), and any binned folder above it
+     * so it can be seen. Files someone deleted on their own before the folder
+     * went stay deleted, and an ancestor comes back alone, not its contents.
+     */
+    private static function restoreClientFolder(Folder $folder): void
+    {
+        $since = ($folder->deleted_at ?? now())->copy()->subMinute();
+        $ids = array_merge([$folder->id], FolderTree::descendantIdsWithTrashed($folder));
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($folder, $ids, $since) {
+            \App\Models\FileItem::withTrashed()->whereIn('folder_id', $ids)
+                ->where('deleted_at', '>=', $since)->restore();
+            Folder::withTrashed()->whereIn('id', $ids)
+                ->where('deleted_at', '>=', $since)->restore();
+
+            $parentId = $folder->parent_id;
+            for ($depth = 0; $parentId && $depth < 32; $depth++) {
+                $parent = Folder::withTrashed()->find($parentId);
+                if (! $parent) {
+                    break;
+                }
+                if ($parent->trashed()) {
+                    $parent->restore();
+                }
+                $parentId = $parent->parent_id;
+            }
+        });
+
+        $folder->refresh();
     }
 
     /**

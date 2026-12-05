@@ -167,6 +167,7 @@ class Presenter
         $this->primed = true;
         $this->attachCipSlots($files);
         $this->sharedFolder = $this->sharedWithMap('folder', $folderIds);
+        FileAccess::hintApplicationFolders($folders);
         $this->prefRows = FolderColours::preferenceRows($this->viewer, $folderIds);
         $this->primeFolderIndex($files, $folders);
 

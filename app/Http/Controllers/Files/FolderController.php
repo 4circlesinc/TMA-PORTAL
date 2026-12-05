@@ -203,6 +203,7 @@ class FolderController extends BaseFilesController
         $folder = $this->findFolder($uuid, withTrashed: true);
         $user = $this->user($request);
         abort_unless($this->mayManageTrashed($user, $folder), 403, 'Permission denied.');
+        abort_if(\App\Support\Cip\Tree::isApplicationFolder($folder), 403, 'An application’s folder can’t be deleted. Restore it instead.');
 
         Activity::forFolder($user->id, $folder, 'purge', ['name' => $folder->name]);
         FolderTree::purgeTree($folder);

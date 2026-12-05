@@ -20,6 +20,7 @@ use App\Support\Cip\CipAccess;
 use App\Support\Cip\Confirmation;
 use App\Support\Cip\FolderAccess;
 use App\Support\Cip\Package;
+use App\Support\Cip\Tree;
 use App\Support\Companies\CompanyAccess;
 use App\Support\Companies\ContactIdentity;
 use Illuminate\Support\Collection;
@@ -51,6 +52,25 @@ class FileAccess
 
     /** Writes against a confirmed original package (section 15 / section 17). */
     private const PACKAGE_LOCKED = ['upload', 'rename', 'move', 'copy', 'delete', 'restore'];
+
+    /**
+     * Folder id => is it an application's own folder, worked out once for the
+     * page being listed (Presenter::prime) so the menus do not ask per row.
+     * Only the listing's Delete option reads it; can() always asks afresh.
+     *
+     * @var array<int, bool>
+     */
+    private static array $applicationFolderHint = [];
+
+    /** @param  array<int, Folder>  $folders */
+    public static function hintApplicationFolders(array $folders): void
+    {
+        $protected = array_flip(Tree::applicationFolderIds($folders));
+        self::$applicationFolderHint = [];
+        foreach ($folders as $folder) {
+            self::$applicationFolderHint[$folder->id] = isset($protected[$folder->id]);
+        }
+    }
 
     public static function isAdmin(User $user): bool
     {
@@ -677,6 +697,12 @@ class FileAccess
             }
         }
 
+        // An application's own folders are never deleted from the library,
+        // by anyone: the application would be left with nowhere to file.
+        if ($ability === 'delete' && $item instanceof Folder && Tree::isApplicationFolder($item)) {
+            return false;
+        }
+
         /*
          * Renaming a firm-level container — a library root, an organization
          * folder, a client or staff main folder; anything that is not a
@@ -810,6 +836,12 @@ class FileAccess
                 continue;
             }
             if ($ability === 'assign' && $inClient) {
+                $out[$ability] = false;
+
+                continue;
+            }
+            if ($ability === 'delete' && $item instanceof Folder
+                && (self::$applicationFolderHint[$item->id] ?? Tree::isApplicationFolder($item))) {
                 $out[$ability] = false;
 
                 continue;

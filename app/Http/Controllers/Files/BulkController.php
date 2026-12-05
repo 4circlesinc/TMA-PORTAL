@@ -184,6 +184,7 @@ class BulkController extends BaseFilesController
     private function purge(FileItem|Folder $item, $user, bool $isFile): void
     {
         abort_unless($this->mayManageTrashed($user, $item, $isFile), 403);
+        abort_if(! $isFile && \App\Support\Cip\Tree::isApplicationFolder($item), 403, 'An application’s folder can’t be deleted. Restore it instead.');
         if ($isFile) {
             Vault::delete($item);
             $item->forceDelete();

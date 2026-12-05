@@ -149,6 +149,77 @@ class Tree
      * ⚠ The trade is that a second application for the same client shares
      * these folders rather than getting its own set.
      */
+    /**
+     * Is this folder part of a live application's structure: the applicant's
+     * folder, an application's root, a person's folder, or one of the standard
+     * drawers? Nobody deletes those from the File Library (2026-12-05): an
+     * application left without its folder has nowhere to file its papers.
+     * Folders somebody made by hand inside them stay theirs to remove.
+     */
+    public static function isApplicationFolder(Folder $folder): bool
+    {
+        return self::applicationFolderIds([$folder]) !== [];
+    }
+
+    /**
+     * Which of these folders are an application's own (see isApplicationFolder),
+     * answered for a whole listing in a handful of queries rather than per row.
+     *
+     * @param  iterable<Folder>  $folders
+     * @return list<int>
+     */
+    public static function applicationFolderIds(iterable $folders): array
+    {
+        // Every folder in an application tree carries the applicant (stampClient).
+        $candidates = collect($folders)->filter(
+            fn (Folder $f) => $f->client_id !== null || $f->folder_type === Folder::TYPE_CLIENT
+        )->values();
+        if ($candidates->isEmpty()) {
+            return [];
+        }
+
+        $drawers = array_merge(
+            [self::ADDITIONAL, self::POST_APPROVAL, self::APPEAL, self::SUPPORTING, self::ASSESSMENT_FEEDBACK, self::ADD_ON_APPLICANT],
+            self::ADDITIONAL_DRAWERS,
+        );
+        $ids = $candidates->pluck('id')->all();
+        $drawerParents = $candidates->filter(fn (Folder $f) => $f->parent_id && in_array($f->name, $drawers, true))
+            ->pluck('parent_id')->unique()->all();
+        // For a drawer inside Additional Documents, the root is one level further up.
+        $parents = $drawerParents === [] ? collect() : Folder::query()
+            ->whereIn('id', $drawerParents)->get(['id', 'name', 'parent_id'])->keyBy('id');
+        $grand = $parents->filter(fn ($p) => $p->name === self::ADDITIONAL && $p->parent_id)->pluck('parent_id')->all();
+
+        $roots = array_flip(CipApplication::query()
+            ->whereIn('folder_id', array_values(array_unique(array_merge($ids, $drawerParents, $grand))))
+            ->pluck('folder_id')->map(fn ($id) => (int) $id)->all());
+        $people = array_flip(CipPerson::query()->whereIn('folder_id', $ids)->whereHas('application')
+            ->pluck('folder_id')->map(fn ($id) => (int) $id)->all());
+        $clientIds = $candidates->filter(fn (Folder $f) => $f->folder_type === Folder::TYPE_CLIENT && $f->client_id)
+            ->pluck('client_id')->unique()->all();
+        $filedClients = $clientIds === [] ? [] : array_flip(CipApplication::query()->whereIn('client_id', $clientIds)
+            ->distinct()->pluck('client_id')->map(fn ($id) => (int) $id)->all());
+
+        return $candidates->filter(function (Folder $f) use ($drawers, $parents, $roots, $people, $filedClients) {
+            if (isset($roots[$f->id]) || isset($people[$f->id])) {
+                return true;
+            }
+            if ($f->folder_type === Folder::TYPE_CLIENT && $f->client_id && isset($filedClients[(int) $f->client_id])) {
+                return true;
+            }
+            if (! $f->parent_id || ! in_array($f->name, $drawers, true)) {
+                return false;
+            }
+            // A drawer straight under an application root, or inside its Additional Documents.
+            if (isset($roots[(int) $f->parent_id])) {
+                return true;
+            }
+            $parent = $parents->get($f->parent_id);
+
+            return $parent && $parent->name === self::ADDITIONAL && isset($roots[(int) $parent->parent_id]);
+        })->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+    }
+
     public static function provision(CipApplication $application, ?User $actor = null): Folder
     {
         $application->loadMissing(['people', 'provider']);
