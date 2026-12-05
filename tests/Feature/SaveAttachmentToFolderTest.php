@@ -109,6 +109,42 @@ class SaveAttachmentToFolderTest extends TestCase
         ]);
     }
 
+    public function test_an_email_attachment_is_saved_under_its_own_name(): void
+    {
+        $admin = $this->user();
+        $folder = $this->folder($admin);
+        $account = \App\Models\ConnectedAccount::create([
+            'user_id' => $admin->id, 'provider' => 'google', 'provider_id' => 'g-'.$admin->id,
+            'email' => 'me@example.com', 'name' => 'Me', 'token' => 'refresh-token',
+            'scopes' => ['https://www.googleapis.com/auth/gmail.modify'], 'sync_email' => true,
+        ]);
+        $message = \App\Models\MailMessage::create([
+            'uuid' => (string) Str::uuid(), 'user_id' => $admin->id, 'connected_account_id' => $account->id,
+            'remote_id' => 'gmail-1', 'thread_id' => 'thread-1', 'folder' => 'inbox', 'subject' => 'Letter',
+            'from_email' => 'bank@example.com', 'is_read' => true, 'sent_at' => now(),
+        ]);
+        $attachment = \App\Models\MailAttachment::create([
+            'uuid' => (string) Str::uuid(), 'mail_message_id' => $message->id, 'remote_id' => 'att-1',
+            'filename' => 'Bank letter March.pdf', 'mime_type' => 'application/pdf', 'size' => 64,
+        ]);
+        $pdf = "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << >>\n%%EOF\n";
+        \Illuminate\Support\Facades\Http::fake([
+            'oauth2.googleapis.com/*' => \Illuminate\Support\Facades\Http::response(['access_token' => 'a', 'expires_in' => 3600]),
+            'gmail.googleapis.com/*/attachments/att-1' => \Illuminate\Support\Facades\Http::response([
+                'data' => rtrim(strtr(base64_encode($pdf), '+/', '-_'), '='),
+            ]),
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson('/portal/mail/attachments/'.$attachment->uuid.'/save', ['folderId' => $folder->uuid])
+            ->assertCreated()
+            ->assertJsonPath('file.name', 'Bank letter March.pdf');
+
+        $file = FileItem::where('folder_id', $folder->id)->firstOrFail();
+        $this->assertSame('Bank letter March.pdf', $file->name, 'the name the sender gave it, not "Attachment"');
+        $this->assertSame('pdf', $file->extension);
+    }
+
     public function test_a_message_attachment_is_saved_into_a_folder(): void
     {
         $admin = $this->user();

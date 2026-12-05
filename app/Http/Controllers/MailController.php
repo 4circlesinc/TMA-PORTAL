@@ -2001,7 +2001,15 @@ class MailController extends Controller
             abort(502, 'This attachment could not be fetched from the mail provider.');
         }
 
-        $name = (string) ($attachment->name ?: 'Attachment');
+        // Nothing came back (a linked or cloud attachment has no bytes to hand
+        // over): say so, rather than filing an empty file and calling it saved.
+        if ((string) $bytes === '') {
+            abort(502, 'The mail provider did not send this attachment’s contents. Download it and upload it instead.');
+        }
+
+        // The column is `filename`; reading `name` (which does not exist) saved
+        // every attachment as "Attachment", with no extension to keep its type.
+        $name = (string) ($attachment->filename ?: 'Attachment');
         $scratch = \App\Support\Files\Vault::scratchFromBytes((string) $bytes, pathinfo($name, PATHINFO_EXTENSION));
 
         try {
