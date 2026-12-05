@@ -162,6 +162,25 @@ class CipAssignmentTest extends TestCase
         ]);
     }
 
+    public function test_reassigning_a_file_underway_sends_the_assignment_notice_not_a_status_one(): void
+    {
+        Mail::fake();
+
+        $admin = $this->user(Role::ADMINISTRATOR, 'ada@example.com', 'Ada Admin');
+        $rita = $this->user(Role::REVIEWING_OFFICER, 'rita@example.com', 'Rita Reviewer');
+        $sam = $this->user(Role::REVIEWING_OFFICER, 'sam@example.com', 'Sam Reviewer');
+        $application = $this->filed($admin);
+
+        $this->assign($admin, $application, $rita)->assertCreated();
+        Engine::apply($application->fresh(), Status::ASSESSMENT_FEEDBACK, $rita);
+        \App\Models\EmailDelivery::query()->delete();
+
+        $this->assign($admin, $application, $sam)->assertCreated();
+
+        $this->assertDatabaseHas('email_deliveries', ['recipient' => 'sam@example.com', 'template' => 'cip-assigned']);
+        $this->assertDatabaseMissing('email_deliveries', ['template' => 'cip-status']);
+    }
+
     public function test_the_cache_column_follows_the_live_assignment(): void
     {
         $admin = $this->user(Role::ADMINISTRATOR, 'ada@example.com', 'Ada Admin');

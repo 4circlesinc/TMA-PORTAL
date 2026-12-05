@@ -432,13 +432,13 @@ class Assignments
 
         /*
          * NEW → REVIEW APPLICATION is announced by Engine. A file already
-         * underway is only changing hands, so the four section 22 classes still hear
-         * that a new officer holds it, in the filing subject for where the
-         * file actually stands.
+         * underway is only changing hands, so the four section 22 classes
+         * hear the assignment notice, in the filing subject for where the
+         * file actually stands, not that status's own email.
          */
         if ($announce && ! $shared && $fromStatus !== Status::NEW) {
             $application = $application->fresh();
-            Notices::announce($application, $application->status, $actor);
+            Notices::announceAssignment($application, $actor, $role);
         }
 
         $application->loadMissing('client');

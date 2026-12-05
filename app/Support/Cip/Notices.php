@@ -112,6 +112,43 @@ class Notices
     }
 
     /**
+     * A file already underway changed hands. The "Application assigned"
+     * notice, not the email for the status it happens to stand at: that read
+     * as the file having moved when only the officer had changed. The body
+     * still names the status, and the subject keeps the filing format.
+     */
+    public static function announceAssignment(CipApplication $application, ?User $actor, string $role): void
+    {
+        $status = $application->status;
+        // As announce(): a draft has nobody to tell yet; filing it announces itself.
+        if ($status === Status::DRAFT) {
+            return;
+        }
+        $facts = Contacts::facts($application);
+        $path = Contacts::path($application);
+        $url = rtrim(config('app.url'), '/').$path;
+        $initials = self::initials($actor, $application);
+        $subject = self::line($facts, $status, $actor, $initials);
+        $assigned = array_merge($facts, [
+            'statusLabel' => Status::label($status),
+            'roleLabel' => Assignments::roleLabel($role),
+        ]);
+
+        self::fanOut(
+            $application,
+            fn (?string $name) => Postcards::cipAssigned($assigned, $actor, $url, $subject, $name),
+            'cip-assigned',
+            'cip.assigned',
+            $actor,
+            Contacts::label($facts).': Assigned',
+            self::bellMessage($application, Status::REVIEW_APPLICATION, $facts),
+            // The "Application assigned" switch on the copies settings.
+            Status::REVIEW_APPLICATION,
+            path: $path,
+        );
+    }
+
+    /**
      * A dependant moved on their own lane: the same status email the
      * application's own move sends, to the same recipients, with the
      * dependant named as the applicant. "AA - PENDING COR - GAL26-00002 -
