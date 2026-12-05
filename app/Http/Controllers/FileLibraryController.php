@@ -142,10 +142,18 @@ class FileLibraryController extends Controller
 
         abort_unless($folder->parent_id === null, 422, 'Only a top-level folder can be made a default folder.');
         abort_if(
-            in_array($folder->folder_type, [Folder::TYPE_CLIENT, Folder::TYPE_STAFF, Folder::TYPE_ROOT], true),
+            in_array($folder->folder_type, [Folder::TYPE_CLIENT, Folder::TYPE_STAFF], true),
             422,
-            'Client, staff and system folders can’t be made organization folders.'
+            'Client and staff folders can’t be made organization folders.'
         );
+
+        // A system library taken off the defaults goes back on as it was:
+        // its type is what the library code finds it by, so it stays.
+        if ($folder->folder_type === Folder::TYPE_ROOT) {
+            $folder->forceFill(['is_archived' => false])->save();
+
+            return response()->json(['folder' => $this->presentOrg($folder)]);
+        }
 
         $allStaff = ($data['audience'] ?? 'all_staff') === 'all_staff';
         $folder->folder_type = Folder::TYPE_ORGANIZATION;
@@ -154,6 +162,31 @@ class FileLibraryController extends Controller
         $folder->audience_role = $allStaff ? ($data['role'] ?? 'viewer') : null;
         $folder->is_archived = false;
         $folder->save();
+
+        return response()->json(['folder' => $this->presentOrg($folder)]);
+    }
+
+    /**
+     * Take a folder off the default folders: off the Dashboard and out of
+     * every staff member's shortcuts. The folder, its contents and who may
+     * open it are untouched; "Make default folder" puts it back.
+     */
+    public function releaseFolder(Request $request): JsonResponse
+    {
+        $this->authorizeAdmin($request);
+
+        $data = $request->validate(['folder' => ['required', 'string']]);
+
+        $folder = Folder::where('uuid', $data['folder'])->firstOrFail();
+
+        abort_unless(
+            $folder->parent_id === null
+                && in_array($folder->folder_type, [Folder::TYPE_ORGANIZATION, Folder::TYPE_ROOT], true),
+            422,
+            'This folder isn’t a default folder.'
+        );
+
+        $folder->forceFill(['is_archived' => true])->save();
 
         return response()->json(['folder' => $this->presentOrg($folder)]);
     }

@@ -18327,7 +18327,7 @@
    */
   function cipWithdrawReasonHtml() {
     return '<div class="tma-dash__clients-field tma-dash__clients-field--stacked">' +
-      '<label class="tma-dash__clients-field-label" for="cip-withdraw-reason">Reason for withdrawal (required)</label>' +
+      '<label class="tma-dash__clients-field-label" for="cip-withdraw-reason">Reason for withdrawal <span class="tma-portal-field__required" aria-hidden="true">*</span></label>' +
       '<textarea id="cip-withdraw-reason" class="tma-dash__clients-field-textarea" data-cip-withdraw-reason rows="4" maxlength="2000" required aria-required="true" placeholder="This message is sent with the email notification"></textarea>' +
       '</div>';
   }

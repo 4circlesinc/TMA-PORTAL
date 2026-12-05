@@ -288,6 +288,10 @@ class Presenter
             'type' => 'folder',
             'name' => FolderProvisioner::displayName($folder),
             'folderType' => $folder->folder_type,
+            // On the Dashboard's Default Folders and in every staff member's shortcuts.
+            'isDefault' => $folder->parent_id === null
+                && in_array($folder->folder_type, [Folder::TYPE_ORGANIZATION, Folder::TYPE_ROOT], true)
+                && ! $folder->is_archived,
             'colour' => $this->effectiveColour($folder),
             'iconName' => $this->effectiveIcon($folder),
             // What the closed folder is hiding: threads beneath it this reader

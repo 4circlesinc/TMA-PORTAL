@@ -117,6 +117,7 @@ class ShortcutController extends BaseFilesController
         }
 
         $libraries = Folder::where('folder_type', Folder::TYPE_ROOT)
+            ->where('is_archived', false)
             ->orderBy('name')->get()
             ->filter(fn (Folder $f) => FileAccess::can($user, 'view', $f))
             ->values();

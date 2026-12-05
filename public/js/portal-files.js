@@ -77,6 +77,21 @@
       .catch(function (e) { ui().toast((e && e.message) || 'Couldn’t make this a default folder'); });
   }
 
+  // Take a folder off the defaults; the folder itself stays where it is.
+  function removeDefaultFolder(item) {
+    var url = (window.__TMA_SITE_ROOT || '') + '/portal/file-library/release-folder';
+    net().fetchJSON(url, { method: 'POST', json: { folder: item.id } })
+      .then(function () {
+        ui().toast('“' + item.name + '” is no longer a default folder');
+        if (window.TMASidebarShortcuts && window.TMASidebarShortcuts.refresh) window.TMASidebarShortcuts.refresh();
+        if (window.TMAPortalHomeLibrary && window.TMAPortalHomeLibrary.refresh) {
+          window.TMAPortalHomeLibrary.refresh();
+        }
+        load();
+      })
+      .catch(function (e) { ui().toast((e && e.message) || 'Couldn’t remove this default folder'); });
+  }
+
   var NAV_SECTION = {
     'folders-all': 'all',
     'folders-clients': 'clients',
@@ -7983,7 +7998,9 @@
     // Admins can promote a top-level folder to a shared organization default,
     // which then appears on the Dashboard and in every staff member's shortcuts.
     if (isFolder && !(item.parent && item.parent.id) && isAdminUser()) {
-      list.push({ label: 'Make default folder', icon: 'Buildings', fn: function () { makeDefaultFolder(item); } });
+      list.push(item.isDefault
+        ? { label: 'Remove from default folders', icon: 'Buildings', fn: function () { removeDefaultFolder(item); } }
+        : { label: 'Make default folder', icon: 'Buildings', fn: function () { makeDefaultFolder(item); } });
     }
     list.push({ sep: true });
     /*

@@ -1306,6 +1306,7 @@ Route::middleware(['auth', 'verified', 'profile.complete', 'account.approved', '
         Route::post('/organization-folders', [FileLibraryController::class, 'storeOrganizationFolder'])->name('org.store');
         Route::patch('/organization-folders/{uuid}', [FileLibraryController::class, 'updateOrganizationFolder'])->name('org.update');
         Route::post('/adopt-folder', [FileLibraryController::class, 'adoptFolder'])->name('adopt-folder');
+        Route::post('/release-folder', [FileLibraryController::class, 'releaseFolder'])->name('release-folder');
 
         // Folder templates: named sets of subfolders. Managing them needs
         // `files.settings`; applying one also needs write access to the target
