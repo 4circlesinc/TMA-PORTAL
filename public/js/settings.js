@@ -882,9 +882,7 @@
 
   function renderPicker(id, nodeId, items, selectedId) {
     return '<div class="tma-dash__settings-picker" data-settings-picker="' + esc(id) + '" hidden role="listbox" data-node-id="' + esc(nodeId) + '">' +
-      '<label class="tma-dash__settings-picker-search-wrap">' +
-      '<input class="tma-dash__settings-picker-search" type="search" placeholder="Type a value..." data-picker-search aria-label="Search ' + esc(id) + '">' +
-      '</label>' +
+      window.TMADashSearchChrome.html({ placeholder: 'Search', attrs: 'data-picker-search', cls: 'tma-search-bar--block' }) +
       '<div class="tma-dash__settings-picker-list" data-picker-list>' + renderPickerList(items, selectedId) + '</div></div>';
   }
 
@@ -899,11 +897,7 @@
 
   function renderMobileSelectOverlay(nodeId) {
     return '<div class="tma-dash__settings-mobile-select" data-settings-mobile-select hidden data-node-id="' + esc(nodeId || '30919:293299') + '">' +
-      '<label class="tma-dash__settings-mobile-select-search">' +
-      '<img src="' + ICON + 'MagnifyingGlass.svg" alt="" width="20" height="20">' +
-      '<input type="search" class="tma-dash__settings-mobile-select-search-input" data-mobile-select-search placeholder="Search" autocomplete="off" aria-label="Search options">' +
-      '<img class="tma-dash__settings-mobile-select-mic" src="' + ICON + 'Microphone.svg" alt="" width="20" height="20" aria-hidden="true">' +
-      '</label>' +
+      window.TMADashSearchChrome.html({ placeholder: 'Search', attrs: 'data-mobile-select-search', cls: 'tma-search-bar--block', label: 'Search options' }) +
       '<div class="tma-dash__settings-mobile-select-pinned" data-mobile-select-pinned hidden></div>' +
       '<div class="tma-dash__settings-mobile-select-card" data-mobile-select-list role="radiogroup"></div>' +
       '<p class="tma-dash__settings-mobile-select-hint" data-mobile-select-hint hidden></p></div>';
@@ -3921,11 +3915,7 @@
     var list = TWO_STEP_COUNTRIES.filter(function (country) { return country.code !== pinned.code; })
       .sort(function (a, b) { return a.name.localeCompare(b.name); });
     return '<div class="tma-dash__settings-two-step-country-picker">' +
-      '<label class="tma-dash__settings-two-step-country-search">' +
-      '<img src="' + ICON + 'MagnifyingGlass.svg" alt="" width="20" height="20">' +
-      '<input type="search" class="tma-dash__settings-two-step-country-search-input" data-two-step-country-search placeholder="Search" autocomplete="off" aria-label="Search countries">' +
-      '<img class="tma-dash__settings-two-step-country-search-mic" src="' + ICON + 'Microphone.svg" alt="" width="20" height="20" aria-hidden="true">' +
-      '</label>' +
+      window.TMADashSearchChrome.html({ placeholder: 'Search countries', attrs: 'data-two-step-country-search', cls: 'tma-search-bar--block' }) +
       renderTwoStepCountryRow(pinned, ' tma-dash__settings-two-step-country--pinned is-selected') +
       '<div class="tma-dash__settings-two-step-country-card" data-two-step-country-list">' +
       list.map(function (country) { return renderTwoStepCountryRow(country); }).join('') +

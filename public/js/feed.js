@@ -598,11 +598,7 @@
     });
 
     var searchBox =
-      '<label class="tma-dash__feed-channel-search">' +
-      '<img src="images/icons/tma/Search-16.svg" alt="" width="16" height="16">' +
-      '<input type="search" placeholder="Find a channel" data-feed-channel-search' +
-      ' value="' + esc(state.channelSearch) + '" aria-label="Find a channel">' +
-      '</label>';
+      window.TMADashSearchChrome.html({ placeholder: 'Find a channel', attrs: 'data-feed-channel-search', value: state.channelSearch, cls: 'tma-search-bar--block' });
 
     if (!visible.length) {
       return searchBox +
@@ -820,11 +816,7 @@
 
     return (
       '<div class="tma-dash__feed-toolbar">' +
-      '<label class="tma-dash__feed-search">' +
-      '<img src="images/icons/tma/Search-16.svg" alt="" width="16" height="16">' +
-      '<input type="search" placeholder="Search posts, people and files"' +
-      ' data-feed-search value="' + esc(state.search) + '" aria-label="Search the feed">' +
-      '</label>' +
+      window.TMADashSearchChrome.html({ placeholder: 'Search posts, people and files', attrs: 'data-feed-search', value: state.search }) +
 
       '<div class="tma-dash__feed-toolbar-actions">' +
       '<button type="button" class="tma-dash__tool-btn' +
@@ -2575,11 +2567,7 @@
       '<div class="tma-dash__feed-members">' +
       (canManage
         ? '<div class="tma-dash__feed-member-add">' +
-          '<label class="tma-dash__feed-search">' +
-          '<img src="images/icons/tma/Search-16.svg" alt="" width="16" height="16">' +
-          '<input type="search" placeholder="Add someone" data-feed-member-search' +
-          ' aria-label="Search people to add">' +
-          '</label>' +
+          window.TMADashSearchChrome.html({ placeholder: 'Add someone', attrs: 'data-feed-member-search', cls: 'tma-search-bar--block' }) +
           (modal.candidates && modal.candidates.length
             ? '<div class="tma-dash__menu tma-dash__feed-member-results">' +
               modal.candidates.map(function (person) {

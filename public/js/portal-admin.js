@@ -4378,8 +4378,7 @@
     return '<div class="tma-portal-field">' +
       '<span class="tma-portal-field__label">Countries</span>' +
       '<div class="tma-portal-countries">' +
-      '<input class="tma-portal-input" type="search" data-geo-country-search placeholder="Search countries" aria-label="Search countries"' +
-      (admin ? '' : ' disabled') + '>' +
+      window.TMADashSearchChrome.html({ placeholder: 'Search countries', attrs: 'data-geo-country-search' + (admin ? '' : ' disabled') + '', cls: 'tma-search-bar--block' }) +
       '<p class="tma-portal-note" data-geo-country-count></p>' +
       '<div class="tma-portal-countries__list">' + rows + '</div>' +
       '</div></div>';

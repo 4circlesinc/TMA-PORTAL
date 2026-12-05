@@ -5157,8 +5157,7 @@
       (open ? '' : ' hidden') +
       ' role="dialog" aria-label="Choose emoji">' +
       '<div class="tma-dash__messages-emoji-search">' +
-      '<input type="search" class="tma-dash__messages-emoji-search-input" data-messages-emoji-search ' +
-      'placeholder="Search emoji" aria-label="Search emoji" value="' + esc(term) + '" autocomplete="off">' +
+      window.TMADashSearchChrome.html({ placeholder: 'Search emoji', attrs: 'data-messages-emoji-search', value: term, cls: 'tma-search-bar--block' }) +
       '</div>' +
       '<div class="tma-dash__messages-emoji-body">' + body + '</div>' +
       // Category strip is hidden while searching, the results span categories.
@@ -13669,8 +13668,7 @@
       body:
         // Only applications everyone in this chat can see are listed (the
         // server's rule); the dialog does not need to say so.
-        '<input type="search" class="tma-dash__clients-field-input" data-chatreq-search' +
-        ' placeholder="Search applications" aria-label="Search applications" autocomplete="off" spellcheck="false">' +
+        window.TMADashSearchChrome.html({ placeholder: 'Search applications', attrs: 'data-chatreq-search', cls: 'tma-search-bar--block' }) +
         '<div class="tma-portal-picker"><div class="tma-portal-picker__list" data-chatreq-list></div></div>' +
         '<div class="tma-portal-modal__foot">' +
         '<button type="button" class="tma-no-data__btn tma-portal-btn--ghost" data-chatreq-cancel>Cancel</button>' +

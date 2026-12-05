@@ -2351,6 +2351,12 @@
   width: 240px;
   position: relative;
 }
+/* The shared bar (TMADashSearchChrome.html) inside a dialog, picker or panel:
+   the same pill, as wide as the space it sits in. */
+.tma-search-bar--block {
+  width: 100%;
+  box-sizing: border-box;
+}
 .tma-dash__search-input {
   flex: 1;
   min-width: 0;
@@ -33365,6 +33371,13 @@ button.tma-dash__header-popup-item:focus-visible {
   width: 15px;
   height: auto;
   text-decoration: none;
+  /* Save to folder is a <button>: without these it wore the browser's own
+     light box, and the white icon vanished into it. */
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
 }
 .tma-dash__email-attachment-tile-btn img { width: 8px; height: 8px; filter: brightness(0) invert(1); }
 
@@ -39386,6 +39399,17 @@ span.tma-dash__messages-profile-avatar {
   font-size: var(--text-size-14);
   line-height: var(--text-lh-14);
   color: var(--color-text-primary);
+}
+
+/* The application and CIP numbers a filed document carries. Below 1024px the
+   row is held to one line and the name needs the room; search still finds them. */
+.tma-dash__clients-checklist-row .tma-portal-file-tag {
+  flex-shrink: 0;
+}
+@media (max-width: 1024px) {
+  .tma-dash__clients-checklist-row .tma-portal-file-tag {
+    display: none;
+  }
 }
 
 .tma-dash__clients-checklist-row:first-child { padding-top: 0; }

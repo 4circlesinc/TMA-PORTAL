@@ -37,6 +37,15 @@
       encodeURIComponent(id) + '/save';
   }
 
+  /* The portal's one search bar; the hint is its placeholder, not a label. */
+  function searchBar() {
+    var attrs = 'data-save-search';
+    if (window.TMADashSearchChrome && window.TMADashSearchChrome.html) {
+      return window.TMADashSearchChrome.html({ placeholder: 'Name, application or CIP number', attrs: attrs, cls: 'tma-search-bar--block' });
+    }
+    return '<input type="search" class="tma-dash__search-input" ' + attrs + ' placeholder="Name, application or CIP number" autocomplete="off">';
+  }
+
   function folderIcon(folder) {
     if (window.TMAFolderIcons && window.TMAFolderIcons.html) {
       var count = (folder.fileCount || 0) + (folder.folderCount || 0);
@@ -82,13 +91,8 @@
       body:
         (choosing
           ? (opts.text ? '<p class="tma-portal-modal__text">' + esc(opts.text) + '</p>' : '')
-          : '<p class="tma-portal-modal__text">Save a copy of <strong>' + esc(opts.name || 'this file') + '</strong> into the document library. ' +
-            'Find the applicant, open the subfolder it belongs in, then save.</p>') +
-        '<div class="tma-dash__clients-field">' +
-        '<label class="tma-dash__clients-field-label" for="tma-save-folder-search">Find an applicant, application number or CIP number</label>' +
-        '<input type="search" id="tma-save-folder-search" class="tma-dash__clients-field-input" data-save-search' +
-        ' placeholder="Name, application number or CIP number" autocomplete="off" spellcheck="false">' +
-        '</div>' +
+          : '<p class="tma-portal-modal__text">Save a copy of <strong>' + esc(opts.name || 'this file') + '</strong>.</p>') +
+        searchBar() +
         '<div class="tma-portal-picker" data-save-picker></div>' +
         '<div class="tma-portal-modal__foot">' +
         '<span class="tma-save-folder__where" data-save-where></span>' +

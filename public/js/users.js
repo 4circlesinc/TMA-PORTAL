@@ -1534,7 +1534,7 @@ if (state.filters.user) {
         '<div class="tma-dash__settings-change-card tma-users-dialog tma-users-picker">' +
         '<h3 class="tma-dash__settings-change-title">' + escapeHtml(heading) + '</h3>' +
         '<p class="tma-dash__settings-change-text">Choose the firm ' + escapeHtml(row.user) + ' belongs to.</p>' +
-        '<input type="search" class="tma-users-picker-search" data-sp-search placeholder="Search service providers" autocomplete="off">' +
+        window.TMADashSearchChrome.html({ placeholder: 'Search service providers', attrs: 'data-sp-search', cls: 'tma-search-bar--block' }) +
         '<div class="tma-users-picker-list" data-sp-list>' +
           (window.TMASkeleton ? window.TMASkeleton.rows(3, { leading: false }) : '<p class="tma-user-info-panel__field-label">Loading…</p>') +
         '</div>' +
@@ -1917,11 +1917,23 @@ if (state.filters.user) {
 
       if (window.PortalTooltip && window.PortalTooltip.hideAll) window.PortalTooltip.hideAll();
 
+      // The box being typed in survives the repaint. Rebuilding it 180ms after
+      // every pause dropped a keystroke landing mid-swap and threw the caret to
+      // the end, which is what made the search feel glitchy.
+      var liveInput = container.querySelector('[data-users-search]');
+      var typing = !!liveInput && document.activeElement === liveInput;
+      var caret = typing ? [liveInput.selectionStart, liveInput.selectionEnd] : null;
+
       container.innerHTML =
         renderToolbar(state) +
         renderFilterTags(tags) +
         dataBlock +
         (state.isOverview ? renderOverviewPagination(state, filtered.length) : renderPagination(state, filtered.length));
+
+      if (typing) {
+        var freshInput = container.querySelector('[data-users-search]');
+        if (freshInput) freshInput.replaceWith(liveInput);
+      }
 
       if (!state.isOverview && window.TMATableViewToggle) window.TMATableViewToggle.sync('users');
       if (state.viewMode === 'grid' && window.PortalTooltip) window.PortalTooltip.init();
@@ -1929,7 +1941,11 @@ if (state.filters.user) {
       wireTableEvents(filtered, pageRows, start);
       syncPageSizePopover(popoverEls, state);
 
-      if (state.searchFocused) {
+      if (typing) {
+        liveInput.focus();
+        try { liveInput.setSelectionRange(caret[0], caret[1]); } catch (e) { /* type=search may refuse */ }
+        state.searchFocused = true;
+      } else if (state.searchFocused) {
         var focusInput = container.querySelector('[data-users-search]');
         if (focusInput) {
           focusInput.focus();
@@ -1939,11 +1955,14 @@ if (state.filters.user) {
       }
     }
 
+    // One timer for the table, not one per repaint: a kept search box keeps its listeners.
+    var searchTimer = null;
+
     function wireTableEvents(filtered, pageRows, start) {
       var searchInput = container.querySelector('[data-users-search]');
-      var searchTimer = null;
 
-      if (searchInput) {
+      if (searchInput && !searchInput.dataset.usersWired) {
+        searchInput.dataset.usersWired = '1';
         searchInput.addEventListener('input', function () {
           state.search = searchInput.value;
           state.searchFocused = true;

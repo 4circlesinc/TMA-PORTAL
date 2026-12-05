@@ -11612,7 +11612,7 @@
       '<button type="button" class="tma-portal-select tma-nc-provider-btn"' +
       ' data-nc-provider-toggle aria-haspopup="listbox" aria-expanded="false" aria-label="Service provider"></button>' +
       '<div class="tma-portal-context-menu tma-dash__clients-staff-picker__menu" data-nc-provider-menu hidden>' +
-      '<input type="search" class="tma-users-picker-search" data-nc-provider-search placeholder="Search service providers" autocomplete="off">' +
+      window.TMADashSearchChrome.html({ placeholder: 'Search service providers', attrs: 'data-nc-provider-search', cls: 'tma-search-bar--block' }) +
       '<div role="listbox" aria-label="Service providers" data-nc-provider-list></div></div>' +
       '</div></div>' +
       ncSelect('investmentType', 'Investment type', req.investmentType, options.investmentTypes || [], 'Select an investment type') +
@@ -11894,15 +11894,15 @@
           cipRequestDocsButton(person, app, docs) +
           '</header>' +
           '<ul class="tma-dash__clients-checklist">' +
-          docs.map(renderChecklistRow).join('') +
+          docs.map(function (d) { return renderChecklistRow(d, applicationTags(app)); }).join('') +
           '</ul>' +
           '</div>'
         : '') +
-      renderAddOnAdditionalBlock(extras)
+      renderAddOnAdditionalBlock(extras, applicationTags(app))
     );
   }
 
-  function renderAddOnAdditionalBlock(docs) {
+  function renderAddOnAdditionalBlock(docs, tags) {
     if (!docs.length) return '';
 
     return (
@@ -11911,7 +11911,7 @@
       '<h3 class="tma-dash__clients-card-title">Additional Documents</h3></header>' +
       '<p class="tma-portal-drop__meta">Supplemental papers, named G1, G2 or G3 plus the document title.</p>' +
       '<div class="tma-portal-drops">' +
-      docs.map(function (d) { return renderCipRequirementDrop(d); }).join('') +
+      docs.map(function (d) { return renderCipRequirementDrop(d, tags); }).join('') +
       '</div></div>'
     );
   }
@@ -11943,7 +11943,7 @@
         'No document requirements are assigned to this person for post-approval.</p>';
     } else {
       body = '<div class="tma-portal-drops">' +
-        docs.map(function (d) { return renderCipRequirementDrop(d); }).join('') +
+        docs.map(function (d) { return renderCipRequirementDrop(d, applicationTags(app)); }).join('') +
         '</div>';
     }
 
@@ -12292,7 +12292,7 @@
     return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
   }
 
-  function renderCipRequirementDrop(d) {
+  function renderCipRequirementDrop(d, tags) {
     var filed = !!d.uploaded;
     var photo = d.type === 'passport_photo';
     var accept = photo ? 'image/jpeg,image/png,image/webp,image/heic,.jpg,.jpeg,.png,.webp,.heic' : '.pdf,image/*';
@@ -12337,7 +12337,7 @@
         '<span class="tma-portal-status tma-portal-status--' + esc(tone) +
         ' tma-portal-status--inline">' + esc(status) + '</span>';
     }
-    chip = checklistNewDocumentHtml(d) + chip;
+    chip = checklistNewDocumentHtml(d) + chip + checklistTagsHtml(d, tags);
 
     if (d.canUpload) {
       var openBox = d.type === 'additional_documents';
@@ -12591,7 +12591,27 @@
     return hit;
   }
 
-  function renderChecklistRow(d) {
+  /* The numbers every document on this application carries as tags, the
+   * same ones the Files page shows and every search box matches. */
+  function applicationTags(app) {
+    var out = [];
+    [app && (app.internalNumber || app.number), app && app.cipNumber].forEach(function (n) {
+      n = String(n || '').trim();
+      if (n && out.indexOf(n) === -1) out.push(n);
+    });
+    return out;
+  }
+
+  /* Filed documents only: a line still waiting for its upload has no file to tag. */
+  function checklistTagsHtml(d, tags) {
+    if (!d.uploaded || !d.fileId || !tags || !tags.length) return '';
+    return tags.map(function (tag) {
+      return '<span class="tma-portal-status tma-portal-status--neutral tma-portal-status--inline tma-portal-file-tag"' +
+        ' title="Search this number to find every document on the application">' + esc(tag) + '</span>';
+    }).join('');
+  }
+
+  function renderChecklistRow(d, tags) {
     var filed = !!d.uploaded;
     var status = filed
       ? (d.statusLabel || 'Filed')
@@ -12629,7 +12649,7 @@
         '<span class="tma-portal-status tma-portal-status--' + esc(tone) +
         ' tma-portal-status--inline">' + esc(status) + '</span>';
     }
-    chip = checklistNewDocumentHtml(d) + chip;
+    chip = checklistNewDocumentHtml(d) + chip + checklistTagsHtml(d, tags);
     var upload = checklistUploadHtml(d);
     var download = (checklistDownloadHtml(d) + upload) ||
       '<span class="tma-dash__clients-checklist-download-slot" aria-hidden="true"></span>';
@@ -15737,9 +15757,7 @@
     // People and firms run long: a search box narrows the list as you type.
     var searchable = field === 'assignee' || field === 'provider';
     clientsPop.fields.innerHTML = (searchable
-      ? '<input type="search" class="tma-filter-popover__search" data-filter-search autocomplete="off"' +
-        ' placeholder="' + (field === 'provider' ? 'Search service providers' : 'Search people') + '"' +
-        ' aria-label="' + (field === 'provider' ? 'Search service providers' : 'Search people') + '">'
+      ? window.TMADashSearchChrome.html({ placeholder: (field === 'provider' ? 'Search service providers' : 'Search people'), attrs: 'data-filter-search', cls: 'tma-search-bar--block' })
       : '') + group +
       (filterValues(field).length
         ? '<div class="tma-filter-popover__divider"></div>' +
@@ -20253,7 +20271,7 @@
       '<div class="tma-dash__settings-change-card tma-users-dialog tma-users-picker">' +
       '<h3 class="tma-dash__settings-change-title">Merge duplicates</h3>' +
       '<p class="tma-dash__settings-change-text">Choose the service provider to keep. Next you choose the duplicate that merges into it.</p>' +
-      '<input type="search" class="tma-users-picker-search" data-merge-keeper-search placeholder="Search service providers" autocomplete="off">' +
+      window.TMADashSearchChrome.html({ placeholder: 'Search service providers', attrs: 'data-merge-keeper-search', cls: 'tma-search-bar--block' }) +
       '<div class="tma-users-picker-list" data-merge-keeper-list></div>' +
       '<div class="tma-users-delete-actions">' +
       (ui ? ui.btn({ label: 'Cancel', variant: 'ghost', attrs: 'data-merge-keeper-cancel' })
@@ -20322,7 +20340,7 @@
       esc(keeper.name || 'this firm') + '</strong>. This firm keeps its name' +
       (keeper.cipCode ? ' and CIP code ' + esc(keeper.cipCode) : '') +
       '. The other firm is removed.</p>' +
-      '<input type="search" class="tma-users-picker-search" data-company-merge-search placeholder="Search service providers" autocomplete="off">' +
+      window.TMADashSearchChrome.html({ placeholder: 'Search service providers', attrs: 'data-company-merge-search', cls: 'tma-search-bar--block' }) +
       '<div class="tma-users-picker-list" data-company-merge-list></div>' +
       '<p class="tma-dash__settings-change-text" data-company-merge-error hidden style="color: var(--color-red);"></p>' +
       '<div class="tma-users-delete-actions">' +
@@ -20479,7 +20497,7 @@
       esc(from.name || 'The current firm') + ' will no longer list them.' +
       (person && person.hasLogin ? ' Their portal access moves with them.' : '') +
       '</p>' +
-      '<input type="search" class="tma-users-picker-search" data-contact-transfer-search placeholder="Search service providers" autocomplete="off">' +
+      window.TMADashSearchChrome.html({ placeholder: 'Search service providers', attrs: 'data-contact-transfer-search', cls: 'tma-search-bar--block' }) +
       '<div class="tma-users-picker-list" data-contact-transfer-list></div>' +
       '<p class="tma-dash__settings-change-text" data-contact-transfer-error hidden style="color: var(--color-red);"></p>' +
       '<div class="tma-users-delete-actions">' +
@@ -20649,7 +20667,7 @@
       '<p class="tma-dash__settings-change-text" style="color: var(--color-red);">' +
       'The folder moves with it, the application gets a new number and ' +
       esc(fromName) + ' loses access.</p>' +
-      '<input type="search" class="tma-users-picker-search" data-sp-search placeholder="Search service providers" autocomplete="off">' +
+      window.TMADashSearchChrome.html({ placeholder: 'Search service providers', attrs: 'data-sp-search', cls: 'tma-search-bar--block' }) +
       '<div class="tma-users-picker-list" data-sp-list>' +
         (window.TMASkeleton ? window.TMASkeleton.rows(3, { leading: false }) : '<p class="tma-user-info-panel__field-label">Loading…</p>') +
       '</div>' +
@@ -23072,7 +23090,7 @@
       panel.innerHTML =
         '<div class="tma-dash__messages-emoji-picker tma-dash__messages-emoji-picker--open" role="dialog" aria-label="Choose a reaction">' +
         '<div class="tma-dash__messages-emoji-search">' +
-        '<input type="search" class="tma-dash__messages-emoji-search-input" data-cip-emoji-search placeholder="Search emoji" aria-label="Search emoji" value="' + esc(term) + '" autocomplete="off">' +
+        window.TMADashSearchChrome.html({ placeholder: 'Search emoji', attrs: 'data-cip-emoji-search', value: term, cls: 'tma-search-bar--block' }) +
         '</div><div class="tma-dash__messages-emoji-body">' + body + '</div>' + tabs + '</div>';
 
       var search = panel.querySelector('[data-cip-emoji-search]');

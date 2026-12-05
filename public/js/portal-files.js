@@ -4925,8 +4925,7 @@
         title: labels[type] || 'Send for review',
         body: '<div class="tma-portal-wf-form">' +
           '<label class="tma-portal-modal__label">Who should respond?</label>' +
-          '<input type="text" class="tma-portal-viewer__input tma-portal-modal__input" data-wf-search ' +
-            'placeholder="Search people">' +
+          window.TMADashSearchChrome.html({ placeholder: 'Search people', attrs: 'data-wf-search', cls: 'tma-search-bar--block' }) +
           '<div class="tma-portal-viewer__mention-pop" data-wf-results hidden></div>' +
           '<div class="tma-portal-wf-chosen" data-wf-chosen></div>' +
 

@@ -1318,8 +1318,7 @@
       '<div class="tma-dash__clients-form-field tma-dash__clients-form-field--full">' +
       '<span class="tma-dash__clients-form-label">Guests</span>' +
       (chips ? '<div class="tma-dash__calendar-guest-chips">' + chips + '</div>' : '') +
-      '<input type="search" class="tma-dash__clients-field-input" data-invite-search' +
-      ' value="' + esc(panel.inviteQuery || '') + '" placeholder="Invite staff or a group" autocomplete="off">' +
+      window.TMADashSearchChrome.html({ placeholder: 'Invite staff or a group', attrs: 'data-invite-search', value: panel.inviteQuery || '', cls: 'tma-search-bar--block' }) +
       results +
       renderAvailabilityStrip() +
       '</div>'
@@ -1656,11 +1655,7 @@
       }
 
       body =
-        '<label class="tma-dash__clients-form-field tma-dash__clients-form-field--full">' +
-        '<span class="tma-dash__clients-form-label">Add people or groups</span>' +
-        '<input type="search" class="tma-dash__clients-field-input" data-share-search' +
-        ' value="' + esc(panel.query || '') + '" placeholder="Search staff or groups" autocomplete="off">' +
-        '</label>' +
+        window.TMADashSearchChrome.html({ placeholder: 'Add staff or groups', attrs: 'data-share-search', value: panel.query || '', cls: 'tma-search-bar--block' }) +
         results +
         '<div class="tma-dash__calendar-share-level">' +
         '<span class="tma-dash__clients-form-label">New people get</span>' +
@@ -1833,11 +1828,7 @@
       '<button type="button" class="tma-dash__clients-icon-btn" data-calendar-panel-close aria-label="Close">' +
       '<img src="' + ICONS.X + '" alt=""></button></div>' +
       '<div class="tma-dash__calendar-panel-body">' +
-      '<label class="tma-dash__clients-form-field tma-dash__clients-form-field--full">' +
-      '<span class="tma-dash__clients-form-label">Search</span>' +
-      '<input type="search" class="tma-dash__clients-field-input" data-browse-search' +
-      ' value="' + esc(panel.query || '') + '" placeholder="Colleague, team or calendar name" autocomplete="off">' +
-      '</label>' +
+      window.TMADashSearchChrome.html({ placeholder: 'Colleague, team or calendar', attrs: 'data-browse-search', value: panel.query || '', cls: 'tma-search-bar--block' }) +
       body +
       '</div>' +
       '<div class="tma-dash__calendar-panel-actions">' +

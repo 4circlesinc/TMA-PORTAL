@@ -1864,7 +1864,7 @@
       menu.setAttribute('aria-label', 'Insert a code');
       menu.innerHTML =
         (codes.length > 6
-          ? '<div class="tma-portal-codes__search"><input type="search" class="tma-portal-input" placeholder="Search codes" data-codes-search autocomplete="off" spellcheck="false"></div>'
+          ? '<div class="tma-portal-codes__search">' + window.TMADashSearchChrome.html({ placeholder: 'Search codes', attrs: 'data-codes-search', cls: 'tma-search-bar--block' }) + '</div>'
           : '') +
         '<div class="tma-portal-codes__list" data-codes-list>' + rows('') + '</div>';
       document.body.appendChild(menu);

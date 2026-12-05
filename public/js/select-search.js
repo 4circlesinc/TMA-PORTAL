@@ -116,8 +116,7 @@
     var menu = document.createElement('div');
     menu.className = 'tma-portal-context-menu tma-select-search';
     menu.innerHTML =
-      '<input type="search" class="tma-users-picker-search tma-select-search__input" placeholder="Search" autocomplete="off"' +
-      ' role="combobox" aria-expanded="true" aria-controls="tma-select-search-list" aria-label="Search ' + esc(label) + '">' +
+      window.TMADashSearchChrome.html({ placeholder: 'Search', attrs: 'role="combobox" aria-expanded="true" aria-controls="tma-select-search-list"', cls: 'tma-search-bar--block', label: 'Search ' + label }) +
       '<div class="tma-select-search__list" id="tma-select-search-list" role="listbox" aria-label="' + esc(label) + '"></div>';
     document.body.appendChild(menu);
     open = {
