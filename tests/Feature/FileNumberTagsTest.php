@@ -142,6 +142,40 @@ class FileNumberTagsTest extends TestCase
             ->assertJsonPath('folder.id', $root->uuid);
     }
 
+    public function test_the_applicants_name_finds_their_folder_but_not_every_file(): void
+    {
+        $admin = $this->user(Role::ADMINISTRATOR, 'admin@example.com');
+        [, $clientFolder, , $file] = $this->filedWithAnExtraFile($admin);
+
+        $res = $this->actingAs($admin)->getJson('/portal/files/?section=all&search=chen%20wei')->assertOk();
+
+        $this->assertContains($clientFolder->uuid, array_column($res->json('folders'), 'id'), 'the folder sits three levels down');
+        $this->assertNotContains($file->uuid, array_column($res->json('files'), 'id'), 'a name is not a tag');
+    }
+
+    public function test_a_dependants_name_finds_the_family_folder(): void
+    {
+        $admin = $this->user(Role::ADMINISTRATOR, 'admin@example.com');
+        [, $clientFolder, $application] = $this->filedWithAnExtraFile($admin);
+        \App\Models\CipPerson::create([
+            'application_id' => $application->id, 'role' => \App\Models\CipPerson::ROLE_DEPENDENT,
+            'first_name' => 'Mei', 'last_name' => 'Lin',
+        ]);
+
+        $folders = $this->actingAs($admin)->getJson('/portal/files/?section=all&only=folders&search=mei%20lin')->assertOk()->json('folders');
+
+        $this->assertContains($clientFolder->uuid, array_column($folders, 'id'));
+    }
+
+    public function test_a_name_search_never_shows_another_firms_applicant(): void
+    {
+        $admin = $this->user(Role::ADMINISTRATOR, 'admin@example.com');
+        $stranger = $this->user(Role::CLIENT, 'stranger@other-firm.test');
+        $this->filedWithAnExtraFile($admin);
+
+        $this->actingAs($stranger)->getJson('/portal/files/?section=all&search=chen')->assertOk()->assertJsonPath('folders', []);
+    }
+
     public function test_a_short_search_is_still_a_name_search(): void
     {
         $admin = $this->user(Role::ADMINISTRATOR, 'admin@example.com');

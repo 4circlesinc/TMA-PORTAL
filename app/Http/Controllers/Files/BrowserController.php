@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Files;
 
 use App\Models\CipApplication;
+use App\Models\CipPerson;
+use App\Models\Client;
 use App\Models\FileItem;
 use App\Models\Folder;
 use App\Models\Share;
@@ -110,6 +112,24 @@ class BrowserController extends BaseFilesController
         }
         if ($fileQuery) {
             $this->applyFileFilters($fileQuery, $request, $search);
+        }
+
+        /*
+         * An applicant's name finds their folder too, however deep it sits,
+         * beside whatever folders the name already matched. Folders only: a
+         * name is not a tag, so it does not pull in every file they hold.
+         */
+        $named = $folderQuery && $numbered === [] && $search !== '' && ! $current
+            && in_array($section, ['all', 'clients'], true) && ! $request->boolean('favorite')
+            ? self::clientIdsNamed($search)
+            : [];
+        if ($named !== []) {
+            $theirs = $this->visibleFolders($user)
+                ->where('folder_type', Folder::TYPE_CLIENT)
+                ->whereIn('client_id', $named)
+                ->select('id');
+            $matched = (clone $folderQuery)->select('id');
+            $folderQuery = Folder::query()->where(fn ($w) => $w->whereIn('id', $matched)->orWhereIn('id', $theirs));
         }
 
         $lean = $request->boolean('lean');
@@ -614,6 +634,36 @@ class BrowserController extends BaseFilesController
             ->unique()
             ->values()
             ->all();
+    }
+
+    /** Below this a name search would match half the book. */
+    private const NAME_SEARCH_MIN = 3;
+
+    /**
+     * Applicants whose name, or the name of anyone on their applications
+     * (dependants and sponsors included), contains the search.
+     *
+     * @return list<int>
+     */
+    public static function clientIdsNamed(string $search): array
+    {
+        $term = mb_strtolower(trim($search));
+        if (mb_strlen($term) < self::NAME_SEARCH_MIN) {
+            return [];
+        }
+        $like = '%'.$term.'%';
+
+        $fromClients = Client::query()->whereRaw('LOWER(name) LIKE ?', [$like])->limit(200)->pluck('id');
+        $fromPeople = CipApplication::query()
+            ->whereNotNull('client_id')
+            ->whereIn('id', CipPerson::query()->select('application_id')->where(fn ($q) => $q
+                ->whereRaw('LOWER(first_name) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(last_name) LIKE ?', [$like])
+                ->orWhereRaw("LOWER(first_name || ' ' || last_name) LIKE ?", [$like])))
+            ->limit(200)
+            ->pluck('client_id');
+
+        return $fromClients->concat($fromPeople)->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
     /**
