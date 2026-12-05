@@ -18321,6 +18321,31 @@
       '</div>';
   }
 
+  /*
+   * Withdrawn asks why, and the answer goes out with the status email, so
+   * the service provider hears the reason rather than only the word.
+   */
+  function cipWithdrawReasonHtml() {
+    return '<div class="tma-dash__clients-field tma-dash__clients-field--stacked">' +
+      '<label class="tma-dash__clients-field-label" for="cip-withdraw-reason">Reason for withdrawal (required)</label>' +
+      '<textarea id="cip-withdraw-reason" class="tma-dash__clients-field-textarea" data-cip-withdraw-reason rows="4" maxlength="2000" required aria-required="true" placeholder="This message is sent with the email notification"></textarea>' +
+      '</div>';
+  }
+
+  /** The withdrawal reason; '' when the dialog has no such field, null (and a toast) when it is empty. */
+  function cipWithdrawReasonRead(el) {
+    var field = el.querySelector('[data-cip-withdraw-reason]');
+    if (!field) return '';
+    var reason = field.value.trim();
+    if (!reason) {
+      clientsToast('Give the reason for the withdrawal. It is sent with the email.', 'negative');
+      field.focus();
+      return null;
+    }
+
+    return reason;
+  }
+
   /** The reason, once both fields hold up; null (and a toast) otherwise. */
   function cipOverrideFieldsRead(el) {
     var note = el.querySelector('[data-cip-override-note]');
@@ -18345,8 +18370,9 @@
     ui.openModal({
       title: 'Change status',
       body:
-        '<p class="tma-portal-modal__text">Move this file to ' + esc(label || 'the next status') + '. A reason, if you give one, is kept on the Activity tab.</p>' +
-        cipOverrideFieldsHtml() +
+        '<p class="tma-portal-modal__text">Move this file to ' + esc(label || 'the next status') + '.' +
+          (to === 'withdrawn' ? '' : ' A reason, if you give one, is kept on the Activity tab.') + '</p>' +
+        (to === 'withdrawn' ? cipWithdrawReasonHtml() : cipOverrideFieldsHtml()) +
         cipStatusAttachmentHtml(cipAttachmentPlace(cipSourceFor(extra, clientUid) || applicationFor(clientUid))) +
         cipStatusCcHtml() +
         '<div class="tma-portal-modal__foot">' +
@@ -18359,13 +18385,16 @@
 
         wireCipStatusAttachment(el);
         var save = el.querySelector('[data-cip-save-override]');
-        var field = el.querySelector('[data-cip-override-note]');
+        var field = el.querySelector('[data-cip-override-note]') || el.querySelector('[data-cip-withdraw-reason]');
         if (field) field.focus();
         if (!save) return;
 
         save.addEventListener('click', function () {
           var reason = cipOverrideFieldsRead(el);
           if (reason === null) return;
+          var withdrawal = cipWithdrawReasonRead(el);
+          if (withdrawal === null) return;
+          if (withdrawal) reason = withdrawal;
           var file = cipStatusFile(el);
           if (file && !cipStatusFileAllowed(file)) {
             clientsToast('Upload a PDF or an image.', 'negative');
@@ -18393,6 +18422,7 @@
       title: 'Change status',
       body:
         '<p class="tma-portal-modal__text">Move this file to ' + esc(label || 'the next status') + '.</p>' +
+        (to === 'withdrawn' ? cipWithdrawReasonHtml() : '') +
         cipStatusAttachmentHtml(cipAttachmentPlace(app)) +
         // A client profile sends no status notice, so it offers no copies.
         (app && app.isClientProfile ? '' : cipStatusCcHtml()) +
@@ -18405,8 +18435,13 @@
         var cancel = el.querySelector('[data-cip-cancel-status]');
         if (cancel) cancel.addEventListener('click', function () { ui.closeModal(); });
         var save = el.querySelector('[data-cip-save-status]');
+        var reasonField = el.querySelector('[data-cip-withdraw-reason]');
+        if (reasonField) reasonField.focus();
         if (!save) return;
         save.addEventListener('click', function () {
+          var withdrawal = cipWithdrawReasonRead(el);
+          if (withdrawal === null) return;
+          if (withdrawal) note = withdrawal;
           var file = cipStatusFile(el);
           if (file && !cipStatusFileAllowed(file)) {
             clientsToast('Upload a PDF or an image.', 'negative');

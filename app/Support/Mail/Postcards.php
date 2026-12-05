@@ -1160,6 +1160,7 @@ class Postcards
         ?string $subject = null,
         bool $plain = false,
         ?FileItem $attachment = null,
+        ?string $message = null,
     ): Postcard {
         $subject ??= Notices::line($facts, $status);
         $label = Status::label($status);
@@ -1183,6 +1184,8 @@ class Postcards
                 ['Status', $label],
                 ['Family size', 'F'.$facts['familySize']],
             ],
+            // The mover's message (a withdrawal's reason), quoted under the copy.
+            'quote' => trim((string) $message) !== '' ? trim((string) $message) : null,
         ];
 
         if ($attachment !== null) {

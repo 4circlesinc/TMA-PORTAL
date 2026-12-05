@@ -789,6 +789,7 @@ class Notices
                 $facts, $to, $url, $recipientName, $subject,
                 plain: $application->passport_delivered_at === null,
             ),
+            Status::WITHDRAWN => Postcards::cipStatus($facts, $to, $url, $recipientName, $subject, message: $message),
             default => Postcards::cipStatus($facts, $to, $url, $recipientName, $subject),
         };
 

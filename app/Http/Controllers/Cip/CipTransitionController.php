@@ -102,6 +102,13 @@ class CipTransitionController extends Controller
 
         $note = trim($data['note'] ?? '');
         $meta = $note === '' ? [] : ['note' => $note];
+
+        // A withdrawal says why, and the reason goes out with the status
+        // email: the provider should hear more than the one word.
+        if ($data['status'] === Status::WITHDRAWN) {
+            abort_if($note === '', 422, 'Give the reason for the withdrawal. It is sent with the email.');
+            $meta['message'] = $note;
+        }
         if ($request->boolean('acknowledge')) {
             $meta['acknowledged'] = true;
         }
