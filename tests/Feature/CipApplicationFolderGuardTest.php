@@ -115,4 +115,29 @@ class CipApplicationFolderGuardTest extends TestCase
         $this->assertSame($root->id, $application->fresh()->folder_id);
         $this->assertFalse(FileItem::withTrashed()->find($file->id)->trashed(), 'and its documents with it');
     }
+
+    public function test_the_folder_is_named_for_the_applicant_never_the_file_number(): void
+    {
+        $admin = $this->admin();
+        $application = $this->application($admin);
+        $root = Folder::find($application->folder_id);
+        // The client already carries the person's name; the folder was left numbered.
+        $root->forceFill(['name' => 'Application GAL26-00001'])->save();
+
+        Tree::provision($application->fresh(['people', 'provider', 'client']), $admin);
+
+        $this->assertSame('CHEN WEI', $root->fresh()->name);
+    }
+
+    public function test_an_old_file_number_is_not_a_name_either(): void
+    {
+        $admin = $this->admin();
+        $application = $this->application($admin);
+        $application->client->forceFill(['name' => 'Application OLD25-00042'])->save();
+
+        Tree::provision($application->fresh(['people', 'provider', 'client']), $admin);
+
+        $this->assertSame('CHEN WEI', $application->client->fresh()->name);
+        $this->assertSame('CHEN WEI', Folder::find($application->folder_id)->name);
+    }
 }

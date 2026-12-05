@@ -1171,7 +1171,12 @@ class Tree
         $cutOff = $owned && $current !== '' && mb_strlen($current) < mb_strlen($name)
             && str_starts_with(mb_strtolower($name), mb_strtolower($current));
 
+        // The folder follows the client even when the client itself is left
+        // alone: a folder minted as "Application GAL26-00001" stayed that way
+        // once the client had its person's name by some other route.
         if (! $force && ! $cutOff && ! self::clientNameIsFileFallback($client, $application)) {
+            FolderProvisioner::syncClientFolderName($client);
+
             return;
         }
 
@@ -1181,6 +1186,8 @@ class Tree
             && ($data['lastName'] ?? null) === $main->last_name;
 
         if ($same) {
+            FolderProvisioner::syncClientFolderName($client);
+
             return;
         }
 
@@ -1260,7 +1267,9 @@ class Tree
             }
         }
 
-        return (bool) preg_match('/^(?:Application|Add-On)\s+[A-Z]{2,}(?:-AO)?-?\d{2}-\d+$/iu', $name);
+        // Any "Application <number>" / "Add-On <number>": numbers this file wore
+        // before (a transfer, a CIP number since replaced) name nobody either.
+        return (bool) preg_match('/^(?:Application|Add-On)\s+[A-Z0-9-]*\d[A-Z0-9-]*$/iu', $name);
     }
 
     /**
