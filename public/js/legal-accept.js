@@ -1,36 +1,30 @@
 /**
- * Legal consent: opening a document flips its switch on; Agree unlocks once
- * both are on. No document content is embedded — links go to the real pages.
+ * Legal consent, shown like a cookie banner: a bar docked at the bottom that
+ * leaves the page usable. No document content is embedded — links go to the
+ * real pages.
  *
- * The answer lives in localStorage, so it is per browser and per device: a new
- * browser, a new machine or cleared site data all ask again. Not now only
- * dismisses for this page view; it is never remembered, so every later visit
- * asks again until they agree.
- *
- * In the desktop and Android shells the same markup renders as a full white
- * page rather than a docked banner.
+ * Both answers live in localStorage, so it asks once per browser and device:
+ * Agree is remembered, and so is Not now. A new browser, a new machine or
+ * cleared site data asks again. A form that needs the ticks (sign-up, invite,
+ * onboarding) still has "Review the legal terms" to bring the banner back, and
+ * the server refuses that form until they agree.
  */
 (function () {
-  var STORE_KEY = 'tma.legalAccepted';
+  var AGREED_KEY = 'tma.legalAccepted';
+  var DISMISSED_KEY = 'tma.legalDismissed';
 
-  // Both shells expose this; the desktop one cannot be sniffed from the user
-  // agent because it presents as plain Chrome for OAuth.
-  function inApp() {
-    return !!(window.TMADesktop && window.TMADesktop.isDesktop);
-  }
-
-  function storedAgreement() {
+  function stored(key) {
     try {
-      return window.localStorage.getItem(STORE_KEY) === '1';
+      return window.localStorage.getItem(key) === '1';
     } catch (e) {
       // Private mode, blocked site data: fall back to asking every time.
       return false;
     }
   }
 
-  function rememberAgreement() {
+  function remember(key) {
     try {
-      window.localStorage.setItem(STORE_KEY, '1');
+      window.localStorage.setItem(key, '1');
     } catch (e) {
       /* Nothing to do: they simply get asked again next visit. */
     }
@@ -48,23 +42,18 @@
     if (!sheet || !agree) return;
 
     var form = root.closest('form');
-    var visited = { terms: false, privacy: false };
-    var dismissed = false;
+    var dismissed = stored(DISMISSED_KEY);
 
     function box(key) {
       return root.querySelector('[data-legal-check="' + key + '"]');
     }
 
     function openSheet() {
-      if (sheet.parentElement !== document.body) {
-        if (fullPage) sheet.classList.add('tma-legal-consent__sheet--full');
-        document.body.appendChild(sheet);
-      }
+      // Out of the form's layout, so the bar can span the bottom of the page.
+      if (sheet.parentElement !== document.body) document.body.appendChild(sheet);
       if (sheet.open) return;
-      // Centred over the page, so it is a real modal: showModal() gives the
-      // backdrop and keeps focus inside until they answer.
-      if (typeof sheet.showModal === 'function') sheet.showModal();
-      else if (typeof sheet.show === 'function') sheet.show();
+      // show(), not showModal(): a banner, not a dialog that blocks the page.
+      if (typeof sheet.show === 'function') sheet.show();
       else sheet.setAttribute('open', '');
     }
 
@@ -72,25 +61,6 @@
       if (!sheet.open && !sheet.hasAttribute('open')) return;
       if (typeof sheet.close === 'function') sheet.close();
       else sheet.removeAttribute('open');
-    }
-
-    function refreshAgree() {
-      agree.disabled = !(visited.terms && visited.privacy);
-    }
-
-    function noteVisit(key) {
-      if (visited[key]) return;
-      visited[key] = true;
-
-      // Query the sheet, not the root: openSheet() reparents the dialog to
-      // document.body, so these nodes are no longer inside root.
-      var toggle = sheet.querySelector('[data-legal-switch="' + key + '"]');
-      if (toggle) toggle.checked = true;
-
-      var row = sheet.querySelector('[data-legal-row="' + key + '"]');
-      if (row) row.classList.add('is-read');
-
-      refreshAgree();
     }
 
     function applyAgreed() {
@@ -102,7 +72,7 @@
       });
       root.classList.add('is-agreed');
       root.dataset.agreed = '1';
-      rememberAgreement();
+      remember(AGREED_KEY);
       if (status) {
         status.textContent = 'You have agreed to the Terms of Service and Privacy Policy.';
       }
@@ -116,13 +86,10 @@
       return style.display !== 'none' && style.visibility !== 'hidden';
     }
 
-    // data-legal-always: the sheet gates the whole page, not one form branch
+    // data-legal-always: the banner covers the whole page, not one form branch
     // (sign-up consent applies to the provider buttons as much as the email
     // form, and the partial itself sits inside the hidden email form).
     var always = root.hasAttribute('data-legal-always');
-
-    // The shells show it as a full white page instead of a docked banner.
-    var fullPage = inApp();
 
     function syncVisibility() {
       if (root.dataset.agreed === '1' || dismissed) {
@@ -135,28 +102,18 @@
 
     // Already agreed on this device, or returning with old() ticks. The ticks
     // must be set here too: the form still validates them server-side, and
-    // skipping the sheet would otherwise submit an unticked form that fails.
-    if (root.dataset.agreed === '1' || storedAgreement() || (box('terms') && box('terms').checked && box('privacy') && box('privacy').checked)) {
-      visited.terms = true;
-      visited.privacy = true;
+    // skipping the banner would otherwise submit an unticked form that fails.
+    if (root.dataset.agreed === '1' || stored(AGREED_KEY) || (box('terms') && box('terms').checked && box('privacy') && box('privacy').checked)) {
       applyAgreed();
       return;
     }
 
-    sheet.querySelectorAll('[data-legal-visit]').forEach(function (link) {
-      link.addEventListener('click', function () {
-        noteVisit(link.getAttribute('data-legal-visit'));
-      });
-    });
-
-    agree.addEventListener('click', function () {
-      if (agree.disabled) return;
-      applyAgreed();
-    });
+    agree.addEventListener('click', applyAgreed);
 
     if (decline) {
       decline.addEventListener('click', function () {
         dismissed = true;
+        remember(DISMISSED_KEY);
         closeSheet();
       });
     }
@@ -168,12 +125,6 @@
       });
     }
 
-    sheet.addEventListener('cancel', function (e) {
-      e.preventDefault();
-      dismissed = true;
-      closeSheet();
-    });
-
     if (form) {
       var observer = new MutationObserver(syncVisibility);
       observer.observe(form, { attributes: true, attributeFilter: ['hidden', 'style', 'class'] });
@@ -184,7 +135,6 @@
       }
     });
 
-    refreshAgree();
     syncVisibility();
   }
 

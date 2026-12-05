@@ -285,5 +285,5 @@
 @endsection
 
 @push('scripts')
-  <script src="/js/legal-accept.js?v=9"></script>
+  <script src="/js/legal-accept.js?v=10"></script>
 @endpush

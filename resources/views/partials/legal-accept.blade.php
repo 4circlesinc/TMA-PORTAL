@@ -1,11 +1,11 @@
 {{--
-  Consent sheet: each document has a switch that turns itself on once the page
-  has been opened. Agree confirms; Not now dismisses and leaves the form locked.
+  Consent banner: a bar along the bottom of the page, like a cookie banner.
+  Agree or Not now is remembered on this browser, so it asks once per device.
 
   Props (optional):
     $termsName   — form field for Terms (default: terms)
     $privacyName — form field for Privacy (default: privacy)
-    $always      — open the sheet for the whole page, not just while the
+    $always      — show the banner for the whole page, not just while the
                    surrounding form is visible (sign-up: consent covers the
                    provider buttons too)
     $intro       — opening sentence, for surfaces where no account is created
@@ -41,33 +41,19 @@
   @endif
 
   <dialog class="tma-legal-consent__sheet" data-legal-sheet aria-labelledby="legal-consent-title">
-    <h2 class="tma-legal-consent__title" id="legal-consent-title">Legal terms</h2>
-
     <p class="tma-legal-consent__copy">
-      {{ $intro }} Please read the
-      <a href="{{ url('/terms-of-service/') }}" target="_blank" rel="noopener noreferrer" data-legal-visit="terms">Terms of Service</a>
-      and the
-      <a href="{{ url('/privacy-policy/') }}" target="_blank" rel="noopener noreferrer" data-legal-visit="privacy">Privacy Policy</a>;
-      each switch turns on once you have opened that document.
+      <strong id="legal-consent-title">Legal terms.</strong>
+      {{ $intro }} By selecting Agree you accept our
+      <a href="{{ url('/terms-of-service/') }}" target="_blank" rel="noopener noreferrer">Terms of Service</a>
+      and
+      <a href="{{ url('/privacy-policy/') }}" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
     </p>
-
-    <div class="tma-legal-consent__toggles">
-      @foreach ([['terms', 'Terms'], ['privacy', 'Privacy']] as [$key, $label])
-        <span class="tma-legal-consent__toggle" data-legal-row="{{ $key }}">
-          <span class="tma-legal-consent__toggle-label">{{ $label }}</span>
-          <span class="tma-auth__switch tma-legal-consent__switch">
-            <input class="tma-auth__switch-input" type="checkbox" role="switch" tabindex="-1" aria-label="{{ $label }} read" data-legal-switch="{{ $key }}" disabled>
-            <span class="tma-auth__switch-ui" aria-hidden="true"><span class="tma-auth__switch-track"></span><span class="tma-auth__switch-thumb"></span></span>
-          </span>
-        </span>
-      @endforeach
-    </div>
 
     <div class="tma-legal-consent__actions">
       <button type="button" class="tma-legal-consent__btn tma-legal-consent__btn--ghost" data-legal-decline>
         Not now
       </button>
-      <button type="button" class="tma-legal-consent__btn tma-legal-consent__btn--primary" data-legal-agree disabled>
+      <button type="button" class="tma-legal-consent__btn tma-legal-consent__btn--primary" data-legal-agree>
         Agree
       </button>
     </div>

@@ -599,61 +599,24 @@ body:has(.tma-auth__card--tall) {
 }
 
 /*
- * Consent sheet: docked bottom, one switch row per document, two actions.
- * No document body is embedded; the links go to the real pages.
+ * Consent banner: a bar docked along the bottom of the page, like a cookie
+ * banner. Opened with show(), so there is no backdrop and the page stays
+ * usable. No document body is embedded; the links go to the real pages.
  */
 .tma-legal-consent__sheet {
   position: fixed;
-  inset: 0;
-  width: min(480px, calc(100vw - 24px));
-  max-width: calc(100vw - 24px);
-  height: fit-content;
-  max-height: calc(100vh - 32px);
-  /* Centred across the page, sitting on the bottom edge. */
-  margin: auto auto 24px;
-  padding: var(--space-20);
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-24);
-  background: var(--color-white);
-  color: var(--color-text-primary);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.16);
-}
-
-/*
- * On the split auth pages the form lives in the right-hand 37% panel, so a
- * viewport-centred sheet lands over the illustration, away from the buttons it
- * gates. Dock it to that column instead. Below 960px the stage is hidden and
- * the panel is the whole page, so the centred default is already right.
- */
-/*
- * Desktop and Android shells: a full white page rather than a docked banner.
- * The content stays the same width and sits in the middle of the screen.
- */
-.tma-legal-consent__sheet--full {
-  inset: 0;
+  inset: auto 0 0 0;
+  z-index: 1000;
   width: 100%;
   max-width: none;
-  height: 100%;
-  max-height: none;
   margin: 0;
-  padding: var(--space-24);
+  padding: var(--space-16) var(--space-24);
   border: 0;
+  border-top: 1px solid var(--color-border-soft);
   border-radius: 0;
-  box-shadow: none;
-}
-
-.tma-legal-consent__sheet--full[open] {
-  align-items: center;
-  justify-content: center;
-}
-
-.tma-legal-consent__sheet--full::backdrop {
   background: var(--color-white);
-}
-
-.tma-legal-consent__sheet--full > * {
-  width: min(480px, 100%);
-  flex-shrink: 0;
+  color: var(--color-text-primary);
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.08);
 }
 
 .tma-legal-consent__sheet:not([open]) {
@@ -662,13 +625,10 @@ body:has(.tma-auth__card--tall) {
 
 .tma-legal-consent__sheet[open] {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-16) var(--space-24);
   animation: tma-legal-sheet-up 220ms ease-out;
-}
-
-.tma-legal-consent__sheet::backdrop {
-  background: rgba(0, 0, 0, 0.32);
 }
 
 @keyframes tma-legal-sheet-up {
@@ -688,19 +648,18 @@ body:has(.tma-auth__card--tall) {
   }
 }
 
-.tma-legal-consent__title {
-  margin: 0;
-  font-size: var(--text-size-16);
-  line-height: var(--text-lh-16);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-primary);
-}
-
 .tma-legal-consent__copy {
+  flex: 0 1 720px;
+  min-width: 0;
   margin: 0;
   font-size: var(--text-size-14);
   line-height: 1.55;
   color: var(--color-text-secondary);
+}
+
+.tma-legal-consent__copy strong {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
 }
 
 .tma-legal-consent__copy a {
@@ -714,50 +673,37 @@ body:has(.tma-auth__card--tall) {
   color: var(--color-text-link);
 }
 
-/* Compact label + switch pairs on one row, divider above and below. */
-.tma-legal-consent__toggles {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8) var(--space-24);
-  padding: var(--space-12) 0;
-  border-top: 1px solid var(--color-border-soft);
-  border-bottom: 1px solid var(--color-border-soft);
-}
-
-.tma-legal-consent__toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-8);
-}
-
-.tma-legal-consent__toggle-label {
-  font-size: var(--text-size-14);
-  line-height: var(--text-lh-14);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-secondary);
-  transition: color 0.15s ease;
-}
-
-.tma-legal-consent__toggle.is-read .tma-legal-consent__toggle-label {
-  color: var(--color-text-primary);
-}
-
-.tma-legal-consent__switch {
-  pointer-events: none;
-}
-
 .tma-legal-consent__actions {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: var(--space-8);
+}
+
+/* Phones: the words above, the two buttons full width beneath them. */
+@media (max-width: 640px) {
+  .tma-legal-consent__sheet {
+    padding: var(--space-16);
+  }
+
+  .tma-legal-consent__sheet[open] {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .tma-legal-consent__copy {
+    flex: 0 0 auto;
+  }
+
+  .tma-legal-consent__btn {
+    flex: 1 1 0;
+  }
 }
 
 .tma-legal-consent__btn {
-  flex: 1 1 0;
-  min-width: 0;
+  min-width: 96px;
   min-height: 38px;
-  padding: var(--space-8) var(--space-12);
+  padding: var(--space-8) var(--space-16);
   border: 1px solid transparent;
   border-radius: var(--radius-12);
   font-family: inherit;
@@ -781,12 +727,6 @@ body:has(.tma-auth__card--tall) {
 .tma-legal-consent__btn--primary {
   background: var(--color-black);
   color: var(--color-white);
-}
-
-.tma-legal-consent__btn--primary:disabled {
-  background: rgba(0, 0, 0, 0.08);
-  color: var(--color-text-secondary);
-  cursor: not-allowed;
 }
 
 .tma-auth__card-form {
