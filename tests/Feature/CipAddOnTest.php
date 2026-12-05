@@ -1560,6 +1560,39 @@ class CipAddOnTest extends TestCase
         ], array_column($body['phases'][Phase::ADD_ON]['buckets'], 'label'));
     }
 
+    public function test_an_add_on_minted_mid_typing_follows_the_full_name(): void
+    {
+        $staff = $this->staff();
+        $parent = $this->grantedParent($staff);
+        $id = $this->file($staff, $this->addOnPayload($parent))->assertCreated()->json('application.id');
+        $application = CipApplication::query()->where('uuid', $id)->firstOrFail();
+
+        // What an autosave fired after "Mei" and before the surname leaves behind.
+        $client = $application->client;
+        $client->forceFill(['name' => 'Mei'])->save();
+        Folder::query()->whereKey($client->folder_id)->update(['name' => 'Mei']);
+
+        Tree::syncClientName($application->fresh(['client', 'people']));
+
+        $full = $application->people()->where('role', 'main_applicant')->sole()->fullName();
+        $this->assertSame('MEI WEI', mb_strtoupper($full), 'the fixture is Mei Wei');
+        $this->assertSame($full, $client->fresh()->name);
+        $this->assertSame($full, Folder::find($client->folder_id)->name, 'the folder carries the whole name');
+    }
+
+    public function test_a_name_somebody_chose_by_hand_is_left_alone(): void
+    {
+        $staff = $this->staff();
+        $parent = $this->grantedParent($staff);
+        $id = $this->file($staff, $this->addOnPayload($parent))->assertCreated()->json('application.id');
+        $application = CipApplication::query()->where('uuid', $id)->firstOrFail();
+        $application->client->forceFill(['name' => 'Mei Wei-Chen'])->save();
+
+        Tree::syncClientName($application->fresh(['client', 'people']));
+
+        $this->assertSame('Mei Wei-Chen', $application->client->fresh()->name);
+    }
+
     public function test_creating_an_add_on_opens_the_four_brief_folders(): void
     {
         $staff = $this->staff();

@@ -1090,7 +1090,17 @@ class Tree
             return;
         }
 
-        if (! $force && ! self::clientNameIsFileFallback($client, $application)) {
+        // A client this application minted while its name was half typed. The
+        // draft autosave can mint it after "MEI" and before the surname, and
+        // the file-fallback test alone never let "MEI WEI" through afterwards,
+        // so the folder kept the half name. Only a cut-off start of the full
+        // name counts: a name somebody chose by hand is left as they chose it.
+        $owned = (($client->data ?? [])['cip']['applicationUuid'] ?? null) === $application->uuid;
+        $current = trim((string) $client->name);
+        $cutOff = $owned && $current !== '' && mb_strlen($current) < mb_strlen($name)
+            && str_starts_with(mb_strtolower($name), mb_strtolower($current));
+
+        if (! $force && ! $cutOff && ! self::clientNameIsFileFallback($client, $application)) {
             return;
         }
 
