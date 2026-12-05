@@ -15875,7 +15875,8 @@
     var box = e.target && e.target.closest && e.target.closest('[data-filter-search]');
     if (!box) return;
     var term = String(box.value || '').trim().toLowerCase();
-    var pop = box.parentNode;
+    // The search bar wraps the input now; the rows sit beside the bar.
+    var pop = (box.closest('.tma-search-bar') || box).parentNode;
     pop.querySelectorAll('.tma-filter-popover__item--check').forEach(function (row) {
       var label = row.querySelector('.tma-filter-popover__item-label');
       var text = (label ? label.textContent : row.textContent || '').toLowerCase();

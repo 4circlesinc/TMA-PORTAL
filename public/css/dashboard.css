@@ -2398,7 +2398,8 @@
   flex-shrink: 0;
 }
 .tma-dash__search-clear img,
-.tma-dash__search-spinner img { width: var(--dash-icon-sm); height: var(--dash-icon-sm); opacity: 0.4; }
+/* Fallback: a popover hung on <body> sits outside .tma-dash, where --dash-icon-sm is set. */
+.tma-dash__search-spinner img { width: var(--dash-icon-sm, 16px); height: var(--dash-icon-sm, 16px); opacity: 0.4; }
 .tma-dash__toolbar-search--has-value .tma-dash__search-clear { display: inline-flex; }
 .tma-dash__toolbar-search--has-value .tma-dash__kbd { display: none; }
 .tma-dash__toolbar-search--loading .tma-dash__search-spinner { display: inline-flex; }
