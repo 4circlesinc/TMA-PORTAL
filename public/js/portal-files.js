@@ -171,6 +171,17 @@
    * Nothing at all when there is no status. "Draft" against every ordinary file
    * would be decoration, not information.
    */
+  /* The applicant's application and CIP numbers, which every one of their
+   * documents carries and every search box matches. */
+  function tagChips(it) {
+    var tags = it.tags || [];
+    if (!tags.length) return '';
+    return tags.slice(0, 2).map(function (tag) {
+      return '<span class="tma-portal-status tma-portal-status--neutral tma-portal-status--inline tma-portal-file-tag"' +
+        ' title="Application number: search it to find every document">' + esc(tag) + '</span>';
+    }).join('');
+  }
+
   function statusChip(it) {
     var s = it.status;
     if (!s || !s.label) return '';
@@ -1425,7 +1436,7 @@
         '<td class="tma-portal-cell--name"><span class="tma-portal-avatar-cell">' + thumbOrIcon(it, 24) +
         // title: the full name is still reachable when the cell clips it.
         '<button type="button" class="tma-portal-file-link" data-files-name="' + esc(it.id) + '" title="' + esc(it.name) + '">' + esc(it.name) + '</button>' +
-        commentChip(it) + statusChip(it) + busySpin + '</span></td>' +
+        commentChip(it) + statusChip(it) + tagChips(it) + busySpin + '</span></td>' +
         '<td class="tma-portal-table__muted tma-portal-cell--type">' +
           esc(typeLabel) + (it.type === 'folder' && it.packageLocked ? ' · View only' : '') + '</td>' +
         '<td class="tma-portal-table__muted tma-portal-cell--size">' + esc(size || '-') + '</td>' +
@@ -1480,7 +1491,7 @@
         '<span class="tma-portal-file-card__thumb">' + thumb + '</span>' +
         '<button type="button" class="tma-portal-file-card__name" data-files-name="' + esc(it.id) + '" title="' + esc(it.name) + '">' + esc(it.name) + '</button>' +
         '<span class="tma-portal-file-card__meta">' + esc(sub) + '</span>' +
-        commentChip(it) + statusChip(it) +
+        commentChip(it) + statusChip(it) + tagChips(it) +
         '</div>';
     }).join('');
     return '<div class="tma-portal-grid">' + cards + '</div>';

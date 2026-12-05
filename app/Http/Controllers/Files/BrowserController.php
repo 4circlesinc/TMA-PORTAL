@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Files;
 
+use App\Models\CipApplication;
 use App\Models\FileItem;
 use App\Models\Folder;
 use App\Models\Share;
 use App\Models\User;
 use App\Support\Access\Role;
 use App\Support\Cip\Package;
+use App\Support\Cip\PortalLibrary;
 use App\Support\Cip\Removal;
 use App\Support\Cip\Tree;
 use App\Support\Files\FileAccess;
@@ -66,7 +68,32 @@ class BrowserController extends BaseFilesController
             Tree::healAddOnListing($current, $user);
         }
 
+        // Pickers ask to open on the applications library: the TMA CIP
+        // Applications Portal folder, when this reader may open it.
+        if (! $current && $request->query('start') === 'cip'
+            && ($root = PortalLibrary::root()) && FileAccess::can($user, 'view', $root)) {
+            $current = $root;
+        }
+
         [$folderQuery, $fileQuery] = $this->queriesFor($section, $user, $current, $request);
+
+        /*
+         * An application or CIP number is every document's tag: searching
+         * one finds that applicant's folder and every file filed under it,
+         * however deep, instead of names at the top level. Still only what
+         * this reader may see.
+         */
+        $numbered = $search !== '' && ! $current && in_array($section, ['all', 'clients'], true)
+            ? self::clientIdsNumbered($search)
+            : [];
+        if ($numbered !== []) {
+            $folderQuery = $this->visibleFolders($user)
+                ->where('folder_type', Folder::TYPE_CLIENT)
+                ->whereIn('client_id', $numbered);
+            $fileQuery = $this->visibleFiles($user)
+                ->whereIn('folder_id', Folder::query()->select('id')->whereIn('client_id', $numbered));
+            $search = '';
+        }
 
         // Optional: return only files or only folders. Used by Overview
         // "Latest Files" so a flood of recent folders can't starve the file list
@@ -177,6 +204,11 @@ class BrowserController extends BaseFilesController
             }
         }
 
+        $tags = self::numberTags(array_merge(
+            $folders->pluck('client_id')->all(),
+            $files->map(fn (FileItem $f) => $f->folder?->client_id)->all(),
+        ));
+
         return response()->json([
             'section' => $section,
             'folder' => $current ? [
@@ -186,8 +218,10 @@ class BrowserController extends BaseFilesController
                 'packageLocked' => Package::locksFolder($current),
             ] : null,
             'breadcrumb' => $current ? $this->breadcrumb($user, $current) : [],
-            'folders' => $folders->map(fn (Folder $f) => $presenter->folder($f, $withStats))->values(),
-            'files' => $files->map(fn (FileItem $f) => $presenter->file($f))->values(),
+            'folders' => $folders->map(fn (Folder $f) => $presenter->folder($f, $withStats)
+                + ['tags' => $tags[(int) $f->client_id] ?? []])->values(),
+            'files' => $files->map(fn (FileItem $f) => $presenter->file($f)
+                + ['tags' => $tags[(int) $f->folder?->client_id] ?? []])->values(),
             'applications' => $applications,
             'page' => $page,
             'perPage' => $perPage,
@@ -552,6 +586,67 @@ class BrowserController extends BaseFilesController
         return FileItem::onlyTrashed()
             ->when(! FileAccess::isAdmin($user), fn ($q) => $q->where('owner_id', $user->id))
             ->where(fn ($q) => $q->whereNull('folder_id')->orWhereNotIn('folder_id', $trashed));
+    }
+
+    /** Below this a search is a name, not a number: "26" would match every file. */
+    private const NUMBER_SEARCH_MIN = 4;
+
+    /**
+     * Applicants whose application or CIP number contains the search.
+     *
+     * @return list<int>
+     */
+    public static function clientIdsNumbered(string $search): array
+    {
+        $term = mb_strtolower(trim($search));
+        if (mb_strlen($term) < self::NUMBER_SEARCH_MIN) {
+            return [];
+        }
+        $like = '%'.$term.'%';
+
+        return CipApplication::query()
+            ->whereNotNull('client_id')
+            ->where(fn ($q) => $q->whereRaw('LOWER(internal_number) LIKE ?', [$like])
+                ->orWhereRaw('LOWER(cip_number) LIKE ?', [$like]))
+            ->limit(200)
+            ->pluck('client_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Each applicant's numbers, the tags their documents carry: the
+     * application number and, once the Unit has issued it, the CIP number,
+     * for every application they have (Add-Ons included).
+     *
+     * @param  array<int, mixed>  $clientIds
+     * @return array<int, list<string>>
+     */
+    public static function numberTags(array $clientIds): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $clientIds))));
+        if ($ids === []) {
+            return [];
+        }
+
+        $tags = [];
+        CipApplication::query()
+            ->whereIn('client_id', $ids)
+            ->where('status', '!=', \App\Support\Cip\Status::DRAFT)
+            ->orderBy('id')
+            ->get(['client_id', 'internal_number', 'cip_number'])
+            ->each(function (CipApplication $application) use (&$tags) {
+                foreach ([$application->internal_number, $application->cip_number] as $number) {
+                    $number = trim((string) $number);
+                    if ($number !== '' && ! in_array($number, $tags[$application->client_id] ?? [], true)) {
+                        $tags[$application->client_id][] = $number;
+                    }
+                }
+            });
+
+        return $tags;
     }
 
     /* ── filters, search, sort ─────────────────────── */

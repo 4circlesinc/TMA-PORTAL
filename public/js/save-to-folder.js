@@ -72,7 +72,8 @@
     var choosing = !!opts.choose;
     if (!u || !u.openModal || !n || (!opts.id && !choosing)) return;
 
-    var pick = { folder: null, name: '', crumb: [], query: '', searchSeq: 0 };
+    // atStart: the first listing opens on the applications library (start=cip).
+    var pick = { folder: null, name: '', crumb: [], query: '', searchSeq: 0, atStart: true };
     var okLabel = choosing ? (opts.okLabel || 'Choose this folder') : 'Save here';
 
     u.openModal({
@@ -84,9 +85,9 @@
           : '<p class="tma-portal-modal__text">Save a copy of <strong>' + esc(opts.name || 'this file') + '</strong> into the document library. ' +
             'Find the applicant, open the subfolder it belongs in, then save.</p>') +
         '<div class="tma-dash__clients-field">' +
-        '<label class="tma-dash__clients-field-label" for="tma-save-folder-search">Find an applicant or folder</label>' +
+        '<label class="tma-dash__clients-field-label" for="tma-save-folder-search">Find an applicant, application number or CIP number</label>' +
         '<input type="search" id="tma-save-folder-search" class="tma-dash__clients-field-input" data-save-search' +
-        ' placeholder="Search" autocomplete="off" spellcheck="false">' +
+        ' placeholder="Name, application number or CIP number" autocomplete="off" spellcheck="false">' +
         '</div>' +
         '<div class="tma-portal-picker" data-save-picker></div>' +
         '<div class="tma-portal-modal__foot">' +
@@ -124,6 +125,7 @@
             return '<button type="button" class="tma-portal-picker__folder" data-save-open="' + esc(f.id) + '"' +
               ' data-save-open-name="' + esc(f.name) + '">' + folderIcon(f) +
               '<span class="tma-save-folder__name">' + esc(f.name) +
+              (f.tags && f.tags.length ? '<span class="tma-save-folder__path">' + esc(f.tags.join(' · ')) + '</span>' : '') +
               (sub ? '<span class="tma-save-folder__path">' + esc(sub) + '</span>' : '') +
               '</span></button>';
           }).join('');
@@ -142,6 +144,7 @@
           body.querySelectorAll('[data-save-crumb]').forEach(function (b) {
             b.addEventListener('click', function () {
               pick.folder = b.getAttribute('data-save-crumb') || null;
+              pick.atStart = false;
               pick.name = b.getAttribute('data-save-crumb-name') || '';
               browse();
             });
@@ -155,6 +158,7 @@
           // All Files, not 'my': firm and default library folders, not only the reader's own drive.
           p.set('section', 'all');
           if (pick.folder) p.set('folder', pick.folder);
+          else if (pick.atStart) p.set('start', 'cip');
           p.set('only', 'folders');
           p.set('perPage', '200');
           p.set('sort', 'name');
@@ -168,6 +172,8 @@
                 ' data-save-crumb="' + esc(c.id) + '" data-save-crumb-name="' + esc(c.name) + '">' + esc(c.name) + '</button>';
             });
             if (trail.length) pick.name = trail[trail.length - 1].name || pick.name;
+            if (!pick.folder && res.folder && res.folder.id) pick.folder = res.folder.id;
+            pick.atStart = false;
             paintWhere();
             body.innerHTML = '<div class="tma-portal-picker__crumbs">' + crumbs + '</div>' +
               '<div class="tma-portal-picker__list">' + rows(res.folders || [], false) + '</div>';

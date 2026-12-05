@@ -36,6 +36,8 @@ class FolderTree
             'uuid' => (string) Str::uuid(),
             'name' => $name,
             'parent_id' => $parent?->id,
+            // Inside an applicant's folder: carry their link, so its files wear their numbers.
+            'client_id' => $parent?->client_id,
             'owner_id' => $parent?->owner_id ?? $user->id,
             'created_by' => $user->id,
         ]);
@@ -55,6 +57,8 @@ class FolderTree
             'uuid' => (string) Str::uuid(),
             'name' => $name,
             'parent_id' => $parent?->id,
+            // Inside an applicant's folder: carry their link, so its files wear their numbers.
+            'client_id' => $parent?->client_id,
             'owner_id' => $parent?->owner_id ?? $user->id,
             'created_by' => $user->id,
         ]);
@@ -111,6 +115,7 @@ class FolderTree
             'uuid' => (string) Str::uuid(),
             'name' => $nameOverride ?? $source->name,
             'parent_id' => $parentId,
+            'client_id' => $parentId ? Folder::query()->whereKey($parentId)->value('client_id') : null,
             'owner_id' => $user->id,
             'created_by' => $user->id,
         ]);

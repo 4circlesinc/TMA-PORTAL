@@ -313,7 +313,7 @@
       navId: 'folders-all',
       view: 'folders',
       href: '/folders/all',
-      keywords: [f.name, f.extension || '', folderName, 'file', 'files', 'file library', 'library'],
+      keywords: [f.name, f.extension || '', folderName, 'file', 'files', 'file library', 'library'].concat(f.tags || []),
       // What TMAFileThumbs needs to draw the real thumbnail (or the
       // extension's own icon) instead of a generic document glyph.
       thumb: {
@@ -382,7 +382,7 @@
       navId: 'folders-all',
       view: 'folders',
       href: '/folders/all',
-      keywords: [f.name, 'folder', 'files', 'file library', 'library'],
+      keywords: [f.name, 'folder', 'files', 'file library', 'library'].concat(f.tags || []),
     };
   }
 
