@@ -51,17 +51,31 @@ class SocialSignInRetryTest extends TestCase
     }
 
     /**
-     * The lap that goes round again must not make the person pick their
-     * account a second time: they already did, and the provider still has the
-     * session it just established.
+     * Every lap asks which account, the retry too. Without the prompt the
+     * provider silently signs in whichever account the browser already holds
+     * there, which put a person who signed out back into the previous
+     * (administrator) account without them choosing it. `retry` is also a
+     * plain query parameter anyone can add to a link.
      */
-    public function test_the_retry_lap_does_not_ask_for_the_account_again(): void
+    public function test_every_lap_asks_which_account(): void
     {
         $plain = $this->get('/auth/social/microsoft/redirect');
         $retry = $this->get('/auth/social/microsoft/redirect?retry=1');
 
         $this->assertStringContainsString('prompt=select_account', $plain->headers->get('Location'));
-        $this->assertStringNotContainsString('prompt=', $retry->headers->get('Location'));
+        $this->assertStringContainsString('prompt=select_account', $retry->headers->get('Location'));
+    }
+
+    /** Asking for mail and calendar consent still lets them pick the Google account. */
+    public function test_a_google_sync_consent_still_shows_the_account_chooser(): void
+    {
+        config(['services.google.client_id' => 'test-client', 'services.google.sync' => true,
+            'services.google.scope_email' => 'https://www.googleapis.com/auth/gmail.modify']);
+
+        $location = urldecode((string) $this->get('/auth/social/google/redirect?sync_all=1')->headers->get('Location'));
+
+        $this->assertStringContainsString('select_account', $location);
+        $this->assertStringContainsString('consent', $location);
     }
 
     /**

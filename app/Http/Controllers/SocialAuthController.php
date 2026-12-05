@@ -44,7 +44,7 @@ class SocialAuthController extends Controller
 
     private const SYNC_EXTRAS = ['email', 'calendar', 'onedrive', 'sharepoint'];
 
-    /** Marks the browser that has already spent its one silent retry. */
+    /** Marks the browser that has already spent its one retry. */
     private const RETRY_COOKIE = 'tma_social_retry';
 
     private const RETRY_COOKIE_MINUTES = 5;
@@ -125,12 +125,11 @@ class SocialAuthController extends Controller
 
         $driver = Socialite::driver($provider);
 
-        // A silent second lap (see retryOnce) must not ask the person to pick
-        // their account again - they already did, and the only thing that
-        // failed was our half of the handshake. With no prompt the provider
-        // reuses the session it just established and the lap is invisible.
-        // Apple has no account chooser and documents no prompt parameter.
-        $params = $request->boolean('retry') || $provider === 'apple' ? [] : ['prompt' => 'select_account'];
+        // Always ask which account, the retry lap included. With no prompt the
+        // provider silently signs in whatever account the browser already
+        // holds there, which put people who had signed out straight back into
+        // the previous (administrator) account. Apple has no account chooser.
+        $params = $provider === 'apple' ? [] : ['prompt' => 'select_account'];
 
         if (config("services.{$provider}.sync") && array_filter($wanted)) {
             $scopes = [];
@@ -151,7 +150,8 @@ class SocialAuthController extends Controller
 
             if ($provider === 'google') {
                 // needed to receive a refresh token for offline access
-                $params = ['access_type' => 'offline', 'prompt' => 'consent'];
+                // Both: consent alone skips Google's account chooser.
+                $params = ['access_type' => 'offline', 'prompt' => 'select_account consent'];
             } else {
                 // offline_access is what makes Entra return a refresh token.
                 //
