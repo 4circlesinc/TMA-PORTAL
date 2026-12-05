@@ -6288,6 +6288,13 @@
         '<span class="tma-dash__email-attachment-chip" title="' + esc(a.name) + '" data-email-row-attachment-open="' + i + '">' +
         '<img src="' + esc(attachmentIconSrc(a)) + '" alt="" aria-hidden="true">' +
         '<span>' + esc(a.name) + '</span>' +
+        // One click from the inbox into a folder; save-to-folder.js claims the click first.
+        (window.TMASaveToFolder && a.id
+          ? '<button type="button" class="tma-dash__email-attachment-chip-save"' +
+            ' data-save-attachment="' + esc(a.id) + '" data-save-attachment-kind="mail" data-save-attachment-name="' + esc(a.name) + '"' +
+            ' aria-label="Save ' + esc(a.name) + ' to a folder" title="Save to folder">' +
+            '<img src="images/icons/phosphor/FolderSimplePlus.svg" alt=""></button>'
+          : '') +
         '</span>'
       );
     }).join('');

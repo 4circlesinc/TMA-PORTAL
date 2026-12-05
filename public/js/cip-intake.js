@@ -449,6 +449,56 @@
     }
   }
 
+  /*
+   * Photos drawn from an address (a reopened draft, a person's stored
+   * picture) that this form holds no bytes for and the server has not
+   * filed. parts() cannot send an address, so the filing went without the
+   * photo and came back "required" beside the face; Adjust photo only
+   * "fixed" it because the adjuster downloads the picture first.
+   */
+  function addressOnlyPhotos() {
+    state.photoUrlTried = state.photoUrlTried || {};
+    return Object.keys(state.previews).filter(function (path) {
+      var src = state.previews[path];
+      return /passportPhoto$/.test(path) && src && !/^data:/.test(src) &&
+        !state.files[path] && !state.filed[path] && state.photoUrlTried[path] !== src;
+    });
+  }
+
+  /* Download those photos into Files, then carry on. A failed download leaves the slot as it was. */
+  function adoptPhotoUrls(paths, done) {
+    Promise.all(paths.map(function (path) {
+      var src = state.previews[path];
+      state.photoUrlTried[path] = src;
+      return fetch(src, { credentials: 'same-origin' }).then(function (res) {
+        return res.ok ? res.blob() : null;
+      }).then(function (blob) {
+        if (!blob || !/^image\//.test(blob.type || '')) return;
+        var ext = blob.type.indexOf('png') !== -1 ? 'png' : (blob.type.indexOf('webp') !== -1 ? 'webp' : 'jpg');
+        state.files[path] = new File([blob], 'passport-photo.' + ext, { type: blob.type });
+      }).catch(function () { /* the server will say what is missing */ });
+    })).then(done);
+  }
+
+  /*
+   * The server says a photo is required that this form is showing. Whatever
+   * the form believed was already saved (an autosave, a draft's preview), it
+   * is sent again: forget it was "saved" and let parts() carry the bytes.
+   */
+  function resendShownPhotos(errors) {
+    var again = false;
+    Object.keys(errors || {}).forEach(function (path) {
+      if (!/passportPhoto$/.test(path)) return;
+      if (!state.files[path] && !state.previews[path]) return;
+      if (state.savedFiles) delete state.savedFiles[path];
+      state.filed[path] = false;
+      if (state.photoUrlTried) delete state.photoUrlTried[path];
+      again = true;
+    });
+
+    return again;
+  }
+
   /* Every path this form must have an answer for, given what it now says. */
   function requiredPaths() {
     if (isAddOnIntake()) {
@@ -4252,6 +4302,17 @@
       return;
     }
 
+    var fromAddress = addressOnlyPhotos();
+    if (fromAddress.length) {
+      state.saving = true;
+      adoptPhotoUrls(fromAddress, function () {
+        state.saving = false;
+        submit();
+      });
+
+      return;
+    }
+
     /*
      * The decision was captured at the start of the form. Add sends that
      * answer with the filing. A letter already stored on the draft is not
@@ -4353,6 +4414,14 @@
         if (!res.ok && !(res.status === 409 && json.duplicate) && !state.draft.outcome) state.outcome = null;
 
         if (res.status === 422 && json.errors) {
+          // Once per press: a photo on screen the server did not get goes again.
+          if (!state.photoResent && resendShownPhotos(json.errors)) {
+            state.photoResent = true;
+            submit();
+
+            return;
+          }
+          state.photoResent = false;
           var decisionSaid = takeDecisionError(json.errors);
           // The server's word, field by field, already keyed to our paths,
           // except that one file in a list objects as `passportBioPage.0` and

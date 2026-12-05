@@ -12318,6 +12318,31 @@
   color: var(--color-text-primary);
 }
 
+/* Save-to-folder on a chip: hidden until the chip is hovered or focused. */
+.tma-dash__email-attachment-chip-save {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  cursor: pointer;
+}
+.tma-dash__email-attachment-chip-save img { width: 12px; height: 12px; opacity: 0.85; }
+.tma-dash__email-attachment-chip-save:hover { background: var(--color-border-soft); }
+.tma-dash__email-attachment-chip:hover .tma-dash__email-attachment-chip-save,
+.tma-dash__email-attachment-chip:focus-within .tma-dash__email-attachment-chip-save {
+  display: inline-flex;
+}
+@media (hover: none) {
+  .tma-dash__email-attachment-chip-save { display: inline-flex; }
+}
+
 /* Unread dot sits left of the avatar (parent) or content (conversation drop).
    The empty slot keeps read rows aligned with unread ones. */
 .tma-dash__email-row-unread,

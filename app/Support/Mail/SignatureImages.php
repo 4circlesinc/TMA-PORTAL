@@ -68,7 +68,7 @@ class SignatureImages
 
         $seen = [];
 
-        return (string) preg_replace_callback(
+        return preg_replace_callback(
             '/(<img\b[^>]*?\bsrc=)(["\'])data:image\/(png|jpe?g|gif|webp);base64,([A-Za-z0-9+\/=\s]+)\2/i',
             function (array $match) use (&$seen): string {
                 $raw = preg_replace('/\s+/', '', $match[4]) ?? '';
@@ -97,7 +97,7 @@ class SignatureImages
                 return $match[1].$match[2].$seen[$key].$match[2];
             },
             $html,
-        );
+        ) ?? $html;
     }
 
     /**
@@ -118,8 +118,10 @@ class SignatureImages
 
         $cache = [];
 
-        return (string) preg_replace_callback(
-            '#(<img\b[^>]*?\bsrc=)(["\'])(?:[^"\']*?)?/media/('.preg_quote(self::PREFIX, '#').'/[a-f0-9-]{36}\.(?:png|jpe?g|gif|webp))\2#i',
+        // The URL prefix is bounded so the scan never walks a megabyte data:
+        // src; an unbounded one hit PCRE's backtrack limit and blanked the mail.
+        $rewritten = preg_replace_callback(
+            '#(<img\b[^>]{0,2048}?\bsrc=)(["\'])[^"\'<>]{0,512}?/media/('.preg_quote(self::PREFIX, '#').'/[a-f0-9-]{36}\.(?:png|jpe?g|gif|webp))\2#i',
             function (array $match) use (&$cache): string {
                 $path = $match[3];
 
@@ -133,6 +135,9 @@ class SignatureImages
             },
             $html,
         );
+
+        // A regex engine giving up must never send the message out empty.
+        return $rewritten ?? $html;
     }
 
     /** One stored object as a `data:` URI, or null when it is not there. */

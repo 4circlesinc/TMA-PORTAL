@@ -152,7 +152,8 @@
           paintWhere();
           body.innerHTML = u.loading ? u.loading({ count: 4 }) : '<p class="tma-portal-picker__empty">Loading…</p>';
           var p = new URLSearchParams();
-          p.set('section', 'my');
+          // All Files, not 'my': firm and default library folders, not only the reader's own drive.
+          p.set('section', 'all');
           if (pick.folder) p.set('folder', pick.folder);
           p.set('only', 'folders');
           p.set('perPage', '200');

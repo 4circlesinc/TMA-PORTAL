@@ -113,6 +113,18 @@ class SignatureImageStorageTest extends TestCase
         $this->assertStringNotContainsString('data:image/', $html);
     }
 
+    public function test_a_large_pasted_picture_beside_a_signature_does_not_blank_the_body(): void
+    {
+        $stored = SignatureImages::store('<div>Regards<img src="data:image/png;base64,'.self::PNG.'"></div>');
+        // A big photo pasted into the message: its src is megabytes long.
+        $photo = '<img src="data:image/jpeg;base64,'.str_repeat('A', 2_000_000).'">';
+
+        $html = SignatureImages::inline('<p>Hello there</p>'.$photo.$stored);
+
+        $this->assertStringContainsString('Hello there', $html, 'the message must not go out blank');
+        $this->assertStringNotContainsString('/media/signatures/', $html, 'and the logo is still inlined');
+    }
+
     public function test_a_missing_object_leaves_the_signature_readable(): void
     {
         $stored = SignatureImages::store('<div>Regards<img src="data:image/png;base64,'.self::PNG.'"></div>');
