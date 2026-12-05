@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\Companies\CompanyRoles;
 use App\Support\Companies\NotificationEmail;
+use App\Support\Messaging\ClientConversations;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -61,8 +62,24 @@ class CompanyMember extends Model
                 && ($member->isRemoved() || $member->getOriginal('status') === self::STATUS_REMOVED)) {
                 NotificationEmail::forget($member);
             }
+            // Left a firm or moved to another: the case chats go with the firm.
+            if ($member->wasChanged(['status', 'company_id', 'user_id'])) {
+                self::pruneChatsFor([$member->user_id, $member->getOriginal('user_id')]);
+            }
         });
-        static::deleted(fn (CompanyMember $member) => NotificationEmail::forget($member));
+        static::deleted(function (CompanyMember $member) {
+            NotificationEmail::forget($member);
+            self::pruneChatsFor([$member->user_id]);
+        });
+    }
+
+    /** @param  array<int, mixed>  $userIds */
+    private static function pruneChatsFor(array $userIds): void
+    {
+        User::query()
+            ->whereIn('id', array_values(array_unique(array_filter($userIds))))
+            ->get()
+            ->each(fn (User $user) => ClientConversations::pruneForUser($user));
     }
 
     public function company(): BelongsTo

@@ -244,6 +244,73 @@ class CipProviderTransferTest extends TestCase
         );
     }
 
+    /** A provider-case chat about the client with these people in it. */
+    private function caseChat(Client $client, CipApplication $application, User ...$people): \App\Models\Conversation
+    {
+        $conversation = \App\Models\Conversation::create([
+            'type' => \App\Models\Conversation::TYPE_GROUP,
+            'name' => $client->name,
+            'client_id' => $client->id,
+            'cip_application_id' => $application->id,
+            'subject' => \App\Models\Conversation::SUBJECT_PROVIDER,
+        ]);
+        foreach ($people as $person) {
+            $conversation->participants()->create(['user_id' => $person->id, 'role' => 'member', 'joined_at' => now()]);
+        }
+
+        return $conversation;
+    }
+
+    private function inChat(\App\Models\Conversation $conversation, User $user): bool
+    {
+        return $conversation->participants()->where('user_id', $user->id)->whereNull('left_at')->exists();
+    }
+
+    public function test_the_firm_a_file_leaves_loses_its_case_chat(): void
+    {
+        $admin = $this->user(Role::ADMINISTRATOR, 'admin@example.com');
+        [$galaxy, , $galaxyContact, $galaxyFolder] = $this->firm('GAL', 'Galaxy', $admin);
+        [$igraphix] = $this->firm('IGA', 'iGraphix', $admin);
+        [$application, $client] = $this->filed($admin, $galaxy, $galaxyFolder);
+        $chat = $this->caseChat($client, $application, $admin, $galaxyContact);
+
+        $this->transfer($admin, $application, $igraphix)->assertOk();
+
+        $this->assertFalse($this->inChat($chat, $galaxyContact), 'the old firm must not keep reading the chat');
+        $this->assertTrue($this->inChat($chat, $admin), 'staff stay');
+        $status = $this->actingAs($galaxyContact)
+            ->getJson('/portal/messaging/conversations/'.$chat->uuid.'/messages')->status();
+        $this->assertContains($status, [403, 404], 'and the old firm cannot open it');
+    }
+
+    public function test_a_chat_already_holding_another_firm_is_put_right(): void
+    {
+        $admin = $this->user(Role::ADMINISTRATOR, 'admin@example.com');
+        [$galaxy, , $galaxyContact, $galaxyFolder] = $this->firm('GAL', 'Galaxy', $admin);
+        [, , $igaContact] = $this->firm('IGA', 'iGraphix', $admin);
+        [$application, $client] = $this->filed($admin, $galaxy, $galaxyFolder);
+        $chat = $this->caseChat($client, $application, $admin, $galaxyContact, $igaContact);
+
+        \App\Support\Messaging\ClientConversations::pruneProviderSide($chat);
+
+        $this->assertTrue($this->inChat($chat, $galaxyContact));
+        $this->assertFalse($this->inChat($chat, $igaContact), 'a different firm is never in the chat');
+        $this->assertTrue($this->inChat($chat, $admin));
+    }
+
+    public function test_somebody_who_leaves_the_firm_leaves_its_case_chats(): void
+    {
+        $admin = $this->user(Role::ADMINISTRATOR, 'admin@example.com');
+        [$galaxy, , $galaxyContact, $galaxyFolder] = $this->firm('GAL', 'Galaxy', $admin);
+        [$application, $client] = $this->filed($admin, $galaxy, $galaxyFolder);
+        $chat = $this->caseChat($client, $application, $admin, $galaxyContact);
+
+        CompanyMember::query()->where('user_id', $galaxyContact->id)->sole()
+            ->forceFill(['status' => CompanyMember::STATUS_REMOVED])->save();
+
+        $this->assertFalse($this->inChat($chat, $galaxyContact));
+    }
+
     public function test_transfer_requires_explicit_confirmation(): void
     {
         $admin = $this->user(Role::ADMINISTRATOR, 'admin@example.com');

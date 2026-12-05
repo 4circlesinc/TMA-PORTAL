@@ -1056,6 +1056,62 @@ class ClientConversations
      * Administrators, the officers holding the file, the provider firm, and
      * the author when they are none of those.
      */
+    /**
+     * Take a case chat's service-provider side back to the firm that holds the
+     * file now. Members were only ever added, so a file moved to another firm
+     * (or a person who left one) kept the old firm reading every message.
+     * Staff stay; anyone else who is not at the current firm leaves.
+     *
+     * @return int how many people were taken off
+     */
+    public static function pruneProviderSide(Conversation $conversation): int
+    {
+        $client = Client::query()->find($conversation->client_id);
+        if (! $client) {
+            return 0;
+        }
+
+        $company = self::providerCompany($client);
+        $allowed = $company ? array_map('intval', self::providerContacts($company)->pluck('id')->all()) : [];
+        $removed = 0;
+
+        $conversation->participants()->whereNull('left_at')->with('user')->get()
+            ->each(function (ConversationParticipant $participant) use ($allowed, &$removed) {
+                $user = $participant->user;
+                if ($user && (Role::isStaff($user) || in_array((int) $user->id, $allowed, true))) {
+                    return;
+                }
+                $participant->forceFill(['left_at' => now()])->save();
+                $removed++;
+            });
+
+        return $removed;
+    }
+
+    /** Every case chat about this applicant, after its file changed firm. */
+    public static function pruneClient(Client $client): void
+    {
+        Conversation::query()
+            ->where('client_id', $client->id)
+            ->where('subject', Conversation::SUBJECT_PROVIDER)
+            ->get()
+            ->each(fn (Conversation $conversation) => self::pruneProviderSide($conversation));
+    }
+
+    /** Every case chat this person is in, after their firm membership changed. */
+    public static function pruneForUser(User $user): void
+    {
+        if (Role::isStaff($user)) {
+            return;
+        }
+
+        Conversation::query()
+            ->where('subject', Conversation::SUBJECT_PROVIDER)
+            ->whereHas('participants', fn ($query) => $query->where('user_id', $user->id)->whereNull('left_at'))
+            ->get()
+            ->each(fn (Conversation $conversation) => self::pruneProviderSide($conversation));
+    }
+
     private static function refreshProviderMembers(Conversation $conversation, Client $client, ?User $actor): void
     {
         $company = self::providerCompany($client);
@@ -1131,8 +1187,14 @@ class ClientConversations
             ->pluck('company_id');
 
         if ($companyIds->isNotEmpty()) {
+            // Only applicants whose newest application is with this firm, the
+            // same file providerCompany() reads. Any application at all let a
+            // firm that once held a file rejoin its chat after it moved on.
             $firmClients = CipApplication::query()
-                ->whereNotNull('client_id')
+                ->whereIn('id', CipApplication::query()
+                    ->selectRaw('max(id)')
+                    ->whereNotNull('client_id')
+                    ->groupBy('client_id'))
                 ->whereHas('provider', fn ($query) => $query->whereIn('company_id', $companyIds))
                 ->pluck('client_id')
                 ->all();

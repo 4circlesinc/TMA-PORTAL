@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\Files\FileValidationException;
 use App\Support\Files\FolderTree;
 use App\Support\Files\Naming;
+use App\Support\Messaging\ClientConversations;
 use App\Support\Realtime\Live;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -216,6 +217,10 @@ final class ProviderTransfer
             // After the move, so a renamed folder is made unique among the
             // siblings it will actually sit beside.
             Tree::followNumber($member, $previousNumber);
+            // The firm it left loses the case chat too, not only the file.
+            if ($member->client) {
+                ClientConversations::pruneClient($member->client);
+            }
 
             Engine::record($member, CipEvent::ACTION_PROVIDER_TRANSFERRED, $actor, array_merge([
                 'fromProvider' => $from?->name ?: 'the previous firm',
