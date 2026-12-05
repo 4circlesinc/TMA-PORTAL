@@ -384,6 +384,23 @@ class Contacts
      *
      * @return list<int>
      */
+    /**
+     * The filing firm's Service Provider admins: they hear every message on
+     * their firm's applications, a colleague's included, not only the ones
+     * TMA writes to the firm.
+     *
+     * @return list<array{email:string, name:?string, userId:?int}>
+     */
+    public static function providerAdmins(CipApplication $application): array
+    {
+        $rows = array_values(array_filter(self::providerSide($application), fn (array $row) => ! empty($row['userId'])));
+        $admins = User::query()->whereIn('id', array_column($rows, 'userId'))->get()
+            ->filter(fn (User $user) => Role::isServiceProviderAdmin($user))
+            ->pluck('id')->map(fn ($id) => (int) $id)->all();
+
+        return array_values(array_filter($rows, fn (array $row) => in_array((int) $row['userId'], $admins, true)));
+    }
+
     public static function providerUserIds(CipApplication $application): array
     {
         return array_values(array_unique(array_filter(

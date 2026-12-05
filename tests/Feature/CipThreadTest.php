@@ -165,6 +165,28 @@ class CipThreadTest extends TestCase
             ])->assertCreated();
     }
 
+    public function test_the_firms_service_provider_admin_hears_a_colleagues_message(): void
+    {
+        Mail::fake();
+
+        [, $contact, $application] = $this->filed();
+        $boss = $this->user(Role::SERVICE_PROVIDER_ADMIN, 'boss@galaxy.example', 'Bea Boss');
+        CompanyMember::create([
+            'company_id' => $application->provider->company_id, 'user_id' => $boss->id,
+            'name' => 'Bea Boss', 'email' => 'boss@galaxy.example',
+            'role' => 'admin', 'status' => CompanyMember::STATUS_ACTIVE,
+        ]);
+
+        $this->actingAs($contact)
+            ->postJson('/portal/cip/applications/'.$application->uuid.'/messages', [
+                'body' => 'Uploaded the bank letter.',
+                'lane' => 'provider',
+            ])->assertCreated();
+
+        Mail::assertQueued(Postcard::class, fn (Postcard $mail) => $mail->hasTo('boss@galaxy.example'));
+        Mail::assertNotQueued(Postcard::class, fn (Postcard $mail) => $mail->hasTo('gil@galaxy.example'));
+    }
+
     public function test_a_provider_message_sends_exactly_one_postcard_per_other_mailbox(): void
     {
         Mail::fake();

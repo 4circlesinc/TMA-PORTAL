@@ -1160,7 +1160,9 @@ class Threads
             ? [...Contacts::administrators(), ...Contacts::assignedOfficers($application)]
             : (Role::isStaff($author)
                 ? Contacts::providerSide($application)
-                : [...Contacts::administrators(), ...Contacts::assignedOfficers($application)]);
+                // Written at the firm: TMA hears it, and so do the firm's own
+                // Service Provider admins (the author is skipped below).
+                : [...Contacts::administrators(), ...Contacts::assignedOfficers($application), ...Contacts::providerAdmins($application)]);
 
         $out = [];
 

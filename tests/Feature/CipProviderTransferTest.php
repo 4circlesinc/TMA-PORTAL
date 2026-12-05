@@ -283,6 +283,21 @@ class CipProviderTransferTest extends TestCase
         $this->assertContains($status, [403, 404], 'and the old firm cannot open it');
     }
 
+    public function test_signing_in_again_does_not_put_the_old_firm_back_in(): void
+    {
+        $admin = $this->user(Role::ADMINISTRATOR, 'admin@example.com');
+        [$galaxy, $galaxyCompany, $galaxyContact, $galaxyFolder] = $this->firm('GAL', 'Galaxy', $admin);
+        [$igraphix] = $this->firm('IGA', 'iGraphix', $admin);
+        [$application, $client] = $this->filed($admin, $galaxy, $galaxyFolder);
+        $chat = $this->caseChat($client, $application, $admin, $galaxyContact);
+        $chat->forceFill(['company_id' => $galaxyCompany->id])->save();
+
+        $this->transfer($admin, $application, $igraphix)->assertOk();
+        \App\Support\Messaging\ClientConversations::attachLogin($galaxyContact->fresh());
+
+        $this->assertFalse($this->inChat($chat, $galaxyContact), 'the chat no longer names the old firm');
+    }
+
     public function test_a_chat_already_holding_another_firm_is_put_right(): void
     {
         $admin = $this->user(Role::ADMINISTRATOR, 'admin@example.com');

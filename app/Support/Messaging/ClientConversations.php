@@ -1075,6 +1075,12 @@ class ClientConversations
         $allowed = $company ? array_map('intval', self::providerContacts($company)->pluck('id')->all()) : [];
         $removed = 0;
 
+        // attachLogin() rejoins people by this column: left naming the old
+        // firm, their next sign-in put them straight back in.
+        if ((int) $conversation->company_id !== (int) $company?->id) {
+            $conversation->forceFill(['company_id' => $company?->id])->save();
+        }
+
         $conversation->participants()->whereNull('left_at')->with('user')->get()
             ->each(function (ConversationParticipant $participant) use ($allowed, &$removed) {
                 $user = $participant->user;
