@@ -2599,6 +2599,10 @@
       setNavCount(root.querySelector('.tma-dash__mrow[data-nav="so-messages"]'), getMessagesBadgeCount());
       setNavCount(root.querySelector('.tma-dash__mrow[data-nav="calendar"]'), getCalendarBadgeCount());
       setNavCount(root.querySelector('.tma-dash__mrow[data-nav="so-feed"]'), getSocialBadgeCount());
+      // The group's icon and the Applications row both carry the count; CSS
+      // shows the icon's only while the rows are out of sight (group closed,
+      // or the rail down to icons), so hovering the rail needs no repaint.
+      setNavCount(root.querySelector('.tma-dash__nav-item[data-expand="cip"]'), cachedCipUnread);
       setNavCount(root.querySelector('.tma-dash__nav-item[data-nav="clients"]'), cachedCipUnread);
       setNavCount(root.querySelector('.tma-dash__mrow[data-nav="clients"]'), cachedCipUnread);
       syncRailTitlesForSidebarState();

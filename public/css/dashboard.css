@@ -696,6 +696,17 @@
 
 .tma-dash__nav-count[hidden] { display: none; }
 
+/* CIP Applications: open, the count is on the Applications row, so the
+   group's icon drops its copy. Down to icons the rows are hidden, so it comes
+   back (below). */
+.tma-dash__nav-item--expand[data-expand="cip"][aria-expanded="true"] .tma-dash__nav-count { display: none; }
+@media (min-width: 1025px) {
+  .tma-dash.is-sidebar-collapsed:not(.tma-dash--sidebar-standard):not(:has(.tma-dash__sidebar:hover, .tma-dash__sidebar:focus-within)) .tma-dash__nav-item--expand[data-expand="cip"][aria-expanded="true"] .tma-dash__nav-count:not([hidden]),
+  .tma-dash.is-sidebar-collapsed.tma-dash--sidebar-standard .tma-dash__nav-item--expand[data-expand="cip"][aria-expanded="true"] .tma-dash__nav-count:not([hidden]) {
+    display: block;
+  }
+}
+
 .tma-dash__list[hidden],
 .tma-dash__subnav[hidden] { display: none; }
 .tma-dash__subnav { display: flex; flex-direction: column; gap: var(--space-4); }
